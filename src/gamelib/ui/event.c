@@ -378,7 +378,7 @@ bool event_dispatch_callback(LGRegion* reg, LGRect*, void* v)
    uiEvent* ev = (uiEvent*)v;
    handler_chain *ch = (handler_chain*)(reg->handler);
    int i,next;
-   uiEventHandler* handlers = (uiEventHandler*)(ch->chain.vec);
+   uiEventHandler* handlers = ch != NULL ? (uiEventHandler*)(ch->chain.vec) : NULL;
    // Spew(DSRC_UI_Dispatch,("event_dispatch_callback(%x,%x,%x) event type %x\n",reg,r,v,ev->type));
 /*
 if (ev->type == UI_EVENT_KBD_COOKED)
@@ -617,10 +617,7 @@ void ui_flush_mouse_events(ulong timestamp, LGPoint pos)
    }
 }
 
-#define LEFT_ALT_KEY 0x38
-#define RIGHT_ALT_KEY 0xB8
-
-#define ALT_DOWN  (kb_state(LEFT_ALT_KEY) == KBS_DOWN || kb_state(RIGHT_ALT_KEY) == KBS_DOWN)
+#define ALT_DOWN  (kb_mods() & KB_MOD_ALT)
 
 
 void ui_dispatch_mouse_event(uiMouseEvent* mout)
@@ -684,33 +681,30 @@ errtype uiSetKeyboardPolling(ubyte* codes)
    return OK;
 }
 
-// KLC - For Mac version, call GetKeys once at the beginning, then check
-// the results in the loop.  Fill in the "mods" field (ready for cooking)
-// before dispatching an event.
+// Send an event for each key we're interested in that is down, with the
+// "mods" field filled in, ready for cooking.
 void ui_poll_keyboard(void)
 {
-	extern uchar	pKbdGetKeys[16];
-	long			*keys = (long *)pKbdGetKeys;
-	GetKeys((UInt32 *)keys);
+   uchar *key;
+   uchar held = kb_mods();
 
-	uchar *key;
-	for (key = ui_poll_keys; *key != KBC_NONE; key++)
-		if((pKbdGetKeys[*key>>3] >> (*key & 7)) & 1)
-		{
-			uiPollKeyEvent ev;
-			ev.type = UI_EVENT_KBD_POLL;
-			ev.action = KBS_DOWN;
-			ev.scancode = *key;
-			ev.mods = 0;
-			if ((keys[1] & 0x00000001) != 0L)	// Shift key
-				ev.mods |= KB_FLAG_SHIFT;
-			if ((keys[1] & 0x00008000) != 0L)	// Cmd key
-				ev.mods |= KB_FLAG_CTRL;
-			if ((keys[1] & 0x00000004) != 0L)	// Option key
-				ev.mods |= KB_FLAG_ALT;
+   for (key = ui_poll_keys; *key != KBC_NONE; key++)
+      if (kb_state(*key))
+      {
+         uiPollKeyEvent ev;
+         ev.type = UI_EVENT_KBD_POLL;
+         ev.action = KBS_DOWN;
+         ev.scancode = *key;
+         ev.mods = 0;
+         if (held & KB_MOD_SHIFT)
+            ev.mods |= KB_FLAG_SHIFT;
+         if (held & KB_MOD_CTRL)
+            ev.mods |= KB_FLAG_CTRL;
+         if (held & KB_MOD_ALT)
+            ev.mods |= KB_FLAG_ALT;
 
-			uiDispatchEvent((uiEvent*)&ev);
-		}
+         uiDispatchEvent((uiEvent*)&ev);
+      }
 }
 
 void ui_pop_up_keys(void)
@@ -938,8 +932,6 @@ bool uiCheckInput(void)
 errtype uiInit(uiSlab* slab)
 {
    int i;
-   errtype err;
-
    uiSetCurrentSlab(slab);
 //KLC - moved to main program   mouse_init(grd_cap->w,grd_cap->h);
 //KLC - moved to main program   kb_init(NULL);
@@ -950,7 +942,6 @@ errtype uiInit(uiSlab* slab)
    for (i = 0; i < NUM_MOUSE_BTNS; i++)
       last_down_events[i].type = UI_EVENT_NULL;
 //KLC - done in main program now.   err = ui_init_cursors();
-   if (err != OK) return err;
 //KLC -   AtExit(uiShutdown);
    return OK;
 }

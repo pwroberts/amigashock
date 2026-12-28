@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 
 #define __RENDER_SRC
+#include "keepview.h"
 #include "render.h"
 #include "frprotox.h"
 #include "faketime.h"
@@ -154,6 +155,7 @@ errtype shutdown_hack_cameras()
 
 errtype do_screen_static()
 {
+   view_moves();
    extern void draw_full_static(grs_bitmap *stat_dest, int c_base);
    if (!screen_static_drawn)
       draw_full_static(static_bitmap, GRAY_8_BASE);
@@ -208,7 +210,6 @@ errtype hack_camera_takeover(int hack_cam)
    extern LGPoint use_cursor_pos;
    LGPoint ucp;
    extern void zoom_rect(LGRect *start, LGRect *end);
-   extern Boolean DoubleSize;
    extern LGRect mainview_rect;
    extern LGRect fscrn_rect;
    cams *cam = fr_camera_getdef();

@@ -80,7 +80,7 @@ int gri_floor_umap_loop(grs_tmap_loop_info *tli) {
 	long	*t_vtab;
 	
 #if InvDiv
-  inv = fix_div(fix_make(1,0),tli->w);
+  inv = fix_inverse(fix_make(1,0),tli->w);
 	u=fix_mul_asm_safe(tli->left.u,inv);
 	du=fix_mul_asm_safe(tli->right.u,inv)-u;
 	v=fix_mul_asm_safe(tli->left.v,inv); 
@@ -107,16 +107,16 @@ int gri_floor_umap_loop(grs_tmap_loop_info *tli) {
          d =fix_ceil(tli->left.x)-tli->left.x;
 
 #if InvDiv
-  			 inv = fix_div(fix_make(1,0),dx);
-         du=fix_mul_asm_safe(du,inv);	
-         dv=fix_mul_asm_safe(dv,inv);	
+  			 inv = fix_inverse(fix_make(1,0),dx);
+         du=fix_mul_to0(du,inv);	
+         dv=fix_mul_to0(dv,inv);	
 #else
          du=fix_div(du,dx);	
          dv=fix_div(dv,dx);	
 #endif
 
-         u+=fix_mul(du,d);
-         v+=fix_mul(dv,d);
+         u+=fix_mul_to0(du,d);
+         v+=fix_mul_to0(dv,d);
 
 			   // copy out tli-> stuff into locals
 				 p_dest = grd_bm.bits + (grd_bm.row*tli->y) + fix_cint(tli->left.x);
@@ -166,7 +166,7 @@ int gri_floor_umap_loop(grs_tmap_loop_info *tli) {
             }
             break;
          case GRL_OPAQUE|GRL_LOG2|GRL_CLUT:
-         			 while ((long) p_dest & 3 != 0)
+         			 while (x>0 && ((longptr) p_dest & 3) != 0)
          			  {
 	               k=((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask;
 		           	 *(p_dest++) = t_clut[t_bits[k]];		// gr_fill_upixel(tli->clut[t_bits[k]],x,t_y);
@@ -195,7 +195,7 @@ int gri_floor_umap_loop(grs_tmap_loop_info *tli) {
 		           	 inv |= t_clut[t_bits[k]];		// gr_fill_upixel(tli->clut[t_bits[k]],x,t_y);
 	               u+=du; v+=dv;
 
-								 * (long *) p_dest = inv;
+								 * (long *) p_dest = port_pixels4(inv);
 								 x -= 4;
 								 p_dest += 4;
             	  }
@@ -218,7 +218,7 @@ int gri_floor_umap_loop(grs_tmap_loop_info *tli) {
       tli->w+=tli->dw;
 
 #if InvDiv
-  		inv = fix_div(fix_make(1,0),tli->w);
+  		inv = fix_inverse(fix_make(1,0),tli->w);
       u=fix_mul_asm_safe((tli->left.u+=tli->left.du),inv); 
       tli->right.u+=tli->right.du;
       du=fix_mul_asm_safe(tli->right.u,inv)-u;

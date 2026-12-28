@@ -51,6 +51,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "cybstrng.h"
 #include "colors.h"
 #include "screen.h"
+#include "scrntext.h"
 #include "gr2ss.h"
 
 
@@ -122,7 +123,7 @@ void game_loop(void)
 		if (music_on)
 			loopLine(GL|0x1C,mlimbs_do_ai());
 		if (pal_fx_on)
-			loopLine(GL|0x1E,palette_advance_all_fx(* (long *) 0x16a));	// TickCount()
+			loopLine(GL|0x1E,palette_advance_all_fx(TickCount()));	// TickCount()
 	}
 	
 	// If we're not paused...
@@ -173,6 +174,8 @@ void game_loop(void)
 			loopLine(GL|0x19,update_meters(FALSE));
 		if (!full_game_3d && olh_overlay_on)
 			olh_overlay();
+		if (keyhelp_on)
+			keyhelp_show();
 
       loopLine(GL|0x15,physics_run());
       {
@@ -189,7 +192,7 @@ void game_loop(void)
 		if (pal_fx_on && (++pal_frame == 2))
 		 {
 		 	pal_frame=0;
-			loopLine(GL|0x1F,palette_advance_all_fx(* (long *) 0x16a));	// TickCount()
+			loopLine(GL|0x1F,palette_advance_all_fx(TickCount()));	// TickCount()
 		 }
 		 
 		loopLine(GL|0x20, destroy_destroyed_objects());

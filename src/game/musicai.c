@@ -28,7 +28,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 #include <stdlib.h>
 
-#include "shock.h"
 #include "prefs.h"
 
 #include "musicai.h"
@@ -494,28 +493,9 @@ errtype blank_theme_data()
 //••• don't need?     bool digi_gain = FALSE;
 void load_score_guts(char score_playing)
 {
-	int 		rv;
-	char 		base[20], temp[30];
-	FSSpec	themeSpec;
-	
-	strcpy(base, "Theme");							// Get the theme file name.
-	numtostring(score_playing, temp);
-	strcat(base, temp);
-
-//••• temp
-/*
-strcpy(temp, "Loading: ");
-strcat(temp, base);
-message_info(temp);
-*/
-	FSMakeFSSpec(gDataVref, gDataDirID, c2pstr(base), &themeSpec);
-
 	musicai_shutdown();
-	rv = MacTuneLoadTheme(&themeSpec, score_playing);
-	if (rv == 1)
+	if (MacTuneLoadTheme(score_playing) == 1)
 		musicai_reset(TRUE);
-	else  //••• handle this a better way.
-		DebugStr("Load theme failed!");
 }
 
 errtype load_score_for_location(int x, int y)
@@ -612,182 +592,23 @@ void secret_closedown(void)
 
 #endif //NOT_YET•••
 
-//----------------------------------------------------------------------
-//  For Mac version, the vast majority of the config mess just goes away.  But we do check for
-//  the presence of QuickTime Musical Instruments.
-//----------------------------------------------------------------------
+// What the machine can play. The digital sound has been started already.
+bool digi_gain = TRUE;
+
+bool sfx_card, music_card;
+
 errtype music_init()
 {
-/*••• put in later
-   int i,j;
-   bool gm=FALSE;
-   short dev_info[DEV_TYPES][DEV_PARMS];
-   char s[64],path[64];
-   audio_card card_info;
-   extern uchar curr_sfx_vol;
-   extern char curr_vol_lev;
+	extern bool sfx_on;
 
-#ifdef SECRET_SUPPORT
-   if ((secret_fp=fopen("secret.ddb","wt"))!=NULL)
-   {
-      secret_dc_buf[0]='\0';
-      mono_clear();
-      mono_split(MONO_AXIS_Y,4);
-      mono_setwin(2);
-   }
-   atexit(secret_closedown);
-#endif
+	sfx_card = _snd_smp_cnt > 0;
+	sfx_on = sfx_card && gShockPrefs.soSoundFX;
+	audiolog_init();
 
-   strcpy(s,def_sound_path);
-
-   dev_info[MIDI_CARD]=music_get_config(dev_prefix[0],dev_suffix[0]);
-   dev_info[DIGI_CARD]=music_get_config(dev_prefix[1],dev_suffix[0]);
-
-   DatapathClear(&music_dpath);
-
-   // can we make this actually know what is going on?
-   switch (dev_info[MIDI_CARD])
-   {     // probably should be in the library, not here...
-   case GRAVISULTRASTUPID: case MT32: case GENMIDI: case AWE32: case SOUNDSCAPE: case RAP_10: gm=TRUE; break;
-   }
-
-   // add contents of CFG_SOUNDVAR
-   if (config_get_raw(CFG_SOUNDVAR,path,64))
-   {
-//      mprintf("hey, path = %s\n",path);
-      DatapathAdd(&music_dpath, path);
-      if (gm) 
-         { strcat(path,"\\genmidi"); }
-      else
-         { strcat(path,"\\sblaster"); }
-//      mprintf("now, path = %s\n",path);
-      DatapathAdd(&music_dpath,path);  
-   }
-
-   // add contents of CFG_CD_SOUNDVAR
-   if (config_get_raw(CFG_CD_SOUNDVAR,path,64))
-   {
-//      mprintf("hey, path = %s\n",path);
-      DatapathAdd(&music_dpath, path);
-      if (gm) 
-         { strcat(path,"\\genmidi"); }
-      else
-         { strcat(path,"\\sblaster"); }
-//      mprintf("now, path = %s\n",path);
-      DatapathAdd(&music_dpath,path);  
-   }
-
-#ifdef PLAYTEST
-   DatapathAdd(&music_dpath,s+15); // and go back and add net/sound if necessary
-#else
-   DatapathAdd(&music_dpath,s);
-#endif
-
-   if (gm) 
-      { strcat(s,"\\genmidi"); }
-   else
-      { strcat(s,"\\sblaster"); }
-
-#ifdef PLAYTEST
-   DatapathAdd(&music_dpath,s+15);        // add just sound/devtype
-   DatapathAdd(&music_dpath,s);
-   s[21] = '\0';
-   DatapathAdd(&music_dpath,s);
-#else
-   DatapathAdd(&music_dpath,s);        // add just sound/devtype
-#endif
-
-   snd_setup(&music_dpath,"sound/cit");      // really it should go find cit.ad on the datapath, then use its path
-
-   music_card=(dev_info[MIDI_CARD]>0);
-   sfx_card  =(dev_info[DIGI_CARD]>0);
-   if (!(music_card||sfx_card))
-   {
-      curr_sfx_vol = 0;
-      curr_vol_lev = 0;
-	   return(ERR_NODEV);
-   }
-
-   for (i=0; i<DEV_TYPES; i++)
-      if (dev_info[i][DEV_CARD]!=-1)
-	      for (j=1; j<DEV_PARMS; j++)
-            dev_info[i][j]=music_get_config(dev_prefix[i],dev_suffix[j]);
-
-#define ULTRA_GROSS_JOHN_MILES_HACK
-#ifdef ULTRA_GROSS_JOHN_MILES_HACK
-   {
-      #include <conio.h>
-      if ((dev_info[MIDI_CARD]==GENMIDI)&&(dev_info[DIGI_CARD]==SOUNDBLASTERPRO2)) {
-         int mod_loc=dev_info[DIGI_IO];      // loc, the io port to send too
-         if (mod_loc==-1) mod_loc=0x220;     // i know much secretness of destruction
-         outp(mod_loc+4,0x83);     // such that def io is 220, which AIL wont
-         outp(mod_loc+5,0xb);	   // tell me till later, when we init it
-      }                                      // which we are not allowed to do yet
-   }
-#endif
-
-   if (music_card)
-   {
-      if (snd_start_midi(fill_audio_card(&card_info,dev_info[MIDI_TYPE]))!=SND_OK)
-      {
-         Warning(("Device %d not loaded for Midi at %x %x %x %x\n",dev_info[MIDI_CARD],dev_info[MIDI_IO],dev_info[MIDI_IRQ],dev_info[MIDI_DMA],dev_info[MIDI_DRQ]));
-         music_card = FALSE;
-         curr_vol_lev = 0;
-      }
-      else
-      {
-         mlimbs_init();
-      }
-   }
-   else
-      curr_vol_lev = 0;
-
-   if (sfx_card)
-   {
-      if (snd_start_digital(fill_audio_card(&card_info,dev_info[DIGI_TYPE]))!=SND_OK)
-	   {
-	      Warning(("Device %d not loaded for DigiFx at %x %x %x %x\n",dev_info[DIGI_CARD],dev_info[DIGI_IO],dev_info[DIGI_IRQ],dev_info[DIGI_DMA],dev_info[DIGI_DRQ]));
-	      sfx_card = FALSE;
-         curr_sfx_vol = 0;
-	   }
-   	else  // note this use to allocate double buffer space here
-      {
-         snd_set_digital_channels(cur_digi_channels);
-//•••         digi_gain = TRUE;             // ie look at detail and stuff
-      }
-	}
-   else
-      curr_sfx_vol = 0;
-  
-   if (sfx_card)   
-   { 
-      sfx_on=TRUE; 
-#ifdef AUDIOLOGS
-      audiolog_init();
-#endif
-   }
-*/
-		if (gShockPrefs.soBackMusic)
-		{
-//•••	if (music_card)
-//•••	{
-         		if (MacTuneInit() == 0)						// If no error, go ahead and start up.
-         		{
-				music_on = mlimbs_on = TRUE;
-				mlimbs_AI_init();
-			}
-			else													// else turn off the music globals and prefs
-			{
-				gShockPrefs.soBackMusic = FALSE;
-				SavePrefs(kPrefsResID);
-				music_on = mlimbs_on = FALSE;
-			}
-//•••	}
-		}
-		else
-		{
-			music_on = mlimbs_on = FALSE;
-		}
+	music_card = gShockPrefs.soBackMusic && MacTuneInit() == 0;
+	music_on = mlimbs_on = music_card;
+	if (music_on)
+		mlimbs_AI_init();
 	return(OK);
 }
 

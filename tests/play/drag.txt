@@ -1,0 +1,26 @@
+# With SAVGAM00.DAT: moving with the left button held, and the mouse pulled out of the 3D view of the small screen.
+run 4
+down ctrl
+press d
+up ctrl
+run 6
+shot small
+mouse 160 60 0
+run 1
+mouse 160 60 1
+run 3
+where
+mouse 10 60 1
+run 5
+where
+shot left
+mouse 160 195 1
+run 5
+where
+mouse 160 195 0
+run 4
+where
+mouse 20 190 0
+run 2
+shot free
+quit

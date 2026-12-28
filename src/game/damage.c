@@ -25,8 +25,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <stdlib.h>
 
-#include "shock.h"
-#include "movieplay.h"
 
 #include "effect.h"
 #include "newmfd.h"
@@ -414,8 +412,8 @@ int shield_absorb_damage(int damage, ubyte, byte shield_absorb, ubyte shield_thr
 
 
 bool alternate_death = FALSE;
-extern Boolean	gPlayingGame;
-extern Boolean	gDeadPlayerQuit;
+extern void play_cutscene(int id, bool show_credits);
+#define DEATH_CUTSCENE 1
 
 // kill_player()
 // kills the player, checks for traps and stuff, so on
@@ -449,8 +447,7 @@ bool kill_player(void)
    {
       amap_reset();
      secret_render_fx=0;
-     gDeadPlayerQuit = TRUE;
-	 gPlayingGame = FALSE;															// Hop out of the game loop.
+      play_cutscene(DEATH_CUTSCENE,FALSE);
    }
 
    return(quick_death | alternate_death);
@@ -1028,7 +1025,7 @@ int compute_damage(ObjID target,int damage_type,int damage_mod,ubyte offense,uby
    {
       // we didn't affect - so do the no effect one!
       if (effect)
-	      *effect = (!global_fullmap->cyber) ? effect_matrix[NON_CRITTER_EFFECT][attack_effect_type][0] : 0;
+	      *effect = (!global_fullmap->cyber && attack_effect_type != SPECIAL_TYPE) ? effect_matrix[NON_CRITTER_EFFECT][attack_effect_type][0] : 0;
    }
 
    return(damage);
@@ -1258,7 +1255,7 @@ ubyte player_attack_object(ObjID target, int wpn_triple, int power_level, Combat
          return(0);
          break;
    }
-   effect_row = effect_matrix[effect_class][attack_effect_type];
+   effect_row = (attack_effect_type < AMMO_TYPES) ? effect_matrix[effect_class][attack_effect_type] : NULL;
    dead = attack_object(target,dtype,damage_mod,offense,penet,flags,power_level, effect_row, &effect, attack_effect_type, &damage_inflicted);
 
    // this is for a slow projectile spang - not for objects exploding

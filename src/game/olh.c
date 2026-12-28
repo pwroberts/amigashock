@@ -27,6 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <stdlib.h>
 #include <string.h>
 
+#include "shock.h"
 #include "prefs.h"
 
 #include "player.h"
@@ -260,7 +261,6 @@ got_id:
 // ---------
 // EXTERNALS
 // ---------
-extern Boolean	DoubleSize;
 
 //-----------------------------
 // olh_scan_objects()
@@ -344,7 +344,7 @@ void olh_do_panel_ref(short xl, short yl)
    char buf[80];
 
    buf[0] = '\0';
-   if (is_container(obj,&d1,&d2) && (*d1 != 0 || *d2 != 0))
+   if (is_container(obj,&d1,&d2) && (*d1 != 0 || (d2 != NULL && *d2 != 0)))
    {
       char namebuf[80];
 
@@ -542,6 +542,7 @@ void olh_overlay(void)
       mouse_event		me;
       
       tight_loop(FALSE);
+      shock_show();
       if (mouse_next(&me) == OK)
       {
       	if (me.type == MOUSE_LDOWN)
@@ -580,7 +581,7 @@ bool toggle_olh_func(short , ulong , void* )
       ResUnlock(RES_olh_strings);					// KLC - added to free strings.
    }
    gShockPrefs.goOnScreenHelp = olh_active;	// KLC - Yeah, got to update this one too and
-   SavePrefs(kPrefsResID);							// KLC - save the prefs out to disk.
+   SavePrefs();							// KLC - save the prefs out to disk.
    return TRUE;
 }
 

@@ -111,8 +111,8 @@ int gri_trans_solid_lin_umap_loop(grs_tmap_loop_info *tli) {
 	     d =fix_ceil(tli->left.x)-tli->left.x;
 	     du=fix_div(du,dx);
 	     dv=fix_div(dv,dx);
-	     u+=fix_mul(du,d);
-	     v+=fix_mul(dv,d);
+	     u+=fix_mul_to0(du,d);
+	     v+=fix_mul_to0(dv,d);
 		
 		   // copy out tli-> stuff into locals
 			 t_xl = fix_cint(tli->left.x);
@@ -452,9 +452,9 @@ int gri_trans_solid_floor_umap_loop(grs_tmap_loop_info *tli) {
       if ((d = fix_ceil(tli->right.x)-fix_ceil(tli->left.x)) > 0) {
          d =fix_ceil(tli->left.x)-tli->left.x;
          du=fix_div(du,dx);
-         u+=fix_mul(du,d);
+         u+=fix_mul_to0(du,d);
          dv=fix_div(dv,dx);
-         v+=fix_mul(dv,d);
+         v+=fix_mul_to0(dv,d);
 
 			   // copy out tli-> stuff into locals
 				 t_xl = fix_cint(tli->left.x);
@@ -752,8 +752,8 @@ int gri_solid_wall_umap_loop(grs_tmap_loop_info *tli) {
          d =fix_ceil(tli->left.y)-tli->left.y;
          du=fix_div(du,dy);
          dv=fix_div(dv,dy);
-         u+=fix_mul(du,d);
-         v+=fix_mul(dv,d);
+         u+=fix_mul_to0(du,d);
+         v+=fix_mul_to0(dv,d);
 
 			   t_yl = fix_cint(tli->left.y);
 			   t_yr = fix_cint(tli->right.y);

@@ -1,0 +1,19 @@
+FailAt 100
+Echo "This takes some minutes. Please leave the mouse and keyboard alone."
+Echo "The game will turn around by itself in several places."
+If EXISTS speed.txt
+  If NOT EXISTS speed-old.txt
+    Rename speed.txt speed-old.txt
+    Rename >NIL: turning.prof turning-old.prof
+  EndIf
+EndIf
+Version >speed.txt full
+Version >>speed.txt SystemShock FILE
+Echo >>speed.txt "Memory:"
+Avail >>speed.txt
+timing/bench >>speed.txt
+SystemShock >>speed.txt -script timing/speed.txt
+SystemShock >>speed.txt -script timing/turning.txt
+Echo >>speed.txt "END"
+Echo "Done. The results are in speed.txt and turning.prof."
+Ask "Press Return to close this window."

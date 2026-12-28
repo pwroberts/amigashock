@@ -125,7 +125,7 @@ do { \
 
 /* norm */
 
-void  gri_flat8_uline_ns (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+void  gri_flat8_uline_ns (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
 #include "fl8lin.h"
 }
@@ -139,7 +139,7 @@ do { \
    c = (long) (((uchar*)parm)[c]); \
 } while (0)
 
-void  gri_flat8_uline_clut (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+void  gri_flat8_uline_clut (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
 #include "fl8lin.h"
 }
@@ -167,7 +167,7 @@ do { \
    } \
 } while (0)
 
-void  gri_flat8_uline_xor (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+void  gri_flat8_uline_xor (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
 #include "fl8lin.h"
 }
@@ -242,7 +242,7 @@ do { \
    ; \
 } while (0)
 
-void  gri_flat8_uline_blend (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+void  gri_flat8_uline_blend (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
 #include "fl8lin.h"
 }

@@ -47,6 +47,77 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 uchar *grd_unpack_buf=NULL;
 
+/* Bitmaps that have been unpacked before, with a copy of their codes: the memory they came from
+   may have something else in it by now. The codes tell where they end, so others with the same
+   start are the same to the end. When the memory is full, it starts from nothing again. */
+#define CACHED 64
+#define CACHED_MOST 16384              /* bytes, of one bitmap */
+
+typedef struct {
+   uchar *from, *codes, *bits;
+   long length;                        /* of the codes */
+   short w, h;
+} rsd_cached;
+
+extern uchar *gr_rsd8_end;
+static rsd_cached cached[CACHED];
+static int num_cached;
+static uchar *cache_memory;
+static long cache_size, cache_used;
+
+void gr_set_rsd8_cache(uchar *memory, long size)
+{
+   cache_memory = memory;
+   cache_size = size;
+   cache_used = num_cached = 0;
+}
+
+static bool same_codes(const uchar *a, const uchar *b, long n)
+{
+#if defined(__mc68000__)
+   for (; n >= 4; n -= 4, a += 4, b += 4)
+      if (*(const ulong *)a != *(const ulong *)b)
+         return FALSE;
+#endif
+   for (; n > 0; n--)
+      if (*a++ != *b++)
+         return FALSE;
+   return TRUE;
+}
+
+static uchar *find_cached(const grs_bitmap *bm)
+{
+   for (int i = 0; i < num_cached; i++) {
+      rsd_cached *c = &cached[i];
+
+      if (c->from == bm->bits && c->w == bm->w && c->h == bm->h && same_codes(bm->bits, c->codes, c->length))
+         return c->bits;
+   }
+   return NULL;
+}
+
+static void add_cached(const grs_bitmap *bm, const uchar *bits)
+{
+   long size = (long)bm->w * bm->h, length = gr_rsd8_end - bm->bits;
+   long need = ((size + 3) & ~3L) + ((length + 3) & ~3L);
+   rsd_cached *c;
+
+   if (size > CACHED_MOST || need > cache_size)
+      return;
+   if (cache_used + need > cache_size || num_cached == CACHED)
+      cache_used = num_cached = 0;
+   c = &cached[num_cached++];
+   c->from = bm->bits;
+   c->w = bm->w;
+   c->h = bm->h;
+   c->length = length;
+   c->bits = cache_memory + cache_used;
+   c->codes = c->bits + ((size + 3) & ~3L);
+   LG_memcpy(c->bits, bits, size);
+   LG_memcpy(c->codes, bm->bits, length);
+   cache_used += need;
+}
+
 /*************************************************/
 /* Puts 0's in place of skips and pads with 0's. */
 /* i.e., grd_unpack_buf is entirely overwritten. */
@@ -70,7 +141,15 @@ int gr_rsd8_convert(grs_bitmap *sbm, grs_bitmap *dbm)
    else
       dbm->type = BMT_FLAT8;
    dbm->bits = grd_unpack_buf;
-   if (dbm->w==dbm->row) p_dst=gr_rsd8_unpack(sbm->bits,dbm->bits);
+   if (dbm->w==dbm->row) {
+      uchar *before = cache_memory != NULL ? find_cached(sbm) : NULL;
+
+      if (before != NULL) {
+         dbm->bits = before;
+         return GR_UNPACK_RSD8_OK;
+      }
+      p_dst=gr_rsd8_unpack(sbm->bits,dbm->bits);
+   }
    else {
       rsd_src = sbm->bits;
       x = y = rsd_count = 0;
@@ -139,6 +218,8 @@ int gr_rsd8_convert(grs_bitmap *sbm, grs_bitmap *dbm)
 rsd_done:
    if (over_run=(dbm->bits+dbm->row*dbm->h)-p_dst)
       LG_memset (p_dst, kSkipColor, over_run);
+   if (cache_memory != NULL && dbm->w==dbm->row)
+      add_cached(sbm, dbm->bits);
    return GR_UNPACK_RSD8_OK;
 }
    

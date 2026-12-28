@@ -118,7 +118,7 @@ fixang point_in_view_arc(fix target_x, fix target_y, fix looker_x, fix looker_y,
 void strtoupper(char *text);
 
 // KLC - moved here from WRAPPER.H.
-void gamma_dealfunc(ushort gamma_qvar);
+void gamma_dealfunc(uint gamma_qvar);
 
 // KLC - added
 void second_format(int sec_remain, char *s);

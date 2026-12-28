@@ -124,7 +124,7 @@ Gadget *gad_qbox_start_full(Gadget *parent, LGPoint coord, int z, TNGStyle *sty,
 Gadget *gad_qbox_start(Gadget *parent, LGPoint coord, int z, TNGStyle *sty, ushort options, char *name, LGPoint ss)
 {
    return(gad_qbox_start_full(parent, coord, z, sty, options, name, ss, QboxDefaultSpacing, QboxDefaultBorder,
-      NULL, NULL));
+      0, 0));
 }
 
 // Add a line to a quickbox.  slot_type describes the type of slot, var is a pointer to the variable to be

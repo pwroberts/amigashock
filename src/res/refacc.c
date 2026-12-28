@@ -16,512 +16,214 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
  
 */
-//		RefAcc.c		Resource reference access
-//		Rex E. Bradford
-/*
-* $Header: r:/prj/lib/src/res/rcs/refacc.c 1.4 1994/08/30 15:18:38 rex Exp $
-* $Log: refacc.c $
- * Revision 1.4  1994/08/30  15:18:38  rex
- * Made sure RefGet() returns NULL if ResLoadResource() did
- * 
- * Revision 1.3  1994/08/30  15:15:22  rex
- * Put in check for NULL return from ResLoadResource
- * 
- * Revision 1.2  1994/06/16  11:05:17  rex
- * Modified RefGet() to handle LRU list better (keep locked guys out)
- * 
- * Revision 1.1  1994/02/17  11:23:16  rex
- * Initial revision
- * 
-*/
-
-//#include <string.h>
-//#include <io.h>
+//		RefAcc.c		Resource access of items in compound resources
+//		After the PC version by Rex E. Bradford (REX)
 
 #include "res.h"
 #include "res_.h"
-//#include <lzw.h>
+#include "lzw.h"
 
+static bool CheckCompound(Id id)
+{
+	if (!ResCheckId(id))
+		return FALSE;
+	if (!ResIsCompound(id))
+		{
+		DebugStr("Resource is not compound");
+		return FALSE;
+		}
+	return TRUE;
+}
 
 //	---------------------------------------------------------
 //
 //	RefLock() locks a compound resource and returns ptr to item.
 //
-//		ref = resource reference
-//
-//	Returns: ptr to item within locked compound resource.
-//	---------------------------------------------------------
-//  For Mac version:  Change 'ptr' refs to 'hdl', lock resource handle and return ptr.
+//	Returns: ptr to item, or NULL (and nothing locked) if problem
 
 void *RefLock(Ref ref)
 {
-	ResDesc *prd;
 	RefTable *prt;
-	RefIndex index;
 
-	//	Check for valid ref
-	
-//	DBG(DSRC_RES_ChkIdRef, {if (!RefCheckRef(ref)) return NULL;});
-
-	//	Add to cumulative stats
-
-//	CUMSTATS(REFID(ref),numLocks);
-
-	//	Load block if not in RAM
-
-	prd = RESDESC(REFID(ref));
-	if (ResLoadResource(REFID(ref)) == NULL)
+	if (!CheckCompound(REFID(ref)))
 		return(NULL);
-//	if (prd->lock == 0)
-//		ResRemoveFromLRU(prd);
-
-	//	Tally stats
-
-//	DBG(DSRC_RES_Stat, {if (prd->lock == 0) resStat.numLocked++;});
-
-	//	Bump lock count
-
-//	DBG(DSRC_RES_ChkLock, {if (prd->lock == RES_MAXLOCK) prd->lock--;});
-	prd->lock++;
-
-	//	Index into ref table
-
-	if (prd->lock == 1)
-		HLock(prd->hdl);
-	prt = (RefTable *)*prd->hdl;
-	index = REFINDEX(ref);
-//	DBG(DSRC_RES_ChkIdRef, {if (!RefIndexValid(prt,index)) \
-//		Warning(("RefLock: reference: $%x bad, index out of range\n", ref));});
-
-	//	Return ptr
-	
-	if (!RefIndexValid(prt, index))
-		return (NULL);
-	else
-		return (((uchar *)prt) + (prt->offset[index]));
+	prt = (RefTable *)ResLock(REFID(ref));
+	if (prt == NULL)
+		return(NULL);
+	if (!RefIndexValid(prt, REFINDEX(ref)))
+		{
+		ResUnlock(REFID(ref));
+		return(NULL);
+		}
+	return(REFPTR(prt, REFINDEX(ref)));
 }
 
-
 //	---------------------------------------------------------
 //
-//	RefGet() gets a ptr to an item in a compound resource (ref).
-//
-//		ref = resource reference
-//
-//	Returns: ptr to item (ptr only guaranteed until next Malloc(),
-//				Lock(), Get(), etc.
-//	---------------------------------------------------------
-//  For Mac version:  Lose debug and stats.  Change 'ptr' refs to 'hdl'.  Locks the
-//  resource handle before returning the ref ptr.
+//	RefGet() gets a ptr to an item in a compound resource (ref).  The ptr is
+//	only guaranteed until the next ResMalloc(), ResLock(), ResGet(), etc.
 
 void *RefGet(Ref ref)
 {
-	ResDesc *prd;
 	RefTable *prt;
-	RefIndex index;
 
-	//	Check for valid ref
-
-//	DBG(DSRC_RES_ChkIdRef, {if (!RefCheckRef(ref)) return NULL;});
-
-	//	Add to cumulative stats
-
-//	CUMSTATS(REFID(ref),numGets);
-
-	//	Get hold of ref
-
-	prd = RESDESC(REFID(ref));
-	if (ResLoadResource(REFID(ref)) == NULL)
+	if (!CheckCompound(REFID(ref)))
 		return(NULL);
-//		ResAddToTail(prd);
-//	else if (prd->lock == 0)
-//		ResMoveToTail(prd);
-
-	//	Index into ref table
-
-	HLock(prd->hdl);
-	prt = (RefTable *)*prd->hdl;
-	index = REFINDEX(ref);
-//	DBG(DSRC_RES_ChkIdRef, {if (!RefIndexValid(prt,index)) \
-//		Warning(("RefGet: reference: $%x bad, index out of range\n", ref));});
-
-//	Return ptr
-
-	if (!RefIndexValid(prt, index))
-		return (NULL);
-	else
-		return (((uchar *)prt) + (prt->offset[index]));
+	prt = (RefTable *)ResGet(REFID(ref));
+	if (prt == NULL || !RefIndexValid(prt, REFINDEX(ref)))
+		return(NULL);
+	return(REFPTR(prt, REFINDEX(ref)));
 }
 
-
 //	---------------------------------------------------------
 //
-//	ResReadRefTable() reads a compound resource's ref table.
-//
-//		id = id of compound resource
-//
-//	Returns: ptr to reftable allocated with Malloc(), or NULL
-//	---------------------------------------------------------
-//  For Mac version:  Use "ReadPartialResource" to mimic this code's functionality.
+//	ResNumRefs() returns number of refs, or -1 if error.
 
-RefTable *ResReadRefTable(Id id)
+int ResNumRefs(Id id)
 {
-	ResDesc 	*prd;
-	Handle		resHdl;
-	RefIndex	numRefs;
-	short			tableSize;
-	RefTable 	*prt;
-	short			err;
+	ResDesc *prd;
+	uchar num[2];
 
+	if (!CheckCompound(id))
+		return(-1);
 	prd = RESDESC(id);
-	
-	SetResLoad(FALSE);													// Get resource handle without
-	resHdl = GetResource(resMacTypes[prd->type], id);		// actually loading res into mem
-	SetResLoad(TRUE);
-	
-	ReadPartialResource(resHdl, 0, &numRefs, sizeof(RefIndex));	// Get number of refs
-	tableSize = REFTABLESIZE(numRefs);										// to determine table size
-	
-	prt = (RefTable *)NewPtr(tableSize);							// Now allocate a buffer for the
-	if (prt)																		// table and read it in.
-	{
-		ReadPartialResource(resHdl, 0, (Ptr)prt, tableSize);
-		err = ResError();
-		if (err != 0)
-		{
-			DebugStr("ResReadRefTable: Can't partial read the RefTable\n");
-			return (NULL);
-		}
-	}
-	else
-	{
-		DebugStr("ResReadRefTable: Can't allocate pointer for RefTable\n");
-	}
-	
-	return (prt);
-/*
-	//	Check id and file number and make sure compound
-
-	DBG(DSRC_RES_ChkIdRef, {if (!ResCheckId(id)) return(NULL);});
-	prd = RESDESC(id);
-	fd = resFile[prd->filenum].fd;
-	DBG(DSRC_RES_ChkIdRef, {if (fd < 0) { \
-		Warning(("ResReadRefTable: id $%x doesn't exist\n", id)); \
-		return(NULL); \
-		}});
-	if ((ResFlags(id) & RDF_COMPOUND) == 0)
-		{
-		DBG(DSRC_RES_ChkIdRef, { \
-			Warning(("ResReadRefTable: id $%x is not compound\n", id)); \
-			});
-		return(NULL);
-		}
-
-	//	Seek to data, read numrefs, allocate table, read in offsets
-
-	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset), SEEK_SET);
-	read(fd, &numRefs, sizeof(RefIndex));
-	prt = Malloc(REFTABLESIZE(numRefs));
-	prt->numRefs = numRefs;
-	read(fd, &prt->offset[0], sizeof(long) * (numRefs + 1));
-
-	return(prt);
-*/
+	if (prd->ptr != NULL)
+		return(((RefTable *)prd->ptr)->numRefs);
+	if (!ResReadAt(resFile[prd->filenum].fd, prd->offset, num, sizeof(num)))
+		return(-1);
+	return(port_le16(num));
 }
 
-/*
 //	---------------------------------------------------------
 //
-//	ResExtractRefTable() extracts a compound res's ref table.
+//	ResExtractRefTable() extracts a compound res's ref table into a buffer.
 //
-//		id   = id of compound resource
-//		prt  = ptr to ref table
-//		size = size of ref table in bytes
+//		size = size of buffer in bytes
 //
 //	Returns: 0 if ok, -1 if error
 
 int ResExtractRefTable(Id id, RefTable *prt, long size)
 {
 	ResDesc *prd;
-	int fd;
+	long tableSize;
+	int numRefs;
 
-//	Check id and file number and make sure compound
+	if ((numRefs = ResNumRefs(id)) < 0)
+		return(-1);
+	tableSize = REFTABLESIZE(numRefs);
+	if (tableSize > size)
+		{
+		DebugStr("ResExtractRefTable: ref table too large for buffer");
+		return(-1);
+		}
 
-	DBG(DSRC_RES_ChkIdRef, {if (!ResCheckId(id)) return(-1);});
 	prd = RESDESC(id);
-	fd = resFile[prd->filenum].fd;
-	DBG(DSRC_RES_ChkIdRef, {if (fd < 0) { \
-		Warning(("ResExtractRefTable: id $%x doesn't exist\n", id)); \
-		return(-1); \
-		}});
-	if ((ResFlags(id) & RDF_COMPOUND) == 0)
+	if (prd->ptr != NULL)
+		LG_memcpy(prt, prd->ptr, tableSize);
+	else
 		{
-		DBG(DSRC_RES_ChkIdRef, { \
-			Warning(("ResExtractRefTable: id $%x is not compound\n", id)); \
-			});
-		return(-1);
+		if (!ResReadAt(resFile[prd->filenum].fd, prd->offset, prt, tableSize))
+			return(-1);
+		ResConvertRefTable(prt, ResGetConverter(prd->type)->extra);
 		}
-
-//	Seek to data, read numrefs, check table size, read in offsets
-
-	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset), SEEK_SET);
-	read(fd, &prt->numRefs, sizeof(RefIndex));
-	if (REFTABLESIZE(prt->numRefs) > size)
-		{
-		Warning(("ResExtractRefTable: ref table too large for buffer\n"));
-		return(-1);
-		}
-	read(fd, &prt->offset[0], sizeof(long) * (prt->numRefs + 1));
-
 	return(0);
 }
 
 //	---------------------------------------------------------
 //
-// return number of refs, or -1 if error
+//	ResReadRefTable() reads a compound resource's ref table.
 //
-//	---------------------------------------------------------
-int ResNumRefs(Id id)
+//	Returns: ptr to reftable, or NULL.  Free it with ResFreeRefTable().
+
+RefTable *ResReadRefTable(Id id)
 {
-	ResDesc *prd;
+	RefTable *prt;
+	int numRefs;
 
-//	Check id and file number and make sure compound
-
-	DBG(DSRC_RES_ChkIdRef, {if (!ResCheckId(id)) return(-1);});
-	if ((ResFlags(id) & RDF_COMPOUND) == 0)
+	if ((numRefs = ResNumRefs(id)) < 0)
+		return(NULL);
+	prt = (RefTable *)ResMalloc(REFTABLESIZE(numRefs));
+	if (prt != NULL && ResExtractRefTable(id, prt, REFTABLESIZE(numRefs)) < 0)
 		{
-		DBG(DSRC_RES_ChkIdRef, { \
-			Warning(("ResNumRefs: id $%x is not compound\n", id)); \
-			});
-		return(-1);
+		DisposePtr((Ptr)prt);
+		prt = NULL;
 		}
-	prd = RESDESC(id);
-   if (prd->ptr != NULL)
-   {
-      return ((RefTable*)prd->ptr)->numRefs;
-   }
-   else
-   {
-      int fd = resFile[prd->filenum].fd;
-      RefIndex result;
-   	DBG(DSRC_RES_ChkIdRef, {if (fd < 0) { \
-	   	Warning(("ResNumRefs: id $%x doesn't exist\n", id)); \
-		   return(-1); \
-		   }});
-   	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset), SEEK_SET);
-	   read(fd, &result, sizeof(RefIndex));
-      return result;
-   }
+	return(prt);
 }
-*/
 
 //	---------------------------------------------------------
 //
-//	RefExtract() extracts a ref item from a compound resource.
+//	RefExtract() extracts a ref item from a compound resource, without
+//	loading the rest of it.
 //
-//		prt  = ptr to ref table
+//		prt  = ptr to ref table, or NULL to have it read from the file
 //		ref  = ref
 //		buff = ptr to buffer (use RefSize() to compute needed buffer size)
 //
 //	Returns: ptr to supplied buffer, or NULL if problem
-//	---------------------------------------------------------
-//  For Mac version:  Use "ReadPartialResource" to get just the reference specified.
-//  ••• For now, ignore LZW.
 
 void *RefExtract(RefTable *prt, Ref ref, void *buff)
 {
-	RefIndex	index = REFINDEX(ref);
-	ResDesc		*prd = RESDESC(REFID(ref));
-	Handle		resHdl;
-	short			err;
-	
-	SetResLoad(FALSE);													// Get resource handle without
-	resHdl = GetResource(resMacTypes[prd->type], REFID(ref));
-	SetResLoad(TRUE);														// actually loading res into mem
-	
-	if (prd->flags & RDF_LZW)
-	{
-/*
-		rs = RefSize(prt, index);
-		compPtr = NewPtr(rs + 100);								// Just to be safe.
-		if (compPtr == NULL)
-		{
-			Warning(("RefExtract: Can't allocate ptr for compressed ref.\n"));
-			return (NULL);
-		}
-		ReadPartialResource(resHdl, prt->offset[index], buff, RefSize(prt, index));
-
-		LzwExpandFd2Buff(fd, buff,
-			prt->offset[index] - REFTABLESIZE(prt->numRefs),	// skip amt
-			RefSize(prt, index));												// data amt
-*/
-		DebugStr("RefExtract: Not implemented for compressed compound resources.\n");
-		return (NULL);
-	}
-	else
-	{
-		ReadPartialResource(resHdl, prt->offset[index], buff, RefSize(prt, index));
-		err = ResError();
-		if (err != 0)
-		{
-			DebugStr("RefExtract: Can't partial read the normal resource.\n");
-			return (NULL);
-		}
-	}
-	return (buff);
-
-/*
+	Id id = REFID(ref);
+	RefIndex index = REFINDEX(ref);
+	ResDesc *prd;
+	RefTable *tempTable = NULL;
+	const ResConverter *conv;
+	uchar *raw = NULL;
+	long offset, size, tableSize;
 	int fd;
-   long refsize;
-   RefIndex numrefs;
-   long offset;
+	void *result = NULL;
 
-//	Check id, get file number
+	if (!CheckCompound(id))
+		return(NULL);
+	if (prt == NULL)
+		prt = tempTable = ResReadRefTable(id);
+	if (prt == NULL)
+		return(NULL);
+	if (!RefIndexValid(prt, index))
+		{
+		DebugStr("RefExtract: index too large");
+		goto DONE;
+		}
 
-	prd = RESDESC(REFID(ref));
+	prd = RESDESC(id);
+	if (prd->ptr != NULL)
+		{
+		LG_memcpy(buff, REFPTR(prt, index) - (uchar *)prt + (uchar *)prd->ptr, RefSize(prt, index));
+		result = buff;
+		goto DONE;
+		}
+
+//	Where the item is in the file, and how big
+
+	conv = ResGetConverter(prd->type);
+	offset = prt->offset[index] - index * conv->extra;
+	size = RefSize(prt, index) - conv->extra;
+	tableSize = REFTABLESIZE(prt->numRefs);
+	raw = conv->extra ? (uchar *)ResMalloc(size) : (uchar *)buff;
+	if (raw == NULL)
+		goto DONE;
 	fd = resFile[prd->filenum].fd;
-	index = REFINDEX(ref);
-
-   // get reftable date from rt or by seeking.
-   if (prt != NULL)
-   {
-      refsize = RefSize(prt,index);
-      numrefs = prt->numRefs;
-      offset  = prt->offset[index];
-   }
-   else
-   {
-      // seek into the file and find the stuff.
-   	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset), SEEK_SET);
-   	read(fd, &numrefs, sizeof(RefIndex));
-   	lseek(fd, index*sizeof(long), SEEK_CUR);
-      read(fd,&offset,sizeof(long));
-      read(fd,&refsize,sizeof(long));
-      refsize -= offset;
-      Warning(("Null reftable size = %d offset = %d numrefs = %d\n",refsize,offset,numrefs));
-   }
-	DBG(DSRC_RES_ChkIdRef, {if (!RefCheckRef(ref)) return(NULL);});
-	DBG(DSRC_RES_ChkIdRef, {if (index >= prt->numRefs) { \
-		Warning(("RefExtract: ref $%x index too large\n", ref)); \
-		return(NULL); \
-		}});
-	prd = RESDESC(REFID(ref));
-	fd = resFile[prd->filenum].fd;
-
-//	Add to cumulative stats
-
-	CUMSTATS(REFID(ref),numExtracts);
-
-//	Seek to start of all data in compound resource
-
-	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset) + REFTABLESIZE(numrefs),
-		SEEK_SET);
 
 //	If LZW, extract with skipping, else seek & read
 
-	if (ResFlags(REFID(ref)) & RDF_LZW)
+	if (prd->flags & RDF_LZW)
 		{
-		LzwExpandFd2Buff(fd, buff,
-			offset - REFTABLESIZE(numrefs),	// skip amt
-			refsize);										// data amt
+		if (lseek(fd, prd->offset + tableSize, SEEK_SET) < 0 ||
+			(size > 0 && LzwExpandFd2Buff(fd, raw, offset - tableSize, size) < size))
+			goto DONE;
 		}
-	else
-		{
-		lseek(fd, offset - REFTABLESIZE(numrefs), SEEK_CUR);
-		read(fd, buff, refsize);
-		}
+	else if (!ResReadAt(fd, prd->offset + offset, raw, size))
+		goto DONE;
 
-	return(buff);
-*/
+	if (conv->func)
+		conv->func((uchar *)buff, raw, size, prt->offset[index] + conv->extra - offset);
+	result = buff;
+
+DONE:
+	if (raw != NULL && raw != (uchar *)buff)
+		DisposePtr((Ptr)raw);
+	if (tempTable != NULL)
+		DisposePtr((Ptr)tempTable);
+	return(result);
 }
-
-/*
-int RefInject(RefTable *prt, Ref ref, void *buff)
-{
-	RefIndex index;
-	ResDesc *prd;
-	int fd;
-   long refsize;
-   RefIndex numrefs;
-   long offset;
-
-//	Check id, get file number
-
-	if (ResFlags(REFID(ref)) & RDF_LZW)
-   {
-      return 0;
-   }
-
-
-	prd = RESDESC(REFID(ref));
-	fd = resFile[prd->filenum].fd;
-	index = REFINDEX(ref);
-
-   // get reftable date from rt or by seeking.
-   if (prt != NULL)
-   {
-      refsize = RefSize(prt,index);
-      numrefs = prt->numRefs;
-      offset  = prt->offset[index];
-   }
-   else
-   {
-      // seek into the file and find the stuff.
-   	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset), SEEK_SET);
-   	read(fd, &numrefs, sizeof(RefIndex));
-   	lseek(fd, index*sizeof(long), SEEK_CUR);
-      read(fd,&offset,sizeof(long));
-      read(fd,&refsize,sizeof(long));
-      refsize -= offset;
-      Warning(("Null reftable size = %d offset = %d numrefs = %d\n",refsize,offset,numrefs));
-   }
-	DBG(DSRC_RES_ChkIdRef, {if (!RefCheckRef(ref)) return(NULL);});
-	DBG(DSRC_RES_ChkIdRef, {if (index >= numrefs) { \
-		Warning(("RefExtract: ref $%x index too large\n", ref)); \
-		return(NULL); \
-		}});
-
-//	Add to cumulative stats
-            
-	CUMSTATS(REFID(ref),numExtracts);
-
-//	Seek to start of all data in compound resource
-
-	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset) + REFTABLESIZE(numrefs),
-		SEEK_SET);
-
-
-	lseek(fd, offset - REFTABLESIZE(numrefs), SEEK_CUR);
-	return write(fd, buff, refsize);
-
-}
-*/
-
-/*
-//	---------------------------------------------------------
-//		INTERNAL ROUTINES
-//	---------------------------------------------------------
-//
-//	RefCheckRef() checks if ref valid.
-//
-//		ref = ref to be checked
-//
-//	Returns: TRUE if ref ok, FALSE if invalid & prints warning
-
-bool RefCheckRef(Ref ref)
-{
-	Id id;
-
-	id = REFID(ref);
-	if (!ResCheckId(id))
-		return FALSE;
-
-	if ((ResFlags(id) & RDF_COMPOUND) == 0)
-		{
-		Warning(("RefCheckRef: id $%x is not a compound resource\n", id));
-		return FALSE;
-		}
-
-	return TRUE;
-}
-*/

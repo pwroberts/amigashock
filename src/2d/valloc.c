@@ -62,7 +62,7 @@ v_block v_table[VTAB_SIZE];
 // globals
 uchar grd_valloc_mode = 0;
 
-uchar *valloc (short w, short h)
+uchar *gr_valloc (short w, short h)
 {
    if (grd_valloc_mode)
       return (uchar *)0;
@@ -70,6 +70,6 @@ uchar *valloc (short w, short h)
       return grd_cap->vbase;
 }
 
-void vfree (uchar *p)
+void gr_vfree (uchar *p)
 {
 }

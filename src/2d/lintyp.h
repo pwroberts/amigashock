@@ -58,7 +58,7 @@ typedef
    void (*grt_uline_fill_v) (long, long, grs_vertex *, grs_vertex *);
 
 typedef
-   void (*grt_uline_fill_xy) (short, short, short, long, long);
+   void (*grt_uline_fill_xy) (short, short, short, long, longptr);
 
 typedef
    void (*grt_wire_poly_uline) (long, long, grs_vertex *, grs_vertex *);

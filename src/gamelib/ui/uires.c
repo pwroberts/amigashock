@@ -28,12 +28,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 
 // Prototypes
-errtype master_load_bitmap_from_res(grs_bitmap *bmp, Id id_num, int i, RefTable *rt,
+static errtype master_load_bitmap_from_res(grs_bitmap *bmp, Id id_num, int i, RefTable *rt,
 									bool tmp_mem, LGRect *anchor, uchar *p);
 
 struct _uirestempbuffer uiResTempBuffer;
 
-errtype master_load_bitmap_from_res(grs_bitmap *bmp, Id id_num, int i, RefTable *rt, bool tmp_mem, LGRect *anchor, uchar *p)
+static errtype master_load_bitmap_from_res(grs_bitmap *bmp, Id id_num, int i, RefTable *rt, bool tmp_mem, LGRect *anchor, uchar *p)
 {
    Ref rid;
    FrameDesc *f;

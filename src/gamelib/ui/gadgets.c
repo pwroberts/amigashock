@@ -604,7 +604,7 @@ errtype gadget_create_setup(Gadget **pg, Gadget *parent, GadgetClass cl, LGRect 
    if ((RectWidth(dim) < 1) || (RectHeight(dim) < 1))
    {
       // Spew(DSRC_UI_Bounds, ("Nonpositive dimension of created gadget!\n"));
-      return(NULL);
+      return(ERR_RANGE);
    }
 
    // Do those yummy mallocs

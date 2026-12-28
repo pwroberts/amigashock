@@ -486,9 +486,7 @@ void g3_light_obj(g3s_phandle norm, g3s_phandle pos)
   //set the lighting when non gouraud
   //set fill type to address of shading table
 	shade &= 0xffffff00;
-	shade += _g3d_light_tab;
-	
-	gr_set_fill_parm(shade);
+	gr_set_fill_parm(shade + _g3d_light_tab);
 
 	freepnt(norm_point);
 	freepnt(pos_point);

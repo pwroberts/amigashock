@@ -29,7 +29,6 @@ bravery, and to C++ for being such a complex and neurotic language.
 #ifndef __FIXPP_H
 #define __FIXPP_H
 
-#include <iostream.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -48,21 +47,6 @@ bravery, and to C++ for being such a complex and neurotic language.
 #define SHIFTMULTIPLIER (1 << SHIFTUP)
 
 
-// Here are some flags for your convenience.
-// =========================================
-
-// Define this for some misc. debugging things like touch()
-// ========================================================
-//#define FIXDEBUG
-
-
-#ifdef FIXDEBUG
-#define CLICK(c) c+=(Fixpoint::click_bool)
-#else
-#define CLICK(c)
-#endif
-
-
 // Here is a nice forward declaration.
 // ===================================
 
@@ -73,21 +57,18 @@ class Fixpoint;
 // Here are some nice constants.
 // ============================================
 
-extern Fixpoint Fixpoint_two_pi;
-extern Fixpoint Fixpoint_one_over_two_pi;
 
 
 
 class Fixpoint
 {
 
-friend Fixpoint rawConstruct( long );
 
 public:
 
    // The data is stored here.
    // ========================
-   long int val;
+   long val;
 
 
 
@@ -108,30 +89,24 @@ public:
    // Constructors.
    // =============
 
-   Fixpoint();
+   Fixpoint() = default;
 
+   // Any whole number.
+   constexpr Fixpoint( int i ) : val( (unsigned)i << SHIFTUP ) {}
+   constexpr Fixpoint( unsigned i ) : val( i << SHIFTUP ) {}
+#ifndef long         // port.h makes it an int where it has 64 bits
+   constexpr Fixpoint( long i ) : val( (unsigned long)i << SHIFTUP ) {}
+   constexpr Fixpoint( unsigned long i ) : val( i << SHIFTUP ) {}
+#endif
 
-   Fixpoint( const Fixpoint & );
-
-   Fixpoint( int );
-
-   Fixpoint( unsigned int );
-
-   Fixpoint( long int );
-
-   Fixpoint( unsigned long int );
-
-   Fixpoint( double );
+   // Only constants, converted by the compiler: there is no FPU.
+   consteval Fixpoint( double d ) : val( (long)(d * SHIFTMULTIPLIER) ) {}
 
 
    // Conversions.
    // ============
 
-   double to_double( void ) const;
-
-   float to_float( void ) const;
-
-   long int to_lint( void ) const;
+   long to_lint( void ) const;
 
    int to_int( void ) const;
 
@@ -222,20 +197,20 @@ public:
    // ====================================
 
 
-   friend inline Fixpoint  sqrt( Fixpoint );
-   friend inline Fixpoint  exp( Fixpoint );
-   friend inline int floor( Fixpoint );
-   friend inline Fixpoint   sin( Fixpoint );
-   friend inline Fixpoint   cos( Fixpoint );
-   friend inline Fixpoint   tan( Fixpoint );
-   friend inline Fixpoint  acos( Fixpoint );
-   friend inline Fixpoint  asin( Fixpoint );
-   friend inline void       sincos( Fixpoint ang, Fixpoint *sn, Fixpoint *cs );
-   friend inline Fixpoint  atan2( Fixpoint, Fixpoint );
-   friend inline Fixpoint  fsin( Fixpoint );
-   friend inline Fixpoint  fcos( Fixpoint );
-   friend inline void      fsincos( Fixpoint ang, Fixpoint *sn, Fixpoint *cs );
-   friend inline Fixpoint   abs( Fixpoint );
+   friend Fixpoint  sqrt( Fixpoint );
+   friend Fixpoint  exp( Fixpoint );
+   friend int floor( Fixpoint );
+   friend Fixpoint   sin( Fixpoint );
+   friend Fixpoint   cos( Fixpoint );
+   friend Fixpoint   tan( Fixpoint );
+   friend Fixpoint  acos( Fixpoint );
+   friend Fixpoint  asin( Fixpoint );
+   friend void       sincos( Fixpoint ang, Fixpoint *sn, Fixpoint *cs );
+   friend Fixpoint  atan2( Fixpoint, Fixpoint );
+   friend Fixpoint  fsin( Fixpoint );
+   friend Fixpoint  fcos( Fixpoint );
+   friend void      fsincos( Fixpoint ang, Fixpoint *sn, Fixpoint *cs );
+   friend Fixpoint   abs( Fixpoint );
 
 
 
@@ -244,98 +219,17 @@ public:
 
 
 
-
-#ifdef FIXDEBUG
-
-   friend char *bitdump( Fixpoint & );
-
-
-   // Reporting.
-   // ==========
-
-   static bool click_bool;
-
-   static ulong constructor_void,
-                constructor_Fixpoint,
-                constructor_int,
-                constructor_uint,
-                constructor_lint,
-                constructor_ulint,
-                constructor_double;
-
-   static ulong ass_Fixpoint,
-                ass_int,
-                ass_uint,
-                ass_lint,
-                ass_ulint,
-                ass_double;
-
-   static ulong binary_add,
-                binary_sub,
-                binary_mul,
-                binary_div;
-
-   static ulong add_eq,
-                sub_eq,
-                mul_eq,
-                div_eq;
-
-   static ulong unary_minus,
-                unary_plus ;
-
-   static ulong cond_l,
-                cond_g,
-                cond_le,
-                cond_ge,
-                cond_eq,
-                cond_neq;
-
-   static void  report_on( void ) { click_bool = 1; }
-   static void report_off( void ) { click_bool = 0; }
-
-   static void report( ostream& );
-   static void report( void );
-   static void reset_report( void );
-
-#endif /* FIXDEBUG */
 
 } /* Blessed be!! */ ;
 
 
-// Constructors
-// ============
+// (long)(6.283185306 * 65536) and (long)(0.159154943 * 65536)
+constexpr Fixpoint Fixpoint_two_pi = 6.283185306;
+constexpr Fixpoint Fixpoint_one_over_two_pi = 0.159154943;
+
 
 inline ulong Fixpoint::bits( void ) { return (ulong)val; }
 inline void Fixpoint::setbits( ulong ul ) { val = ul; }
-
-inline Fixpoint::Fixpoint()
-{ CLICK( constructor_void ); }                      // Hey, why not define our own....
-
-inline Fixpoint::Fixpoint( const Fixpoint & fp )
-{ CLICK( constructor_Fixpoint ); val = fp.val; }
-
-inline Fixpoint::Fixpoint( int i )
-{ CLICK( constructor_int ); val = i<<SHIFTUP; }
-
-inline Fixpoint::Fixpoint( unsigned int i )
-{ CLICK( constructor_uint ); val = i<<SHIFTUP; }
-
-inline Fixpoint::Fixpoint( long int i )
-{ CLICK( constructor_lint ); val = i<<SHIFTUP; }
-
-inline Fixpoint::Fixpoint( unsigned long int i )
-{ CLICK( constructor_ulint ); val = i<<SHIFTUP; }
-
-inline Fixpoint::Fixpoint( double d )
-{ CLICK( constructor_double); val = (long int)(d * SHIFTMULTIPLIER); }
-
-
-//inline Fixpoint rawConstruct( long l ) ••• Removed inline.  Put code in fixpp.cc
-
-
-
-
-
 
 // ======================================
 //
@@ -355,7 +249,6 @@ inline Fixpoint::Fixpoint( double d )
 ////////////
 inline Fixpoint& Fixpoint::operator+=(Fixpoint fp2 )
 {
-//   CLICK( add_eq );
 
    val += fp2.val;
 
@@ -369,14 +262,13 @@ inline Fixpoint& Fixpoint::operator+=(Fixpoint fp2 )
 ////////////
 inline Fixpoint& Fixpoint::operator-=(Fixpoint fp2 )
 {
-   CLICK( sub_eq );
 
    val -= fp2.val;
    return *this;
 }
 
 /*
-long int _fix_do_mult( long int val1, long int val2 );
+long _fix_do_mult( long val1, long val2 );
 #pragma aux _fix_do_mult =    \
    "imul    edx"              \
    "shrd    eax,edx,16"       \
@@ -399,7 +291,7 @@ inline Fixpoint& Fixpoint::operator*=(Fixpoint fp2 )
 }
 
 /*
-long int _fix_do_div( long int val1, long int val2 );
+long _fix_do_div( long val1, long val2 );
 #pragma aux _fix_do_div =     \
    "mov     edx,eax"          \
    "sar     edx,16"           \
@@ -416,7 +308,6 @@ long int _fix_do_div( long int val1, long int val2 );
 ////////////
 inline Fixpoint& Fixpoint::operator/=(Fixpoint fp2 )
 {
-   CLICK( div_eq );
 
 //   val = _fix_do_div(val, fp2.val);
    val = fix_div(val, fp2.val);
@@ -437,34 +328,30 @@ inline Fixpoint& Fixpoint::operator>>=(unsigned int n)
 
 
 
-inline Fixpoint& operator+(const Fixpoint& a, const Fixpoint& b)
+inline Fixpoint operator+(const Fixpoint& a, const Fixpoint& b)
 {
-//  CLICK (Fixpoint::binary_add);
    
    Fixpoint	c;
    c.val = a.val + b.val;
    return c;
 }
 
-inline Fixpoint& operator-(const Fixpoint& a, const Fixpoint& b)
+inline Fixpoint operator-(const Fixpoint& a, const Fixpoint& b)
 {
-//  CLICK (Fixpoint::binary_sub);
    Fixpoint	c;
    c.val = a.val - b.val;
    return c;
 }
 
-inline Fixpoint& operator*(const Fixpoint& a, const Fixpoint& b)
+inline Fixpoint operator*(const Fixpoint& a, const Fixpoint& b)
 {
-//  CLICK (Fixpoint::binary_mul);
    Fixpoint	c;
    c.val = fix_mul(a.val,b.val);
    return c;
 }
 
-inline Fixpoint& operator/(const Fixpoint& a, const Fixpoint& b)
+inline Fixpoint operator/(const Fixpoint& a, const Fixpoint& b)
 {
-//  CLICK (Fixpoint::binary_div);
 //   a.val=_fix_do_div(a.val,b.val);
    Fixpoint	c;
    c.val= fix_div(a.val,b.val);
@@ -481,7 +368,6 @@ inline Fixpoint Fixpoint::operator-( void ) const
 {
    Fixpoint ans;
 
-   CLICK( unary_minus );
 
    ans . val = - this -> val;
 
@@ -495,7 +381,6 @@ inline Fixpoint Fixpoint::operator-( void ) const
 ///////////
 inline Fixpoint Fixpoint::operator+( void ) const
 {
-   CLICK( unary_plus );
 
    return *this;
 }
@@ -529,13 +414,7 @@ inline Fixpoint operator>>(Fixpoint p,unsigned int n)
 // Conversions.
 // ============
 
-inline double Fixpoint::to_double( void ) const
-{ return ((double) val) / SHIFTMULTIPLIER; }
-
-inline float Fixpoint::to_float( void ) const
-{ return ((float) val) / SHIFTMULTIPLIER; }
-
-inline long int Fixpoint::to_lint( void ) const
+inline long Fixpoint::to_lint( void ) const
 { return val >> SHIFTUP; }
 
 inline int Fixpoint::to_int( void ) const
@@ -581,7 +460,6 @@ inline void Fixpoint::fixang_to( fixang f )
 ///////////
 inline int Fixpoint::operator< ( const Fixpoint & fp2 ) const
 {
-   CLICK( cond_l );
 
    return this -> val < fp2.val;
 }
@@ -597,7 +475,6 @@ inline int Fixpoint::operator< ( const Fixpoint & fp2 ) const
 ///////////
 inline int Fixpoint::operator> ( const Fixpoint & fp2 ) const
 {
-   CLICK( cond_g );
 
    return this -> val > fp2.val;
 }
@@ -613,7 +490,6 @@ inline int Fixpoint::operator> ( const Fixpoint & fp2 ) const
 ////////////
 inline int Fixpoint::operator<= ( const Fixpoint & fp2 ) const
 {
-   CLICK( cond_le );
 
    return this -> val <= fp2.val;
 }
@@ -628,7 +504,6 @@ inline int Fixpoint::operator<= ( const Fixpoint & fp2 ) const
 ////////////
 inline int Fixpoint::operator>= ( const Fixpoint & fp2 ) const
 {
-   CLICK( cond_ge );
 
    return this -> val >= fp2.val;
 }
@@ -642,7 +517,6 @@ inline int Fixpoint::operator>= ( const Fixpoint & fp2 ) const
 ////////////
 inline int Fixpoint::operator== ( const Fixpoint & fp2 ) const
 {
-   CLICK( cond_eq );
 
    return this -> val == fp2.val;
 }
@@ -657,7 +531,6 @@ inline int Fixpoint::operator== ( const Fixpoint & fp2 ) const
 ////////////
 inline int Fixpoint::operator!= ( const Fixpoint & fp2 ) const
 {
-   CLICK( cond_neq );
 
    return this -> val != fp2.val;
 }
@@ -692,134 +565,6 @@ inline int Fixpoint::le_zero() const
 inline int Fixpoint::lt_zero() const
 {  return (val<0);
 }
-
-
-
-
-// ======================================
-//
-// Mixed math.
-//
-// ======================================
-
-
-
-
-inline Fixpoint operator* ( int i, Fixpoint fp ) { return Fixpoint(i) * fp ; }
-inline Fixpoint operator* ( unsigned int i, Fixpoint fp ) { return Fixpoint(i) * fp ; }
-inline Fixpoint operator* ( long int i, Fixpoint fp ) { return Fixpoint(i) * fp ; }
-inline Fixpoint operator* ( unsigned long int i, Fixpoint fp ) { return Fixpoint(i) * fp ; }
-//inline Fixpoint operator* ( double d, Fixpoint fp ) { return Fixpoint(d) * fp ; }
-inline Fixpoint& operator* (const double& d, const Fixpoint& fp)
-{
-	Fixpoint c;
-	c.val = fix_mul((long int)(d * SHIFTMULTIPLIER), fp.val);
-	return c;
-}
-
-//inline Fixpoint operator- ( int i, Fixpoint fp ) { return Fixpoint(i) - fp ; }
-//inline Fixpoint operator- ( unsigned int i, Fixpoint fp ) { return Fixpoint(i) - fp ; }
-//inline Fixpoint operator- ( long int i, Fixpoint fp ) { return Fixpoint(i) - fp ; }
-//inline Fixpoint operator- ( unsigned long int i, Fixpoint fp ) { return Fixpoint(i) - fp ; }
-//inline Fixpoint operator- ( double d, Fixpoint fp ) { return Fixpoint(d) - fp ; }
-inline Fixpoint& operator- ( const int& i, const Fixpoint& fp )
-{
-	Fixpoint c;
-	c.val = (i << SHIFTUP) - fp.val;
-	return c;
-}
-inline Fixpoint& operator- ( const unsigned int& i, const Fixpoint& fp )
-{
-	Fixpoint c;
-	c.val = (i << SHIFTUP) - fp.val;
-	return c;
-}
-inline Fixpoint& operator- ( const long int& i, const Fixpoint& fp )
-{
-	Fixpoint c;
-	c.val = (i << SHIFTUP) - fp.val;
-	return c;
-}
-inline Fixpoint& operator- ( const unsigned long int& i, const Fixpoint& fp )
-{
-	Fixpoint c;
-	c.val = (i << SHIFTUP) - fp.val;
-	return c;
-}
-inline Fixpoint& operator- (const double& d, const Fixpoint& fp)
-{
-	Fixpoint c;
-	c.val = (long int)(d * SHIFTMULTIPLIER) - fp.val;
-	return c;
-}
-
-inline Fixpoint operator+ ( int i, Fixpoint fp ) { return Fixpoint(i) + fp ; }
-inline Fixpoint operator+ ( unsigned int i, Fixpoint fp ) { return Fixpoint(i) + fp ; }
-inline Fixpoint operator+ ( long int i, Fixpoint fp ) { return Fixpoint(i) + fp ; }
-inline Fixpoint operator+ ( unsigned long int i, Fixpoint fp ) { return Fixpoint(i) + fp ; }
-inline Fixpoint operator+ ( double d, Fixpoint fp ) { return Fixpoint(d) + fp ; }
-
-inline Fixpoint operator/ ( int i, Fixpoint fp ) { return Fixpoint(i) / fp ; }
-inline Fixpoint operator/ ( unsigned int i, Fixpoint fp ) { return Fixpoint(i) / fp ; }
-inline Fixpoint operator/ ( long int i, Fixpoint fp ) { return Fixpoint(i) / fp ; }
-inline Fixpoint operator/ ( unsigned long int i, Fixpoint fp ) { return Fixpoint(i) / fp ; }
-inline Fixpoint operator/ ( double d, Fixpoint fp ) { return Fixpoint(d) / fp ; }
-
-
-#ifdef BADMIX
-
-inline Fixpoint operator*= ( int i, Fixpoint fp ) { return Fixpoint(i) *= fp ; }
-inline Fixpoint operator*= ( unsigned int i, Fixpoint fp ) { return Fixpoint(i) *= fp ; }
-inline Fixpoint operator*= ( long int i, Fixpoint fp ) { return Fixpoint(i) *= fp ; }
-inline Fixpoint operator*= ( unsigned long int i, Fixpoint fp ) { return Fixpoint(i) *= fp ; }
-inline Fixpoint operator*= ( double d, Fixpoint fp ) { return Fixpoint(d) *= fp ; }
-
-#endif
-
-
-
-
-
-
-
-
-
-// ======================================
-//
-// I/O functions.
-//
-// ======================================
-
-
-
-// ======================================
-//
-// I/O functions.
-//
-// ======================================
-
-
-inline ostream& operator << ( ostream & os, const Fixpoint &fp )
-{
-   os << fp.to_double();
-
-   return os;
-}
-
-
-inline istream& operator >> ( istream & is, Fixpoint &fp )
-{
-   double temp;
-
-   is >> temp;
-
-   fp = temp;
-
-   return is;
-}
-
-
-
 
 
 
@@ -972,16 +717,6 @@ inline Fixpoint abs( Fixpoint fp )
 
 
 
-
-
-
-
-
-#ifdef FIXDEBUG
-
-void touch( Fixpoint& );
-
-#endif /* FIXDEBUG */
 
 
 

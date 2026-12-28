@@ -70,29 +70,29 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
    }                                                  \
    else                             /* long op */     \
    {                                                  \
-      ushort *rsd_usrc = (ushort *)++rsd_src;         \
+      ushort rsd_word = port_le16(++rsd_src);  /* PC data */ \
                                                       \
-      if (*rsd_usrc >= 0x8000)                        \
+      if (rsd_word >= 0x8000)                        \
       {                                               \
-         if (*rsd_usrc >= 0xc000)   /* long run */    \
+         if (rsd_word >= 0xc000)   /* long run */    \
          {                                            \
             rsd_code = RSD_RUN;                       \
-            rsd_count = *rsd_usrc & 0x3fff;           \
+            rsd_count = rsd_word & 0x3fff;           \
             rsd_src += 2;                             \
 /*            mprintf ("run %d ",count);   */             \
          }                                            \
          else                       /* long dump */   \
          {                                            \
             rsd_code = RSD_DUMP;                      \
-            rsd_count = *rsd_usrc & 0x7fff;           \
+            rsd_count = rsd_word & 0x7fff;           \
             rsd_src += 2;                             \
 /*            mprintf ("dump %d ",count);  */             \
          }                                            \
       }                                               \
-      else if (*rsd_usrc != 0)      /* long skip */   \
+      else if (rsd_word != 0)      /* long skip */   \
       {                                               \
          rsd_code = RSD_SKIP;                         \
-         rsd_count = *rsd_usrc;                       \
+         rsd_count = rsd_word;                       \
          rsd_src += 2;                                \
 /*         mprintf ("skip %d ",count);     */             \
       }                                               \

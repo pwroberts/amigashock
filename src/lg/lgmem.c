@@ -26,154 +26,55 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define bhs	bcc		// branch high or same (unsigned >=)
 
 #if (defined(PORTABLE_C))	
-// PowerPC optimized versions of standard memory ops
+// The C library's own routines will do. The PowerPC versions used doubles.
+/* The drawing code mostly calls these for a few bytes, where the C library's versions take
+   longer to get ready than to do it. GCC must not turn the loops into calls again. */
+#define SMALL 64
+#define NO_CALLS __attribute__((optimize("no-tree-loop-distribute-patterns")))
 
-// memset specifically optimized for PPC
-void *LG_memset(void *dest, int val, unsigned int count)
+NO_CALLS void *LG_memset(void *dest, int val, unsigned int count)
  {
- 	uchar 	*dst=(uchar *) dest;
- 	uchar		vl=val;
- 	
- 	if (count>=16)
+ 	uchar *p = (uchar *)dest;
+ 	ulong four;
+
+ 	if (count >= SMALL)
+ 		return memset(dest, val, count);
+ 	if (count >= 8)
  	 {
- 	 	unsigned int 		tempcount;
- 	 	double 					*dst_doub,double_stack,doub_vl;
- 	 	unsigned short	short_val;
- 	 								
- 	 	// first try to get to a 4 byte boundary
- 	 	if ((int) dst & 3) 
- 	 	 {
- 	 	 	tempcount = ((int) dst & 3);
- 			count -= tempcount;
- 			while (tempcount--) *(dst++) = vl;
- 	 	 }
- 	 	
- 	 	dst_doub = (double *) dst;
- 	 	tempcount = count>>3;
- 	 	count -= tempcount<<3;
- 	 	
- 	 	// get a 64 bit version of val in doub_vl
- 	 	short_val = val | val<<8;
- 	 	val = (int) short_val |  ((int) short_val)<<16;
- 	 	* (int *) (&double_stack) = val;
- 	 	* ((int *) (&double_stack)+1) = val;
- 	 	doub_vl = double_stack;
- 	 	 	 	
- 	 	while (tempcount--) *(dst_doub++) = doub_vl;
- 	 	
- 	 	dst = (uchar *) dst_doub;
+ 		four = (uchar)val;
+ 		four |= four << 8;
+ 		four |= four << 16;
+ 		for (; (long)p & 3; count--)
+ 			*p++ = val;
+ 		for (; count >= 4; count -= 4, p += 4)
+ 			*(ulong *)p = four;
  	 }
- 	
- 	while (count--) *(dst++) = vl;
- 	
- 	return(dest);
+ 	for (; count > 0; count--)
+ 		*p++ = val;
+ 	return dest;
  }
 
-void *LG_memcpy(void *dest, const void *source, unsigned int count)
+NO_CALLS void *LG_memcpy(void *dest, const void *src, unsigned int count)
  {
- 	uchar 	*dst=(uchar *) dest;
- 	uchar 	*src=(uchar *) source;
+ 	uchar *p = (uchar *)dest;
+ 	const uchar *q = (const uchar *)src;
 
- 	if (count>=16)
- 	 {
- 	 	unsigned int 		tempcount;
- 	 	double 					*dst_doub,*src_doub;
- 	 								
- 	 	// first try to get to a 4 byte boundary
- 	 	if ((int) dst & 3) 
- 	 	 {
- 	 	 	tempcount = ((int) dst & 3);
- 			count -= tempcount;
- 			while (tempcount--) *(dst++) = *(src++);
- 	 	 }
-
- 	 	dst_doub = (double *) dst;
- 	 	src_doub = (double *) src;
- 	 	tempcount = count>>3;
- 	 	count -= tempcount<<3;
-	
- 	 	while (tempcount--) *(dst_doub++) = *(src_doub++);
-
- 	 	dst = (uchar *) dst_doub;
- 	 	src = (uchar *) src_doub;
-   }
-  
- 	while (count--) *(dst++) = *(src++);
-
- 	return(dest); 
+ 	if (count >= SMALL)
+ 		return memcpy(dest, src, count);
+#ifdef __mc68000__         /* reads and writes at any address */
+ 	for (; count >= 4; count -= 4, p += 4, q += 4)
+ 		*(ulong *)p = *(const ulong *)q;
+#endif
+ 	for (; count > 0; count--)
+ 		*p++ = *q++;
+ 	return dest;
  }
- 
-// checks to make sure it does overlapping memory correctly 
-void *LG_memmove(void *dest, const void *source, unsigned int count)
+
+void *LG_memmove(void *dest, const void *src, unsigned int count)
  {
- 	uchar 	*dst=(uchar *) dest;
- 	uchar 	*src=(uchar *) source;
-
-	// if src is past dest, copy from start
-	if ((unsigned int) src + count < (unsigned int) dst)
-	 {
-	 	if (count>=16)
-	 	 {
-	 	 	unsigned int 		tempcount;
-	 	 	double 					*dst_doub,*src_doub;
-	 	 								
-	 	 	// first try to get to a 4 byte boundary
-	 	 	if ((int) dst & 3) 
-	 	 	 {
-	 	 	 	tempcount = ((int) dst & 3);
-	 			count -= tempcount;
-	 			while (tempcount--) *(dst++) = *(src++);
-	 	 	 }
-	
-	 	 	dst_doub = (double *) dst;
-	 	 	src_doub = (double *) src;
-	 	 	tempcount = count>>3;
-	 	 	count -= tempcount<<3;
-
-	 	 	while (tempcount--) *(dst_doub++) = *(src_doub++);
-	
-	 	 	dst = (uchar *) dst_doub;
-	 	 	src = (uchar *) src_doub;
-	   }
-	  
-	 	while (count--) *(dst++) = *(src++);
-	 }
-	else	// else copy from end backwards
-	 {
-	 	src += count;
-	 	dst += count;
-	 	
-	 	if (count>=16)
-	 	 {
-	 	 	unsigned int 		tempcount;
-	 	 	double 					*dst_doub,*src_doub;
-	 	 								
-	 	 	// first try to get to a 4 byte boundary
-	 	 	if ((int) dst & 3) 
-	 	 	 {
-	 	 	 	tempcount = ((int) dst & 3);
-	 			count -= tempcount;
-	 			while (tempcount--) *(--dst) = *(--src);
-	 	 	 }
-	
-	 	 	dst_doub = (double *) dst;
-	 	 	src_doub = (double *) src;
-	 	 	tempcount = count>>3;
-	 	 	count -= tempcount<<3;
-		
-	 	 	while (tempcount--) *(--dst_doub) = *(--src_doub);
-	
-	 	 	dst = (uchar *) dst_doub;
-	 	 	src = (uchar *) src_doub;
-	   }
-	  
-	 	while (count--) *(--dst) = *(--src);
-	 }
-
- 	return(dest); 
+ 	return memmove(dest, src, count);
  }
- 
- 
+
 #else
 
 // 68K optimized versions of standard memory ops

@@ -26,8 +26,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #define __FULLSCRN_SRC
 
-#include "shockbitmap.h"
+#include "miscqvar.h"
+#include "player.h"
 #include "prefs.h"
+#include "cybmem.h"
 
 #include "fullscrn.h"
 #include "colors.h"
@@ -125,7 +127,7 @@ errtype fullscreen_init(void)
    install_motion_mouse_handler(fullview_region, NULL);
    install_motion_keyboard_handler(fullroot_region);
 
-//KLC - no wrapper in Mac   wrapper_create_mouse_region(fullview_region);
+   wrapper_create_mouse_region(fullview_region);   // not in the Mac version, which had a menu bar
    create_invent_region(fullview_region, &pagebutton_region_full, &inventory_region_full);
    init_posture_meters(fullview_region, TRUE);
    screen_init_mfd(TRUE);
@@ -139,7 +141,7 @@ errtype fullscreen_init(void)
    base_mouse_yr = 4;
    base_mouse_thresh = 100;
 
-   full_visible = FULL_INVENT_MASK | FULL_L_MFD_MASK | FULL_R_MFD_MASK;
+   full_visible = 0;             // as on the PC; the Mac version starts with everything
 
    return(OK);
 }
@@ -220,169 +222,53 @@ void change_svga_cursors()
    biohelp_load_cursor();
    load_misc_cursors();
 
-   ss_set_hack_mode(0,&temp);
-}
+ }
 
+#include "statics.h"
+
+/* What is left of the scaling to higher resolutions. */
+uchar gr2ss_override = OVERRIDE_NONE;
+
+/* Place the 3d view: on the whole screen or in its window. At 320x200 there is only
+   one mode, so this is all that is left of changing it. */
 void change_svga_screen_mode()
 {
-	extern errtype inventory_update_screen_mode();
-	extern errtype mfd_update_screen_mode();
-	extern void view360_update_screen_mode();
-	extern void amap_pixratio_set(fix ratio);
-	extern bool redraw_paused;
-	extern Boolean DoubleSize;
-	
-	uchar cur_pal[768];
-	uchar *s_table;
-	short cur_w, cur_h, cur_m;
-	short mx,my;
-	bool mode_change = FALSE;
-	short temp;
-	
-	if (convert_use_mode != mode_id)
-		mode_change = TRUE;
-	if (mode_change)
-	{
-		int retval = -1;
-		
-		ui_mouse_get_xy(&mx,&my);
-//		gr_get_pal(0,256,&cur_pal[0]);
-		s_table = gr_get_light_tab();
-	    uiHideMouse(NULL);
-		while (retval == -1)
-		{
-/*KLC  for stereo support
-         if (mode_id == 5)
-            cur_m = i6d_ss->scr_mode;
-         else
- */
-			cur_m=svga_mode_data[mode_id];
-			retval = gr_set_mode(cur_m, TRUE);
-			if (retval == -1)
-			{
-				mode_id = (mode_id + 1 ) % 5;
-			}
-		}
-		convert_use_mode = mode_id;
-		cur_w=grd_mode_cap.w;
-		cur_h=grd_mode_cap.h;
-		if (svga_screen!=NULL)
-			gr_free_screen(svga_screen);
-		svga_screen=gr_alloc_screen(cur_w,cur_h);
-		gr_set_screen(svga_screen);
-	}
-	else
-	{
-		cur_w=grd_mode_cap.w;
-		cur_h=grd_mode_cap.h;
-	}
-	// calculate new pixel ratio for automap; force 1 for 320x200
-	// KLC - we're never 320x200   amap_pixratio_set(svga_mode_data[mode_id]==GRM_320x200x8?FIX_UNIT:0);
-	amap_pixratio_set(0);
+   extern errtype inventory_update_screen_mode();
+   extern errtype mfd_update_screen_mode();
+   extern void view360_update_screen_mode();
+   extern void amap_pixratio_set(fix ratio);
+   extern bool redraw_paused;
 
-	if (svga_render_context!=NULL)
-		fr_free_view(svga_render_context);
-	if (full_game_3d)
-	 {
-	 	if (DoubleSize)
-	 	{
-			if (!AllocDoubleBuffer(640, 480))
-				DebugStr("Can't allocate low-res double buffer!"); 		//•••Handle memory error!!
-			svga_render_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, gMainOffScreen.Address,
-																	FR_DOUBLEB_MASK|FR_WINDOWD_MASK,0,0,
-	 																0,0,cur_w>>1,cur_h>>1);
-	 	}
-	 	else
-	 	{
-			FreeDoubleBuffer();
-			svga_render_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, gMainOffScreen.Address,
-																	FR_DOUBLEB_MASK|FR_WINDOWD_MASK,0,0, 
-	 																0,0,cur_w,cur_h);
-	 	}
-	 }
-	else
-	{
-	 	if (DoubleSize)
-	 	{
-			if (!AllocDoubleBuffer(536, 259))
-				DebugStr("Can't allocate low-res double buffer!"); 		//•••Handle memory error!!
-			svga_render_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, gMainOffScreen.Address, 
-																	FR_DOUBLEB_MASK|FR_WINDOWD_MASK|FR_CURVIEW_STRT, 0, 0, 
-																	SCONV_X(SCREEN_VIEW_X)>>1, SCONV_Y(SCREEN_VIEW_Y)>>1, 
-																	SCONV_X(SCREEN_VIEW_WIDTH)>>1, (SCONV_Y(SCREEN_VIEW_HEIGHT)+1)>>1);
-		}
-		else
-		{
-			FreeDoubleBuffer();
-			svga_render_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, gMainOffScreen.Address, 
-																	FR_DOUBLEB_MASK|FR_WINDOWD_MASK|FR_CURVIEW_STRT, 0, 0,
-																	SCONV_X(SCREEN_VIEW_X), SCONV_Y(SCREEN_VIEW_Y), 
-																	SCONV_X(SCREEN_VIEW_WIDTH), SCONV_Y(SCREEN_VIEW_HEIGHT));
-	 	}
-	}
-	fr_use_global_detail(svga_render_context);
-		_current_fr_context = svga_render_context;
-	if (full_game_3d)
-		_current_view = fullview_region;
-	else
-		_current_view = mainview_region;
-	_current_3d_flag = DEMOVIEW_UPDATE;
-	fr_set_view(_current_fr_context);
+   amap_pixratio_set(FIX_UNIT);
 
-	// Recompute zoom!
-	//   ss_recompute_zoom(_current_fr_context,old_mode);
+   if (_current_fr_context != NULL)
+      fr_free_view(_current_fr_context);
+   if (full_game_3d)
+      _current_fr_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, frameBuffer,
+         FR_DOUBLEB_MASK|FR_WINDOWD_MASK, 0, 0, 0, 0, FULL_VIEW_WIDTH, FULL_VIEW_HEIGHT);
+   else
+      _current_fr_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, frameBuffer,
+         FR_DOUBLEB_MASK|FR_WINDOWD_MASK|FR_CURVIEW_STRT, 0, 0,
+         SCREEN_VIEW_X, SCREEN_VIEW_Y, SCREEN_VIEW_WIDTH, SCREEN_VIEW_HEIGHT);
+   fr_use_global_detail(_current_fr_context);
+   _current_view = full_game_3d ? fullview_region : mainview_region;
+   _current_3d_flag = DEMOVIEW_UPDATE;
+   fr_set_view(_current_fr_context);
+   chg_set_flg(DEMOVIEW_UPDATE);
 
-	chg_set_flg(DEMOVIEW_UPDATE);
-	if (mode_change)
-	{
-		if (mode_id == 0)
-			game_redrop_rad(0);
-		else
-			game_redrop_rad(2+mode_id);
-		
-		ss_mouse_convert(&mx,&my,FALSE);
-/*KLC  leave out until stereo view is needed
-		if (mode_id == 5) // hack hack stereo hack
-		{
-         switch(i6d_device)
-         {
-            case I6D_CTM:
-               temp_sz.x = 320;
-               temp_sz.y = 200;
-               break;
-            case I6D_VFX1:
-               temp_sz.x = i6d_ss->scr_w / 2;
-               temp_sz.y = i6d_ss->scr_h;
-               break;
-         }
-         uiUpdateScreenSize(temp_sz);
-      }
-      else
-*/
-			uiUpdateScreenSize(UI_DETECT_SCREEN_SIZE);
-// KLC - Can't do this on Mac, can we?		mouse_put_xy(mx,my);
-// KLC - don't need this.  Mac sets this globally.		mouse_set_rate(mickey_stupid[mode_id][0],mickey_stupid[mode_id][1],2);
-//		gr_set_pal(0,256,&cur_pal[0]);
-		gr_set_light_tab(s_table);
-		uiShowMouse(NULL);
-	}
-	if (full_game_3d)
-	{
-		static_change_copy();
-		mfd_change_fullscreen(TRUE);
-	}
-	status_bio_update_screenmode();
-	ss_set_hack_mode(2,&temp);
-	inventory_update_screen_mode();
-	mfd_update_screen_mode();
-	view360_update_screen_mode();
-	ss_set_hack_mode(0,&temp);
-	olh_svga_deal();
-	
-	change_svga_cursors();
-//KLC	gamma_dealfunc(QUESTVAR_GET(GAMMACOR_QVAR));
-	gamma_dealfunc(gShockPrefs.doGamma);
-	redraw_paused=TRUE;
+   if (full_game_3d)
+   {
+      static_change_copy();
+      mfd_change_fullscreen(TRUE);
+   }
+   status_bio_update_screenmode();
+   inventory_update_screen_mode();
+   mfd_update_screen_mode();
+   view360_update_screen_mode();
+   olh_svga_deal();
+   change_svga_cursors();
+   gamma_dealfunc(QUESTVAR_GET(GAMMACOR_QVAR));
+   redraw_paused = TRUE;
 }
 
 
@@ -450,7 +336,7 @@ void fullscreen_start()
 // screen mode
 void fullscreen_exit()
 {
-   extern wrapper_panel_close();
+   extern bool wrapper_panel_close();
 #ifdef SVGA_SUPPORT
    uchar cur_pal[768];
    extern grs_screen *cit_screen;

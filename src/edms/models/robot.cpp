@@ -24,7 +24,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //	========================
 
 
-#include <iostream.h>
 //#include <conio.h>
 #include "edms_int.h"				//This is the object type library. It is universal.
 #include "edms_vt.h"
@@ -105,7 +104,6 @@ const Q		wt_pos = 0.001,
 
 
 
-#pragma require_prototypes off
 
 
 //	Here are the internal degrees of freedom:
@@ -608,7 +606,6 @@ extern void	null_function( int );
 }
 
 
-#pragma require_prototypes on
 
 
 

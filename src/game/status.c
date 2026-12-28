@@ -30,8 +30,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // biorhythm stuff (upper left hand corner of the game screen)
 // and second, the upper right hand healthy/suit-energy measuring
 // bar graphs
-
-#include <math.h>
  
 #include "player.h"
 #include "status.h"
@@ -53,6 +51,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "gamesys.h"
 #include "gr2ss.h"
+#include "curdat.h"
 
 
 // Look ma, a new biorhythm option.
@@ -82,8 +81,7 @@ typedef struct {
 
 bool gBioInited = FALSE;
 
-//KLC - chg for new art   uchar status_background[(DIFF_BIO_WIDTH+4)*(DIFF_BIO_HEIGHT+2)];
-uchar status_background[(266+4)*(44+2)];
+uchar status_background[(DIFF_BIO_WIDTH+4)*(DIFF_BIO_HEIGHT+2)];
 uchar bio_data_buffer[NUM_BIO_TRACKS * sizeof(bio_data_block)];
 
 #define FRAME_RATE_SCALE   20
@@ -187,8 +185,8 @@ void bio_set_pixel(int color, short x, short y)
 {
    short x0,x1,y0,y1,i,j;
 
-//KLC - don't need   if ((curr_bio_mode == DIFF_BIO) && (under_bio(x)))
-//      return;
+   if ((curr_bio_mode == DIFF_BIO) && (under_bio(x)))
+      return;
 //   if (convert_use_mode)
 //   {
       x0 = SCONV_X(x); y0 = SCONV_Y(y);
@@ -206,26 +204,9 @@ void bio_set_pixel(int color, short x, short y)
 // ---------------------------------------------------------
 void bio_restore_pixel(grs_bitmap *bmp, short x, short y)
 {
-	int		x0, y0;
-	int		x1, y1;
-	uchar	*pp;
-	int		i, j;
-	
-	// Determine where x and y really are on the Mac screen.
-	x0 = SCONV_X(x); y0 = SCONV_Y(y);
-	x1 = SCONV_X(x+1); y1 = SCONV_Y(y+1);
-	
-	// OK, this sets a pointer to the background bitmap at the same location.  I just happen
-	// to know that the difference between the on-screen and offscreen bitmaps is (10,2).
-	pp = bmp->bits + (bmp->row * (y0-2) + (x0-10));
-
-	// Restore the pixels directly from the offscreen background bitmap.
-	for (j=y0; j < y1; j++)
-	{
-		for (i=x0; i < x1; i++)
-			ss_save_under_set_pixel(*pp++,i,j);
-		pp += bmp->row - 2;
-	}
+	if (x < STATUS_BIO_X || y < STATUS_BIO_Y || x >= STATUS_BIO_X + bmp->w || y >= STATUS_BIO_Y + bmp->h)
+		return;
+	ss_save_under_set_pixel(bmp->bits[bmp->row * (y-STATUS_BIO_Y) + (x-STATUS_BIO_X)], x, y);
 }
 
 // ---------------------------------------------------------
@@ -320,6 +301,15 @@ void status_bio_set(short bio_mode)
       bio_data[i].free = TRUE;
 
    RefUnlock(STATUS_RESID);
+
+   // The difficulty screen has been drawn: what is there is what the tracks go over.
+   if (bio_mode == DIFF_BIO)
+   {
+      uiHideMouse(NULL);
+      gr_init_bitmap(&bio_background_bitmap, status_background, BMT_FLAT8, 0, DIFF_BIO_WIDTH, DIFF_BIO_HEIGHT);
+      gr_get_bitmap(&bio_background_bitmap, DIFF_BIO_X, DIFF_BIO_Y);
+      uiShowMouse(NULL);
+   }
    bio_funcs[curr_bio_mode]();
 }
 
@@ -823,19 +813,16 @@ void gamescr_bio_func(void)
 
    clear_bio_tracks();
    
-   // KLC - the "update_time" parameter is halved for Mac version, because we're only
-   // getting called 70 times/sec rather than 140.
-   
-   status_bio_add(&bio_energy_var, MAX_ENERGY, 2, ENERGY_TRACK, 2, 0);
+   status_bio_add(&bio_energy_var, MAX_ENERGY, 4, ENERGY_TRACK, 2, 0);
    {
       short ver = player_struct.hardwarez[CPTRIP(ENV_HARD_TRIPLE)];
       if (ver >= 1)
-         status_bio_add(&bio_absorb,24,2,BIOHAZARD_TRACK,3,BOTTOMLESS);
+         status_bio_add(&bio_absorb,24,4,BIOHAZARD_TRACK,3,BOTTOMLESS);
       if (ver >= 2)
-         status_bio_add(&rad_absorb,24,2,RADIATION_TRACK,3,BOTTOMLESS);
+         status_bio_add(&rad_absorb,24,4,RADIATION_TRACK,3,BOTTOMLESS);
    }
-   status_bio_add(&test_bio_var, 20, 1, HEART_TRACK, 3, 0);
-   status_bio_add(&test_bio_var3, SIN_MAG, 4, SINE_TRACK, 2, 0);
+   status_bio_add(&test_bio_var, 20, 2, HEART_TRACK, 3, 0);
+   status_bio_add(&test_bio_var3, SIN_MAG, 8, SINE_TRACK, 2, 0);
 
    for (i = 0; i < NUM_BIO_TRACKS; i++)
       status_track_activate(i,(player_struct.active_bio_tracks & (1 << i)) != 0);

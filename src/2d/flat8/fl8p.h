@@ -74,15 +74,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // MLA- moved implementations of these into Permap.c, since we can't do inline asm
 #if defined(PORTABLE_C)
 extern fix fix_div_16_16_3 (fix a, fix b);
-extern fix fix_mul_3_3_3 (fix a, fix b);
-extern fix fix_mul_3_32_16 (fix a, fix b);
-extern fix fix_mul_3_16_20 (fix a, fix b);
-extern fix fix_mul_16_32_20 (fix a, fix b);
-
-#define fix_mul_3_3_3 fix_mul_3_3_3_asm
-#define fix_mul_3_32_16 fix_mul_3_32_16_asm
-#define fix_mul_3_16_20 fix_mul_3_16_20_asm
-#define fix_mul_16_32_20 fix_mul_16_32_20_asm
+// fix_mul_3_3_3 and the like are in fixops.h
 
 #else
 extern asm fix fix_div_16_16_3 (fix a, fix b);

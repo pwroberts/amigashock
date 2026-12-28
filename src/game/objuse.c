@@ -116,7 +116,6 @@ void zoom_mfd(int mfd)
    LGPoint ucp;
 
    extern void mfd_zoom_rect(LGRect*,int);
-   extern Boolean DoubleSize;
 
    ucp = use_cursor_pos;
    if (!DoubleSize)
@@ -311,7 +310,7 @@ access_ok:
             retval = TRUE;
           }
  
-          add_obj_to_animlist(id, FALSE, FALSE,FALSE,32,NULL,NULL,0);    // play anim forwards
+          add_obj_to_animlist(id, FALSE, FALSE,FALSE,32, 0,0,0);    // play anim forwards
           play_fx = TRUE;
 
           // remove render-blocking bit, since well, we're open.
@@ -340,7 +339,7 @@ access_ok:
     else
     {
        char real_frame = objs[id].info.current_frame;
-       add_obj_to_animlist(id, FALSE, TRUE,FALSE,32,NULL,NULL,0);     // play anim backwards
+       add_obj_to_animlist(id, FALSE, TRUE,FALSE,32, 0,0,0);     // play anim backwards
        play_fx = TRUE;
     }
     if (play_fx)
@@ -1425,10 +1424,6 @@ errtype compute_elev_objs(ObjID *objlist)
 
 #endif
 
-//••• uncomment the next 2 lines for playable demo only!!!
-//#define MAC_DEMO
-//extern Boolean	gPlayingGame;
-//•••
 
 // Eventually, this code will also go and do some nice level-changing
 // animation.  For now, we just telemaport you.
@@ -1437,14 +1432,6 @@ errtype compute_elev_objs(ObjID *objlist)
 // returns whether or not the elevator actually went anywhere
 bool elevator_use(short dest_level, ubyte which_panel)
 {
-#ifdef MAC_DEMO
-//   extern errtype trap_cutscene_func(int p1, int p2, int p3, int p4);
-//   trap_cutscene_func(2,TRUE,0,0);
-	uiHideMouse(NULL);
-	ShowCursor();
- 	Alert(1999, NULL);									// Show "thanks for playing demo" alert.
-	gPlayingGame = FALSE;								// Hop out of the game loop.
-#else
    errtype retval = TRUE;
    short xdiff, ydiff, zdiff;
    ObjLoc panel_loc, newloc;
@@ -1464,7 +1451,6 @@ bool elevator_use(short dest_level, ubyte which_panel)
    extern errtype obj_load_art(bool flush_all);
    extern bool robot_antisocial;
    char *buf;
-#endif
    extern void check_panel_ref(bool puntme);
 
    if (dest_level == player_struct.level)
@@ -1707,14 +1693,14 @@ errtype obj_screen_animate(ObjID id)
        retval = add_obj_to_animlist(id, TRUE, objBigstuffs[objs[id].specID].data1 & 0x2, objBigstuffs[objs[id].specID].data1 & 0x1,
           0,5, NULL, ANIMCB_REPEAT|ANIMCB_CYCLE);
     else
-       retval = add_obj_to_animlist(id, TRUE, objBigstuffs[objs[id].specID].data1 & 0x2, objBigstuffs[objs[id].specID].data1 & 0x1,0,NULL, NULL, NULL);
+       retval = add_obj_to_animlist(id, TRUE, objBigstuffs[objs[id].specID].data1 & 0x2, objBigstuffs[objs[id].specID].data1 & 0x1,0,0, NULL,  0);
     break;
       case CLASS_SMALLSTUFF:
     if (objSmallstuffs[objs[id].specID].data2 >> 16)
        retval = add_obj_to_animlist(id, TRUE, objSmallstuffs[objs[id].specID].data1 & 0x2, objSmallstuffs[objs[id].specID].data1 & 0x1,
           0,5, NULL, ANIMCB_REPEAT|ANIMCB_CYCLE);
     else
-       retval = add_obj_to_animlist(id, TRUE, objBigstuffs[objs[id].specID].data1 & 0x2, objBigstuffs[objs[id].specID].data1 & 0x1,0,NULL, NULL, NULL);
+       retval = add_obj_to_animlist(id, TRUE, objBigstuffs[objs[id].specID].data1 & 0x2, objBigstuffs[objs[id].specID].data1 & 0x1,0,0, NULL,  0);
     break;
    }
    return(OK);

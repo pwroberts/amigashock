@@ -48,7 +48,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
       p[x]=c;        \
    } while (x>x_new)
 
-void gri_flat8_wire_poly_uline(long c, long parm, grs_vertex *v0, grs_vertex *v1) {
+void gri_flat8_wire_poly_uline(long c, longptr parm, grs_vertex *v0, grs_vertex *v1) {
    int y,y_max,x,x_new;
    fix x0,y0;
    fix x1,y1;

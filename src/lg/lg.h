@@ -37,6 +37,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "dbg.h"
 
 // For mac version.
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define	max(a,b)	(((a) > (b)) ? (a) : (b))
 #define	min(a,b)	(((a) < (b)) ? (a) : (b))
 
@@ -51,8 +55,12 @@ extern asm void *LG_memcpy(void *dest, const void *src, unsigned int count);
 extern asm void *LG_memmove(void *dest, const void *src, unsigned int count);
 #endif
 
+#ifdef __cplusplus
+}
+#endif
+
 #define GAMEONLY			1
-#define SVGA_SUPPORT		1
+/* SVGA_SUPPORT is off: we play at 320x200, like the floppy version. */
 #define USE_STEALTH			1
 #define USE_PFIELD			1
 #define DISTANCE_AI_KILL	1

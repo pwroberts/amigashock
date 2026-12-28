@@ -1,0 +1,15 @@
+# For tools/wb.py: the speed test.
+wait 8000
+move -700 -600
+move 45 230
+double
+wait 2500
+move 108 -122
+double
+wait 3000
+move 175 54
+double
+wait 5000
+screenshot s1
+wait 40000
+screenshot s2

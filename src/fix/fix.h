@@ -162,6 +162,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "lg_types.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // Globals
 extern int	gOVResult;
 
@@ -276,22 +280,11 @@ typedef ushort fixang;
 //
 //========================================
 
-// For Mac version: The PowerPC version uses two assembly language routines
-// to do the multiply and divide.
+// PORTABLE_C: plain C from fixops.h and fixops.c, which give the same results as the
+// PowerPC assembly of the Mac version.
 #if defined(PORTABLE_C)
 
-extern "C"
-{
-fix fix_mul_asm(fix a, fix b);
-fix fast_fix_mul_int_asm(fix a, fix b);
-fix fix_div_asm(fix a, fix b);
-fix fix_mul_div_asm (fix m0, fix m1, fix d);
-}
-#define fix_mul fix_mul_asm
-#define fast_fix_mul fix_mul_asm
-#define fast_fix_mul_int fast_fix_mul_int_asm
-#define fix_div fix_div_asm
-#define fix_mul_div fix_mul_div_asm
+#include "fixops.h"
 
 #else
 
@@ -416,18 +409,8 @@ typedef long fix24;
 #define fix16_to_fix24(n) (fix24_from_fix16(n))
 #define fix24_to_fix16(n) (fix16_from_fix24(n))
 
-// For Mac version: The PowerPC version uses an assembly language routine
-// to do the multiply.
 #if defined(PORTABLE_C)
-
-extern "C"
-{
-fix24 fix24_mul_asm(fix24 a, fix24 b);
-fix24 fix24_div_asm(fix24 a, fix24 b);
-}
-#define fix24_mul fix24_mul_asm
-#define fix24_div fix24_div_asm
-
+// in fixops.h
 #else
 
 fix24 asm fix24_mul(fix24 a, fix24 b);
@@ -478,23 +461,12 @@ struct AWide
 typedef struct AWide AWide;
 
 #if defined(PORTABLE_C)
-extern "C"
-{
-extern fix fix_mul_3_3_3_asm (fix a, fix b);
-extern fix fix_mul_3_32_16_asm (fix a, fix b);
-extern fix fix_mul_3_16_20_asm (fix a, fix b);
-extern fix fix_mul_16_32_20_asm (fix a, fix b);
 extern AWide *AsmWideAdd(AWide *target, AWide *source);
 extern AWide *AsmWideSub(AWide *target, AWide *source);
 extern AWide *AsmWideMultiply(long multiplicand, long multiplier, AWide *target);
-extern long AsmWideDivide(long hi, long lo, long den);
-
-// since these aren't implemented yet in our PPC code yet, we just call the fixMath versions
-// extern AWide *AsmWideNegate(AWide *target);
-// extern AWide *AsmWideBitShift(AWide *src, long shift);
-#define AsmWideNegate(target) (AWide *) WideNegate((wide *) target)
-#define AsmWideBitShift(target,count) (AWide *) WideBitShift((wide *) target,count)
-}
+extern long AsmWideDivide(long hi, long lo, long divisor);
+extern AWide *AsmWideNegate(AWide *target);
+extern AWide *AsmWideBitShift(AWide *src, long shift);		// right if shift is positive
 
 #else
 extern asm AWide *AsmWideAdd(AWide *target, AWide *source);
@@ -504,5 +476,9 @@ extern asm AWide *AsmWideNegate(AWide *target);
 extern asm AWide *AsmWideBitShift(AWide *src, long shift);
 #endif
 
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* !__fix24_H */

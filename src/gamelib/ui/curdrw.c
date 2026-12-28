@@ -53,6 +53,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #pragma require_prototypes off
 
+extern bool mouse_sprite;
+
 //-----------------------------------------------------------
 void cursor_draw_callback(mouse_event* e, void* data)
 {
@@ -114,6 +116,9 @@ void bitmap_cursor_drawfunc(int cmd, LGRegion* r, LGCursor* c, LGPoint pos)
 	LGRegion *dummy; dummy = r;
 #endif
 	
+	if (mouse_sprite)
+		return;			// the hardware shows it, see platform.c
+
 	// set up screen canvas
 	old_canvas = grd_canvas;
 	gr_set_canvas(CursorCanvas);

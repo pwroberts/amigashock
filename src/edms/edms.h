@@ -34,6 +34,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "fix.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 
 //	Max and Min
 //	===========
@@ -58,21 +62,11 @@ extern physics_handle	on2ph[MAX_OBJ];
 #define physics_handle_to_object_number(ph) (ph2on[ph])
 #define object_number_to_physics_handle(on) (on2ph[on])
 
-//	Just in case...
-//	---------------
-#ifdef __cplusplus
-
-extern "C" {
-#endif
 void           EDMS_init_handles( void );
 physics_handle EDMS_bind_object_number( object_number on );
 void           EDMS_remap_object_number( object_number old, object_number nu );
 physics_handle EDMS_get_free_ph( void );
 void           EDMS_release_object( physics_handle ph );
-
-#ifdef __cplusplus
-}
-#endif
 
 
 //	Memory conserving stuff...
@@ -369,6 +363,10 @@ fix	wx,wy,wz;
 #define		EDMS_OBJECT_HANDLES_CORRUPT 3
 #define		EDMS_IDOF_POINTERS_CORRUPT 4
 
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* __EDMS_H */
 

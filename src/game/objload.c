@@ -18,7 +18,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include <string.h>
 
-#include "shock.h"
 
 #include "criterr.h"
 #include "objects.h"
@@ -135,6 +134,14 @@ void compute_complex_loadage(uchar *loadme)
    for (i=0; i < NUM_TREASURE_TYPES; i++)
       load_treasure_table(loadme,i);
 
+   // Load what the creatures on the level throw: some throw grenades
+   tr = OPTRIP(MAKETRIP(CLASS_CRITTER, 0, 0));
+   for (i = tr; i < tr+NUM_CRITTER; i++)
+      if (ObjLoadMeCheck(i))
+         for (int a = 0; a < sizeof(CritterProps[0].attacks) / sizeof(CritterProps[0].attacks[0]); a++)
+            if (CritterProps[i-tr].attacks[a].slow_proj)
+               ObjLoadMeSet(OPTRIP(CritterProps[i-tr].attacks[a].slow_proj));
+
    // Load corpses for any creatures on the level as well as their loot
    tr = OPTRIP(MAKETRIP(CLASS_CRITTER, 0, 0));
    for (i = tr; i < tr+NUM_CRITTER; i++)
@@ -208,10 +215,7 @@ errtype obj_load_art(bool flush_all)
 	// Open the damn file
 	if (!flush_all)
 	{
-		FSSpec	fSpec;
-		
-		FSMakeFSSpec(gCDDataVref, gCDDataDirID, "objart.rsrc", &fSpec);
-		objfnum = ResOpenFile(&fSpec);
+		objfnum = ResOpenFile("objart.res");
 		if (objfnum < 0)
 			critical_error(CRITERR_RES|5);
 		

@@ -124,7 +124,7 @@ extern fix					_g3d_ldotv;  				//  fix     ?       ; light vector dotted with v
 extern fix					_g3d_sdotl;    			//  fix     ?       ; surface vector dotted with light vector (for diffuse and spec)
 extern fix					_g3d_sdotv;    			//  fix     ?       ; surface vector dotted with view vector (ostensibly jnorm)
 
-extern long				_g3d_light_tab;		//  dd      0       ; lighting table with 32 or 24 entries.  Should go from black to white, 
+extern longptr				_g3d_light_tab;		//  dd      0       ; lighting table with 32 or 24 entries.  Should go from black to white, 
 
 
 // stereo globals, read em and weep

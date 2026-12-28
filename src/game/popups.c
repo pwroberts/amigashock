@@ -25,7 +25,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 #include <string.h>
-#include <textutils.h>
 
 #include "popups.h"
 #include "citres.h"
@@ -37,6 +36,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "colors.h"
 #include "cit2d.h"
 #include "gr2ss.h"
+#include "curdat.h"
 
 #define BUF_SIZ 80
 #define EMAIL_CURS_WID 40
@@ -82,7 +82,6 @@ void make_popup_cursor(LGCursor* c, grs_bitmap* bm, char* s, uint tmplt,bool all
 	uchar old_over = gr2ss_override;
 	uchar *bptr;
 	uchar* bits = bm->bits;
-	extern void ss_scale_string(char *s, short x, short y);
 	
 	MouseLock++;
 	*bm = *pbm;
@@ -110,7 +109,7 @@ void make_popup_cursor(LGCursor* c, grs_bitmap* bm, char* s, uint tmplt,bool all
 	ss_point_convert(&x, &y, TRUE);
 	gr_set_fcolor(CURSOR_TEXT_COLOR);
 //	ss_string(s,x,y+1);
-	ss_scale_string(s, SCONV_X(x), SCONV_Y(y)+1);
+	gr_string(s, x, y+1);
 	ResUnlock(RES_tinyTechFont);
 	gr_pop_canvas();
 	ph = popup_hotspots[tmplt];

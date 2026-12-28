@@ -175,7 +175,7 @@ int h_map(grs_bitmap *bm, int n, grs_vertex **vpl, grs_tmap_info *ti)
    int m;                     /* number of clipped vertices */
 
    cpl = NULL;
-   m = gr_clip_poly(n,4,vpl,&cpl);
+   m = gr_clip_poly(n,6,vpl,&cpl);   /* x, y, u, v, w and i */
    if (m>2)
       h_umap(bm,m,cpl,ti);
    gr_free_temp(cpl);
@@ -285,7 +285,7 @@ int v_map(grs_bitmap *bm, int n, grs_vertex **vpl, grs_tmap_info *ti)
    int m;                     /* number of clipped vertices */
 
    cpl = NULL;
-   m = gr_clip_poly(n,4,vpl,&cpl);
+   m = gr_clip_poly(n,6,vpl,&cpl);   /* x, y, u, v, w and i */
    if (m>2)
       v_umap(bm,m,cpl,ti);
    gr_free_temp(cpl);

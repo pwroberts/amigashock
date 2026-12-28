@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Convert the Mac source of the core libraries to a form that builds here.
 
 Usage: import_mac.py destination

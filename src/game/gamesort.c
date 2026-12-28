@@ -84,7 +84,10 @@ static uchar    partition_type;
 static uchar    partition_cnt;
 
 static uint     cur_obj_num, draw_last_cnt;
-static uint     osort_zc, osort_yc, osort_xc;			// KLC - changed order for our compiler (it puts them in reverse order)
+static uint     osort_c[3];				// the camera: x, y, z
+#define osort_xc  osort_c[0]
+#define osort_yc  osort_c[1]
+#define osort_zc  osort_c[2]
 
 // set up data space, 
 void render_sort_start(void)
@@ -171,7 +174,7 @@ void score_objs(int o_num)
          if (our_score&PRT_MASK)
          {
             int i=0;
-            while (i<partition_cnt)
+            for (; i<partition_cnt; i++)		// was a while that never got to the second one
                if (partition_loc[i]==draw_last_cnt)
                 { partition_loc[i]=o_num; break; }
             if (i==partition_cnt)
@@ -209,7 +212,7 @@ int do_part_sort(int ptype, int lo, int hi, int ploc)
    part_obj=&objs[sq_Refs[ploc]];
    pdir=(ptype==PRT_VERT)?2:(part_obj->loc.h&0x40)?0:1;
    get_part_val(part_val,part_obj,pdir);
-   cam_val=*((&osort_xc)+pdir);
+   cam_val=osort_c[pdir];
    near_f=(cam_val<part_val);
 
    if ((lo<=ploc)&&(ploc<hi))

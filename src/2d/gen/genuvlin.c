@@ -30,7 +30,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
    fill type information is obtained from grd_pixel_fill,
    which in turn calls gr_set_upixel
 */
-void gri_gen_uvline_fill (short x0, short y0, short y1, long c, long parm)
+void gri_gen_uvline_fill (short x0, short y0, short y1, long c, longptr parm)
 {
    short t;
 

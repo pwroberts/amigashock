@@ -62,6 +62,17 @@ void gr_split_rgb (grs_rgb c, uchar *r, uchar *g, uchar *b)
    *b = (c>>24)&0xff;
 }
 
+/* the same into the u, v and w of a vertex, as whole numbers */
+void gr_split_rgb_vertex (grs_rgb c, grs_vertex *v)
+{
+   uchar r, g, b;
+
+   gr_split_rgb (c, &r, &g, &b);
+   v->u = r;
+   v->v = g;
+   v->w = b;
+}
+
 /* This routine allocates a 15 bit inverse palette for the
    current screen palette (that 32768 bytes) and initializes
 	it for the current palette.  Returns OUT_OF_MEMORY

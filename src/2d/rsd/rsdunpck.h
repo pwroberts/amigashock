@@ -45,6 +45,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // #ifndef _RSDCVT_C
 extern uchar *grd_unpack_buf;
 extern int gr_rsd8_convert(grs_bitmap *sbm, grs_bitmap *dbm);
+extern void gr_set_rsd8_cache(uchar *memory, long size);   /* NULL: none */
 // #endif
 
 #if defined(PORTABLE_C)

@@ -33,15 +33,9 @@ static char sbcopy[] = "Spaceball Interface Copyright 1994 Spaceball Technologie
 #include <string.h>
 #include <limits.h>
 
-#include "shock.h"
-#include "shockbitmap.h"
-#include "initmac.h"
 #include "prefs.h"
-#include "dialoghelpers.h"
-#include "shockhelp.h"
 
 #if __profile__
-#include <profiler.h>
 #endif
 
 #define __INPUT_SRC
@@ -112,14 +106,12 @@ static char sbcopy[] = "Spaceball Interface Copyright 1994 Spaceball Technologie
 #define CHECK_FOR_A_PACKET
 
 #ifdef SVGA_SUPPORT
-extern frc *svga_render_context;
+extern frc *_current_fr_context;
 #endif
 
 // -------
 // DEFINES
 // -------
-
-extern Boolean	DoubleSize;
 
 #define CFG_DCLICK_RATE_VAR "dclick_time" 
 #define CFG_OOMPHOMETER     "throw_oomph"
@@ -271,11 +263,6 @@ void view3d_rightbutton_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data
 bool view3d_key_handler(uiCookedKeyEvent* ev, LGRegion* r, void* data);
 void use_object_in_3d(ObjID obj);
 
-bool MacQuitFunc(short keycode, ulong context, void* data);
-bool MacResFunc(short keycode, ulong context, void* data);
-bool MacSkiplinesFunc(short keycode, ulong context, void* data);
-bool MacDetailFunc(short keycode, ulong context, void* data);
-bool MacHelpFunc(short keycode, ulong context, void* data);
 
 
 // -------------
@@ -301,11 +288,9 @@ void handle_keyboard_fatigue(void)
    }
 }
 
-#ifdef NOT_YET //•••
 
 //#define CONSTRAIN_TO_FAUXREND
 
-#pragma disable_message(202)
 void view3d_constrain_mouse(LGRegion* view, int mouse_bit)
 {
    mouse_constrain_bits |= mouse_bit;
@@ -322,7 +307,6 @@ void view3d_constrain_mouse(LGRegion* view, int mouse_bit)
 #endif
    }
 }
-#pragma enable_message(202)
 
 void view3d_unconstrain_mouse(int mouse_bit)
 {
@@ -333,6 +317,7 @@ void view3d_unconstrain_mouse(int mouse_bit)
    }
 }
 
+#ifdef NOT_YET
 #ifdef PLAYTEST
 bool inp6d_player=TRUE, inp6d_motion=TRUE, inp6d_conform=TRUE;
 #endif
@@ -343,6 +328,7 @@ bool inp6d_player=TRUE, inp6d_motion=TRUE, inp6d_conform=TRUE;
 // Sends a motion event to the 3d view.
 
 bool view3d_got_event = FALSE;
+extern short mouseInstantButts;
 
 void poll_mouse(void)
 {
@@ -415,6 +401,9 @@ void input_chk(void)
    setup_motion_polling();
    view3d_got_event =FALSE;
    uiPoll();
+   /* The button may have been let go where the view doesn't hear of it, as in a menu. */
+   if (mouse_constrain_bits != 0 && (mouseInstantButts & 3) == 0)
+    { mouse_constrain_bits = 0; mouse_unconstrain(); }
    if (!view3d_got_event)
 	   poll_mouse();
 // KLC - not needed on MAC   kb_flush_bios();
@@ -1081,6 +1070,9 @@ extern bool saveload_hotkey_func(short keycode, ulong context, void* data);
 extern bool audiolog_cancel_func(short keycode, ulong context, void* data);
 #endif
 extern bool keyhelp_hotkey_func(short keycode, ulong context, void* data);
+extern bool wrapper_options_func(short keycode, ulong context, void* data);
+extern bool really_quit_key_func(short keycode, ulong context, void* data);
+extern bool pause_game_func(short keycode, ulong context, void* data);
 extern bool demo_quit_func(short keycode, ulong context, void* data);
 extern bool hud_color_bank_cycle(short keycode, ulong context, void* data);
 extern void init_side_icon_hotkeys(void);
@@ -1189,183 +1181,6 @@ void alloc_cursor_bitmaps(void)
 }
 
 
-#include "frtypes.h"
-extern Boolean	gPlayingGame;
-extern Boolean	DoubleSize;
-extern Boolean	SkipLines;
-extern void change_svga_screen_mode(void);
-Boolean	gShowFrameCounter = FALSE;
-Boolean	gShowMusicGlobals = FALSE;
-
-bool MacQuitFunc(short , ulong , void*)
-{
-	if (*tmd_ticks > (gGameSavedTime + (5 * CIT_CYCLE)))		// If the current game needs saving...
-	{
-		short					btn;
-		Boolean				savedOK;
-		ModalFilterUPP	stdFilterProcPtr;
-		
-		uiHideMouse(NULL);								// Setup the environment for doing Mac stuff.
-		ShowCursor();
-		CopyBits(&gMainWindow->portBits, &gMainOffScreen.bits->portBits, &gActiveArea, &gOffActiveArea, srcCopy, 0L);
-
-		ShowMenuBar();
-		stdFilterProcPtr = NewModalFilterProc(ShockAlertFilterProc);
- 		btn = Alert((global_fullmap->cyber) ? 1010 :1009, stdFilterProcPtr);		// Want to save it first?
-		DisposeRoutineDescriptor(stdFilterProcPtr);
-		HideMenuBar();
- 		
-		SetPort(gMainWindow);							// Update area behind the alert
-		BeginUpdate(gMainWindow);
-  		CopyBits(&gMainOffScreen.bits->portBits, &gMainWindow->portBits, &gOffActiveArea, &gActiveArea, srcCopy, 0L);
-		EndUpdate(gMainWindow);
-
-		if (global_fullmap->cyber)						// In cyberspace, all you can do is end the game
-		{															// or just keep playing.
-			if (btn == 1)
-				gPlayingGame = FALSE;
-		}
-		else														// If in normal space, save the game first.
-		{
-	 		switch(btn)
-	 		{
-	 			case 1:											// Yeah, save it
-					if (gIsNewGame)
-					{
-						ShowMenuBar();
-					 	savedOK = DoSaveGameAs();
-						HideMenuBar();
-					}
-					else
-						savedOK = DoSaveGame();
-					if (!savedOK)
-						break;
-	 			case 2:											// No, don't save it
-					gPlayingGame = FALSE;
-	 				break;
-			}
-		}
-		
-		HideCursor();								// go back to Shock.
-		uiShowMouse(NULL);
-	}
-	else
-		gPlayingGame = FALSE;
-	return TRUE;
-}
-
-bool MacResFunc(short , ulong , void *)
-{
- 	DoubleSize = !DoubleSize;
-	change_svga_screen_mode();
-	
-	if (DoubleSize)
-		message_info("Low res.");
-	else
-	{
-		message_info("High res.");
-		SkipLines = FALSE;
-	}
-	gShockPrefs.doResolution = (DoubleSize) ? 1 : 0;	// KLC - Yeah, got to update this one too
-	gShockPrefs.doUseQD = SkipLines;						// KLC - and this one
-	SavePrefs(kPrefsResID);									// KLC - and save the prefs out to disk.
-	
-	return TRUE;
-}
-
-bool MacSkiplinesFunc(short , ulong , void *)
-{
-	if (!DoubleSize)							// Skip lines only applies in double-size mode.
-	{
-		message_info("Skip lines works only in low-res mode.");
-		return FALSE;
-	}
-	SkipLines = !SkipLines;
-	gShockPrefs.doUseQD = SkipLines;
-	SavePrefs(kPrefsResID);
-	return TRUE;
-}
-
-bool MacDetailFunc(short , ulong , void *)
-{
-	char	msg[32];
-	char	detailStr[8];
-	fauxrend_context *_frc = (fauxrend_context *) svga_render_context;
-	
-	if (_frc->detail == 4)								// Adjust for that global detail nonsense.
-		_frc->detail = _fr_global_detail;
-
-	_frc->detail++; 									// Cycle through the detail levels.
-	if (_frc->detail>=4)
-		_frc->detail = 0;
-	_fr_global_detail = _frc->detail;				// Update the global guy.
-
-	gShockPrefs.doDetail = _frc->detail;			// Update and save our prefs.
-	SavePrefs(kPrefsResID);
-
-	switch(_frc->detail)								// Show a nice, informative message.
-	{
-		case 0:
-			strcpy(detailStr, "Min");
-			break;
-		case 1:
-			strcpy(detailStr, "Low");
-			break;
-		case 2:
-			strcpy(detailStr, "High");
-			break;
-		case 3:
-			strcpy(detailStr, "Max");
-	}
-	sprintf(msg, "Detail level: %s",detailStr);
- 	message_info(msg);
-	return TRUE;
-}
-
-/*
-// Temporary function.  Remove for final build
-
-bool temp_FrameCounter_func(short , ulong , void *)
-{
-	gShowFrameCounter = !gShowFrameCounter;
-	
-	if (gShowFrameCounter)
-		message_info("Frame counter on.");
-	else
-		message_info("Frame counter off.");
-}
-
-// end temp functions
-*/
-
-bool MacHelpFunc(short , ulong , void*)
-{
-	if (music_on)									// Setup the environment for doing Mac stuff.
-		MacTuneKillCurrentTheme();
-	uiHideMouse(NULL);
-	status_bio_end();
-	CopyBits(&gMainWindow->portBits, &gMainOffScreen.bits->portBits, &gActiveArea, &gOffActiveArea, srcCopy, 0L);
-	ShowMenuBar();
-	ShowCursor();
-
-	ShowShockHelp();
- 		
-	SetPort(gMainWindow);							// Update area behind the alert
-	BeginUpdate(gMainWindow);
-	CopyBits(&gMainOffScreen.bits->portBits, &gMainWindow->portBits, &gOffActiveArea, &gActiveArea, srcCopy, 0L);
-	EndUpdate(gMainWindow);
-
-	HideCursor();										// go back to Shock.
-	HideMenuBar();
-	uiShowMouse(NULL);
-	status_bio_start();
-	if (music_on)
-		MacTuneStartCurrentTheme();
-
-	return TRUE;
-}
-
-
 void init_input(void)
 {
 	extern void init_motion_polling();
@@ -1390,8 +1205,8 @@ void init_input(void)
 
    // init mouse
 //KLC   mouse_set_timestamp_register((ulong*)tmd_ticks);
-   dvec[0] = 10; //KLC 30;		// default double click deleay;
-   dvec[1] = 45; // 175;	// default double click time
+   dvec[0] = 30;		// default double click deleay;
+   dvec[1] = 100;	// default double click time
    i = 2;
 //KLC   config_get_value(CFG_DCLICK_RATE_VAR,CONFIG_INT_TYPE,dvec,&i);
    uiDoubleClickDelay = dvec[0];
@@ -1417,17 +1232,12 @@ void init_input(void)
    hotkey_add(CONTROL('f'), DEMO_CONTEXT, change_mode_func,  (void *)FULLSCREEN_LOOP);
 #ifdef AUDIOLOGS
    hotkey_add(CONTROL('.'), DEMO_CONTEXT, audiolog_cancel_func, NULL);
+   hotkey_add(DOWN(KEY_DEL), DEMO_CONTEXT, audiolog_cancel_func, NULL);
 #endif
-   hotkey_add(CONTROL('s'), DEMO_CONTEXT, save_hotkey_func, NULL);
-   hotkey_add(CONTROL('S'), DEMO_CONTEXT, save_hotkey_func, NULL);
-/*KLC - not in Mac version
+   hotkey_add(CONTROL('s'), DEMO_CONTEXT, saveload_hotkey_func, (void *)FALSE);
+   hotkey_add(CONTROL('S'), DEMO_CONTEXT, saveload_hotkey_func, (void *)FALSE);
    hotkey_add(CONTROL('l'), DEMO_CONTEXT, saveload_hotkey_func, (void *)TRUE);
    hotkey_add(CONTROL('L'), DEMO_CONTEXT, saveload_hotkey_func, (void *)TRUE);
-
-   hotkey_add('?', DEMO_CONTEXT, keyhelp_hotkey_func, NULL);
-
-   hotkey_add('/',DEMO_CONTEXT,toggle_bool_func,&joystick_mouse_emul);
-*/
    hotkey_add(ALT(KEY_BS), DEMO_CONTEXT, reload_weapon_hotkey, (void*)0);
    hotkey_add(CONTROL(KEY_BS), DEMO_CONTEXT, reload_weapon_hotkey, (void*)1);
    hotkey_add(ALT('\''), DEMO_CONTEXT, arm_grenade_hotkey, (void*)0);
@@ -1440,105 +1250,33 @@ void init_input(void)
 //   hotkey_add(DOWN(KEY_PRNTSCRN), EVERY_CONTEXT, gifdump_func, NULL);
 
    hotkey_add(DOWN(KEY_BS), DEMO_CONTEXT,clear_fullscreen_func, NULL);
-   hotkey_add(ALT('h'), DEMO_CONTEXT, hud_color_bank_cycle, NULL);
-   hotkey_add(ALT('H'), DEMO_CONTEXT, hud_color_bank_cycle, NULL);
+   hotkey_add(ALT('h'), DEMO_CONTEXT, toggle_olh_func, NULL);
+   hotkey_add(ALT('H'), DEMO_CONTEXT, toggle_olh_func, NULL);
    hotkey_add(CONTROL('m'), DEMO_CONTEXT, toggle_music_func, NULL);
    hotkey_add(CONTROL('M'), DEMO_CONTEXT, toggle_music_func, NULL);
-//   hotkey_add(DOWN(KEY_SPACE),DEMO_CONTEXT,unpause_game_func,(void *)TRUE);   
+   hotkey_add(DOWN(KEY_SPACE),DEMO_CONTEXT,unpause_game_func,(void *)TRUE);
    hotkey_add(DOWN('p'),DEMO_CONTEXT,pause_game_func,(void *)TRUE);
-   hotkey_add(DOWN(KEY_ESC),DEMO_CONTEXT,pause_game_func,(void *)TRUE);
+   hotkey_add(DOWN(KEY_ESC),DEMO_CONTEXT,wrapper_options_func,(void *)TRUE);
    for (i = 0; i < NUM_POSTURES; i++)
    {
       hotkey_add(DOWN(posture_keys[i]),DEMO_CONTEXT,posture_hotkey_func,(void*)i);
       hotkey_add(DOWN(toupper(posture_keys[i])),DEMO_CONTEXT,posture_hotkey_func,(void*)i);
    }
-   hotkey_add(CONTROL('q'), DEMO_CONTEXT, MacQuitFunc, NULL);
-   hotkey_add(CONTROL('1'), DEMO_CONTEXT, MacResFunc, NULL);
-   hotkey_add(CONTROL('2'), DEMO_CONTEXT, MacSkiplinesFunc, NULL);
-   hotkey_add(CONTROL('3'), DEMO_CONTEXT, MacDetailFunc, NULL);
-   hotkey_add(CONTROL('/'), DEMO_CONTEXT, MacHelpFunc, NULL);
-   hotkey_add(CONTROL('?'), DEMO_CONTEXT, MacHelpFunc, NULL);
-
-/*•••
    hotkey_add(ALT('x'),DEMO_CONTEXT,demo_quit_func,NULL);
    hotkey_add(ALT('x'),SETUP_CONTEXT,really_quit_key_func,NULL);
    hotkey_add(ALT('v'),DEMO_CONTEXT,toggle_view_func,NULL);
    hotkey_add(ALT('V'),DEMO_CONTEXT,toggle_view_func,NULL);
    hotkey_add(ALT(KEY_F7),DEMO_CONTEXT,version_spew_func,NULL);
-*/
-//   hotkey_add(CONTROL('8'),DEMO_CONTEXT,location_spew_func,NULL);  //testing
-//   hotkey_add(CONTROL('0'),DEMO_CONTEXT,temp_FrameCounter_func, NULL); //testing
-
    hotkey_add(CONTROL('d'), DEMO_CONTEXT, change_mode_func,  (void *) GAME_LOOP);
-   hotkey_add(CONTROL('D'), DEMO_CONTEXT, change_mode_func,  (void *) FULLSCREEN_LOOP);
+   hotkey_add(CONTROL('D'), DEMO_CONTEXT, change_mode_func,  (void *) GAME_LOOP);
    hotkey_add(CONTROL('a'), DEMO_CONTEXT, change_mode_func,  (void *) AUTOMAP_LOOP);
    hotkey_add(CONTROL('A'), DEMO_CONTEXT, change_mode_func,  (void *) AUTOMAP_LOOP);
-/*•••
-#else
-   hotkey_add(DOWN(KEY_SPACE),DEMO_CONTEXT,unpause_game_func,(void *)TRUE);   
-   hotkey_add(CONTROL('a'), DEMO_CONTEXT, change_mode_func,  (void *) AUTOMAP_LOOP);
-   hotkey_add(CONTROL('A'), DEMO_CONTEXT, change_mode_func,  (void *) AUTOMAP_LOOP);
-
-   hotkey_add_help(DOWN(KEY_BS), DEMO_CONTEXT,clear_fullscreen_func, NULL,
-      "Clears all overlays from the fullscreen view.");
-   hotkey_add_help(DOWN(KEY_PAUSE),DEMO_CONTEXT,pause_game_func,(void *)TRUE, "pause the game, gee.");
-   hotkey_add_help(DOWN('p'),DEMO_CONTEXT,pause_game_func,(void *)TRUE, "pause the game, gee.");
-   hotkey_add_help(DOWN(KEY_ESC),DEMO_CONTEXT,wrapper_options_func,(void *)TRUE,
-      "Opens up the options menu on the main game screen.");
-   hotkey_add_help(CONTROL('h'), DEMO_CONTEXT, hud_color_bank_cycle, NULL, "cycle hud colors");
-   hotkey_add_help(CONTROL('H'), DEMO_CONTEXT, hud_color_bank_cycle, NULL, "cycle hud colors");
-   hotkey_add_help(CONTROL(ALT('~')),EVERY_CONTEXT,toggle_profile,(void *)TRUE, "toggle profile");
-
-   for (i = 0; i < NUM_POSTURES; i++)
-   {
-      hotkey_add_help(DOWN(posture_keys[i]),DEMO_CONTEXT,posture_hotkey_func,(void*)i,"change posture");
-      hotkey_add_help(DOWN(toupper(posture_keys[i])),DEMO_CONTEXT,posture_hotkey_func,(void*)i,"change posture");
-   }
-   hotkey_add_help(ALT('x'),EDIT_CONTEXT|SETUP_CONTEXT,quit_key_func,NULL,"quit, but ask for confirm.");
-   hotkey_add_help(ALT('x'),DEMO_CONTEXT,demo_quit_func,NULL,"quit, but ask for confirm on options panel.");
-   hotkey_add_help(ALT('X'),EVERY_CONTEXT,really_quit_key_func,NULL, "quit, no questions asked.");
-   hotkey_add_help(ALT('v'),EVERY_CONTEXT,toggle_view_func,NULL, "toggles between game mode and fullscreen mode.");
-   hotkey_add_help(ALT('V'),EVERY_CONTEXT,toggle_view_func,NULL, "toggles between game mode and fullscreen mode.");
-   hotkey_add(ALT('d'),EVERY_CONTEXT,mono_config_func,NULL);
-
-   // these are some random hotkeys - debugging
-   hotkey_add(CONTROL('q'),EVERY_CONTEXT,maim_player,"maim player");
-   hotkey_add(CONTROL('z'),EVERY_CONTEXT,change_clipper,"maim player");
-   hotkey_add(ALT(KEY_F2),EVERY_CONTEXT,salt_the_player, "Salt the Player");
-   hotkey_add(ALT(KEY_F3),EVERY_CONTEXT,give_player_hotkey, "Give Player Loot");
-
-   // Meta-slewing
-   hotkey_add(DOWN('r'), EDIT_CONTEXT, stupid_slew_func, (void *)13);
-   hotkey_add(DOWN('>'), DEMO_CONTEXT|EDIT_CONTEXT, stupid_slew_func, (void *)14);
-   hotkey_add(DOWN('<'), DEMO_CONTEXT|EDIT_CONTEXT, stupid_slew_func, (void *)15);
-
-   // 3d zoomin
-   hotkey_add(CONTROL('['), DEMO_CONTEXT|EDIT_CONTEXT, zoom_3d_func, (void *)TRUE);
-   hotkey_add(CONTROL(']'), DEMO_CONTEXT|EDIT_CONTEXT, zoom_3d_func, (void *)FALSE);
-
-   ckpoint_input("hotkeys in");
-
-//   hotkey_add(DOWN('['),EDIT_CONTEXT,zoom_func,(void *)ZOOM_IN);
-//   hotkey_add(DOWN(']'),EDIT_CONTEXT,zoom_func,(void *)ZOOM_OUT);
-//   hotkey_add(CONTROL('d'),EDIT_CONTEXT,to_demo_mode_func,NULL);
-   
-#endif
-   hotkey_add(KEY_F11,DEMO_CONTEXT|EDIT_CONTEXT,change_gamma,(void *) 1);
-   hotkey_add(KEY_F12,DEMO_CONTEXT|EDIT_CONTEXT,change_gamma,(void *)-1);
-*/
-   hotkey_add(CONTROL('h'),DEMO_CONTEXT,toggle_olh_func,NULL);
-   hotkey_add(CONTROL('H'),DEMO_CONTEXT,toggle_olh_func,NULL);
+   hotkey_add(CONTROL('h'),DEMO_CONTEXT,hud_color_bank_cycle,NULL);
+   hotkey_add(CONTROL('H'),DEMO_CONTEXT,hud_color_bank_cycle,NULL);
+   hotkey_add(DOWN('?'),DEMO_CONTEXT,keyhelp_hotkey_func,NULL);
    hotkey_add(ALT('o'),DEMO_CONTEXT,olh_overlay_func,&olh_overlay_on);
    hotkey_add(ALT('O'),DEMO_CONTEXT,olh_overlay_func,&olh_overlay_on);
-/*
-   // take these ifdefs out if memory bashing on shippable
-//   hotkey_add(ALT(CONTROL(KEY_F4)),EVERY_CONTEXT,texture_annihilate_func,NULL);
-#ifdef RCACHE_TEST
-   hotkey_add(ALT(KEY_F4),EVERY_CONTEXT,res_cache_usage_func,(void *)TRUE);
-   hotkey_add(CONTROL(KEY_F4),EVERY_CONTEXT,res_cache_usage_func,(void *)FALSE);
-#endif
    init_side_icon_hotkeys();
-*/
    init_invent_hotkeys();
 
    for (i = 0; i < NUM_EYE_LVL_KEYS; i++)
@@ -1673,6 +1411,7 @@ LGCursor object_cursor;
 // view3d_rightbutton_handler deals with firing/throwing objects in 3d.  
 
 bool mouse_jump_ui = TRUE;
+uchar mouse_jump = 0;      // 1: not seen by physics_run yet, 2: and released already
 bool fire_slam = FALSE;
 bool left_down_jump = FALSE;
 
@@ -1869,6 +1608,8 @@ void view3d_rightbutton_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data
    extern LGCursor fire_cursor;
    extern bool hack_takeover;
    LGPoint aimpos = ev->pos;
+   // data->ldown comes late, as a double click might follow
+   bool left = data->ldown || (ev->buttons & (1 << MOUSE_LBUTTON)) != 0;
 
 	if (DoubleSize)																// If double sizing, convert the y to 640x480, then
 		aimpos.y = SCONV_Y(aimpos.y) >> 1;							// half it.  The x stays as is.
@@ -1901,20 +1642,21 @@ void view3d_rightbutton_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data
    {
       data->rdown = TRUE;
       data->lastright = aimpos;
-      left_down_jump = data->ldown && !global_fullmap->cyber;
-//•••      view3d_constrain_mouse(r,RBUTTON_CONSTRAIN_BIT);
+      left_down_jump = left && !global_fullmap->cyber;
+      view3d_constrain_mouse(r,RBUTTON_CONSTRAIN_BIT);
    }
 
-/*•••
-   if (mouse_jump_ui && data->ldown && !global_fullmap->cyber)
+   // As on the PC. The Mac version had this off.
+   if (mouse_jump_ui && left && !global_fullmap->cyber)
    {
 	   if (ev->action & MOUSE_RDOWN)
       {
 	      physics_set_one_control(MOUSE_CONTROL_BANK,CONTROL_ZVEL, MAX_JUMP_CONTROL);
+         mouse_jump = 1;
          return;
       }
    }
-*/
+
    switch (input_cursor_mode)
    {
    case INPUT_NORMAL_CURSOR:
@@ -2314,7 +2056,7 @@ void view3d_dclick(LGPoint pos, frc* )
    {
       case INPUT_NORMAL_CURSOR:
       case INPUT_OBJECT_CURSOR:
-         use_frc = svga_render_context;
+         use_frc = _current_fr_context;
          obj = fr_get_at_raw(use_frc,pos.x,pos.y,FALSE,FALSE);
          if ((obj > 0) && (objs[obj].obclass == CLASS_DOOR))
          {
@@ -2425,7 +2167,7 @@ bool view3d_mouse_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data)
             got_focus = TRUE;
       }
       chg_set_flg(_current_3d_flag);
-//•••      view3d_constrain_mouse(r,LBUTTON_CONSTRAIN_BIT);
+      view3d_constrain_mouse(r,LBUTTON_CONSTRAIN_BIT);
    }
    if (ev->action & MOUSE_LUP || !(ev->buttons & (1 << MOUSE_LBUTTON)))
    {
@@ -2435,7 +2177,7 @@ bool view3d_mouse_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data)
          if (uiReleaseFocus(r,UI_EVENT_MOUSE|UI_EVENT_MOUSE_MOVE) == OK)
             got_focus = FALSE;
       }
-//•••      view3d_unconstrain_mouse(LBUTTON_CONSTRAIN_BIT);
+      view3d_unconstrain_mouse(LBUTTON_CONSTRAIN_BIT);
    }
    if (ev->action & MOUSE_LUP &&
       abs(evp.y - data->lastleft.y) < uiDoubleClickTolerance &&
@@ -2445,7 +2187,7 @@ bool view3d_mouse_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data)
       frc 			*use_frc;
       short 		rabsx,rabsy;
       
-      use_frc = svga_render_context;
+      use_frc = _current_fr_context;
       rabsx=r->abs_x;
       rabsy=r->abs_y;
       if (!DoubleSize)
@@ -2495,7 +2237,12 @@ bool view3d_mouse_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data)
 */
    if ((ev->buttons & (1 << MOUSE_RBUTTON)) == 0 
       || ((ev->buttons & (1 << MOUSE_RBUTTON)) == 0 && global_fullmap->cyber))
-      physics_set_one_control(MOUSE_CONTROL_BANK,CONTROL_ZVEL,0);
+   {
+      if (mouse_jump)
+         mouse_jump = 2;      // released before physics_run saw it, which ends it then
+      else
+         physics_set_one_control(MOUSE_CONTROL_BANK,CONTROL_ZVEL,0);
+   }
 
    if (ev->action & UI_MOUSE_LDOUBLE)
    {
@@ -2505,6 +2252,8 @@ bool view3d_mouse_handler(uiMouseEvent* ev, LGRegion* r, view3d_data* data)
    }
 
    // Do mouse motion.
+   if (!(ev->buttons & (1 << MOUSE_RBUTTON)))
+      view3d_unconstrain_mouse(RBUTTON_CONSTRAIN_BIT);
    if (view3d_mouse_input(evp,r,data->ldown,&data->lastsect)!=0)
       data->lastleft = MakePoint(-1,-1);     // if the player is moving, not a down
 
@@ -2517,7 +2266,7 @@ typedef struct _view3d_kdata
 } view3d_kdata;
 
 
-#define FIRE_KEY KEY_SPACE  //KLC for PC was KEY_ENTER
+#define FIRE_KEY KEY_ENTER
 
 bool view3d_key_handler(uiCookedKeyEvent* ev, LGRegion* r, void* )
 {

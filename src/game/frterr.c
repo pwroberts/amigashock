@@ -46,6 +46,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "frsubclp.h"
 #include "textmaps.h"  // pain, sadness
 #include "star.h"
+#include "prefs.h"
+#include "gettmaps.h"
 
 #define FLIP_BITS
 
@@ -119,6 +121,81 @@ int 					_fdt_pbase;					// where pbase is, for corner for idx lookup - sadly gl
 static uchar		last_csp_fr=0;				// last frame annoyance
 static uchar		 _fdt_flip;						// tile flippitude of cur tile
 static bool			_fdt_terr;						// are we doing terrain or physics
+
+// Options for slow machines: surfaces far away in one colour, and nothing drawn beyond some distance.
+// Distances are in tiles, along x plus along y, as the pipeline goes.
+#define DARKEST   (15<<8)
+#define FADE_OVER 3                             // tiles over which it gets dark before nothing is drawn
+int fr_draw_limit=0;                            // for this frame; 0: none
+static int fr_plain_from=0;
+static uchar plain_colors[NUM_LOADED_TEXTURES];
+static uchar plain_known[NUM_LOADED_TEXTURES];
+
+
+void fr_forget_plain_colors(void)               // other textures are loaded
+{
+   LG_memset(plain_known,0,sizeof(plain_known));
+}
+
+// the colour of a texture that is nearest to its average
+static uchar plain_color(void)
+{
+   extern uchar ppall[];
+   int which=_game_fr_tmap+ANIMTEXT_FRAME(_game_fr_tmap);
+   grs_bitmap *bm;
+   long sum[3]={0,0,0}, best=0x7fffffff;
+   int i, j, n;
+   uchar *rgb;
+
+   if (which<0||which>=NUM_LOADED_TEXTURES)
+      which=_game_fr_tmap;
+   if (plain_known[which])
+      return plain_colors[which];
+   bm=get_texture_map(which,TEXTURE_16_INDEX);     // SMALLEST_SIZE_INDEX is the biggest
+   n=bm->w*bm->h;
+   for (i=0; i<n; i++)
+      for (rgb=ppall+3*bm->bits[i], j=0; j<3; j++)
+         sum[j]+=rgb[j];
+   for (j=0; j<3; j++)
+      sum[j]/=n;
+   for (i=0; i<n; i++)
+   {
+      long off=0;
+      for (rgb=ppall+3*bm->bits[i], j=0; j<3; j++)
+         off+=(rgb[j]-sum[j])*(rgb[j]-sum[j]);
+      if (off<best)
+       { best=off; plain_colors[which]=bm->bits[i]; }
+   }
+   plain_known[which]=TRUE;
+   return plain_colors[which];
+}
+
+static int fade(fix dist)
+{
+   dist-=(fr_draw_limit-FADE_OVER)<<16;
+   return dist<=0?0:dist>=FADE_OVER<<16?DARKEST:(dist>>8)*(DARKEST>>8)/FADE_OVER;
+}
+
+static void draw_surface(void (*func)(int, g3s_phandle *, grs_bitmap *), int n, bool lit)
+{
+   bool plain=fr_plain_from&&_fdt_dist>=fr_plain_from;
+   int i, light=0;
+
+   if (lit&&(plain||fr_draw_limit))
+   {
+      for (i=0; i<n; i++)
+         light+=_fdt_tmppts[i]->i;
+      if (light>=n*DARKEST)
+         plain=TRUE;
+   }
+   if (plain)
+   {
+      light=min(light/n+0x80,DARKEST)&0xf00;
+      g3_draw_poly(lit?gr_get_light_tab()[light+plain_color()]:plain_color(),n,_fdt_tmppts);
+   }
+   else
+      func(n,_fdt_tmppts,(*fr_get_tmap)());
+}
 
 // indirections for low level render functions
 static void (*_fr_terr_int_wall)(int wall_id);
@@ -333,13 +410,19 @@ int _fr_do_light(g3s_phandle wrk, int which)
    _lgt_y=_fdt_y+y_mod[_fdt_pbase];
    dval=fix_fast_pyth_dist(fix_fast_pyth_dist((_lgt_x<<16)-fr_camera_last[0],(_lgt_y<<16)-fr_camera_last[1]),fr_camera_last[2]-_fdt_hgt_val);
    wrk->i=_fr_do_light_val(which,dval);
+   if (fr_draw_limit)
+   {
+      dval=abs((_lgt_x<<16)-fr_camera_last[0])+abs((_lgt_y<<16)-fr_camera_last[1]);
+      wrk->i=min(wrk->i+fade(dval),DARKEST);
+   }
 //mprintf("f %x d %x from %x %x %x,%x %x %x\n",wrk->i,dval,_lgt_x,_lgt_y,_fdt_hgt_val,fr_camera_last[0],fr_camera_last[1],fr_camera_last[2]);
    return wrk->i;
 }
 
 int _obj_do_light(int which, fix dist)
 {
-   return _fr_do_light_val(which,dist);
+   int i=_fr_do_light_val(which,dist);
+   return fr_draw_limit?min(i+fade((fix)_fdt_dist<<16),DARKEST):i;
 }
 
 void _fr_do_cspace(g3s_phandle wrk, int which)
@@ -512,7 +595,7 @@ static void _fr_tmap_int_wall(int wall_id)
    _fr_figure_pt(_fdt_tmppts[2],wpt->lr); wall_uv_r(_fdt_tmppts[2]);
    _fr_figure_pt(_fdt_tmppts[3],wpt->ll); wall_uv_l(_fdt_tmppts[3]);
    if (quik_draw_tmap_p(4))
-    { _fr_ndbg(NO_REND,_fr_wall_func(4,_fdt_tmppts,(*fr_get_tmap)())); }
+    { _fr_ndbg(NO_REND,draw_surface(_fr_wall_func,4,FALSE)); }
    _fr_sdbg(STATS,_frp.stats.int_wall++);
 }
 
@@ -525,7 +608,7 @@ static void _fr_tmap_lit_int_wall(int wall_id)
    _fr_figure_pt(_fdt_tmppts[2],wpt->lr); wall_uv_r_i(_fdt_tmppts[2]); _fr_pt_light(_fdt_tmppts[2]);
    _fr_figure_pt(_fdt_tmppts[3],wpt->ll); wall_uv_l_i(_fdt_tmppts[3]); _fr_pt_light(_fdt_tmppts[3]);
    if (quik_draw_tmap_p(4))
-    { _fr_ndbg(NO_REND,_fr_lit_wall_func(4,_fdt_tmppts,(*fr_get_tmap)())); }
+    { _fr_ndbg(NO_REND,draw_surface(_fr_lit_wall_func,4,TRUE)); }
    _fr_sdbg(STATS,_frp.stats.int_wall++);
 }
 
@@ -596,7 +679,7 @@ static void _fr_tmap_ext_wall(fix pt_list[4][2])
    g3_replace_add_delta_y(*_fdt_rcore,_fdt_tmppts[1],-pt_list[1][1]); ext_wall_uv_r(_fdt_tmppts[1],pt_list[1]);
    g3_replace_add_delta_y(*_fdt_rcore,_fdt_tmppts[2],-pt_list[2][1]); ext_wall_uv_r(_fdt_tmppts[2],pt_list[2]);
    if (quik_draw_tmap_p(4))
-    { _fr_ndbg(NO_REND,_fr_wall_func(4,_fdt_tmppts,(*fr_get_tmap)())); }
+    { _fr_ndbg(NO_REND,draw_surface(_fr_wall_func,4,FALSE)); }
    _fr_sdbg(STATS,_frp.stats.ext_wall++);
 }
 
@@ -608,7 +691,7 @@ static void _fr_tmap_lit_ext_wall(fix pt_list[4][2])
    g3_replace_add_delta_y(*_fdt_rcore,_fdt_tmppts[1],-pt_list[1][1]); ext_wall_uv_r_i(_fdt_tmppts[1],pt_list[1]); _fdt_hgt_val=pt_list[1][1]; _fr_do_light(_fdt_tmppts[1],dlC);
    g3_replace_add_delta_y(*_fdt_rcore,_fdt_tmppts[2],-pt_list[2][1]); ext_wall_uv_r_i(_fdt_tmppts[2],pt_list[2]); _fdt_hgt_val=pt_list[2][1]; _fr_do_light(_fdt_tmppts[2],dlF);
    if (quik_draw_tmap_p(4))
-    { _fr_ndbg(NO_REND,_fr_lit_wall_func(4,_fdt_tmppts,(*fr_get_tmap)())); }
+    { _fr_ndbg(NO_REND,draw_surface(_fr_lit_wall_func,4,TRUE)); }
    _fr_sdbg(STATS,_frp.stats.ext_wall++);
 }
 
@@ -709,9 +792,9 @@ static void _fr_tmap_flr(void)
       if (quik_draw_tmap_p(_fdt_ttf->ptsper))
       {   
 	      if ((nrm_mask&0xf)==FRFNORM_VFULL)
-		    { _fr_ndbg(NO_REND,_fr_floor_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+		    { _fr_ndbg(NO_REND,draw_surface(_fr_floor_func,_fdt_ttf->ptsper,FALSE)); }
 	      else
-	       { _fr_ndbg(NO_REND,_fr_per_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+	       { _fr_ndbg(NO_REND,draw_surface(_fr_per_func,_fdt_ttf->ptsper,FALSE)); }
       }
    } while (loopcnt-->0);
    _fr_sdbg(STATS,_frp.stats.flr++);
@@ -736,9 +819,9 @@ static void _fr_tmap_lit_flr(void)
       if (quik_draw_tmap_p(_fdt_ttf->ptsper))
       {
 	      if ((nrm_mask&0xf)==FRFNORM_VFULL)
-          { _fr_ndbg(NO_REND,_fr_lit_floor_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+          { _fr_ndbg(NO_REND,draw_surface(_fr_lit_floor_func,_fdt_ttf->ptsper,TRUE)); }
 	      else
-	       { _fr_ndbg(NO_REND,_fr_lit_per_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+	       { _fr_ndbg(NO_REND,draw_surface(_fr_lit_per_func,_fdt_ttf->ptsper,TRUE)); }
       }
    } while (loopcnt-->0);
    _fr_sdbg(STATS,_frp.stats.flr++);
@@ -847,9 +930,9 @@ static void _fr_tmap_ceil(void)
       if (quik_draw_tmap_p(_fdt_ttf->ptsper))
       {
 	      if ((nrm_mask&0xf)==FRFNORM_VFULL)
-          { _fr_ndbg(NO_REND,_fr_floor_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+          { _fr_ndbg(NO_REND,draw_surface(_fr_floor_func,_fdt_ttf->ptsper,FALSE)); }
 	      else
-	       { _fr_ndbg(NO_REND,_fr_per_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+	       { _fr_ndbg(NO_REND,draw_surface(_fr_per_func,_fdt_ttf->ptsper,FALSE)); }
       }
    } while ((_fdt_ttf->flags&FRFLRFLG_2ELEM)&&(loopcnt-->0));  
    _fr_sdbg(STATS,_frp.stats.ceil++);
@@ -874,9 +957,9 @@ static void _fr_tmap_lit_ceil(void)
       if (quik_draw_tmap_p(_fdt_ttf->ptsper))
       {
          if ((nrm_mask&0xf)==FRFNORM_VFULL)
-	       { _fr_ndbg(NO_REND,_fr_lit_floor_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+	       { _fr_ndbg(NO_REND,draw_surface(_fr_lit_floor_func,_fdt_ttf->ptsper,TRUE)); }
 	      else
-		    { _fr_ndbg(NO_REND,_fr_lit_per_func(_fdt_ttf->ptsper,_fdt_tmppts,(*fr_get_tmap)())); }
+		    { _fr_ndbg(NO_REND,draw_surface(_fr_lit_per_func,_fdt_ttf->ptsper,TRUE)); }
       }
     } while ((_fdt_ttf->flags&FRFLRFLG_2ELEM)&&(loopcnt-->0));  
    _fr_sdbg(STATS,_frp.stats.ceil++);
@@ -1445,6 +1528,9 @@ void fr_terr_frame_start(void)
    _fr_parse_obj     = render_parse_obj;
 
    _fr_render_walls  = _render_3d_walls;
+
+   fr_draw_limit = _frp.faces.cyber?0:gShockPrefs.doDrawDistance;
+   fr_plain_from = (_frp.faces.cyber||(_fr_curflags&FR_PICKUPM_MASK))?0:gShockPrefs.doPlainFrom;
 
    // setup the tmp points for this frame
    g3_alloc_list(FDT_TMPPTCNT,_fdt_tmppts);

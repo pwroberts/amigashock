@@ -339,7 +339,7 @@ void do_explosion(ObjLoc loc, ObjID exclusion, ubyte special_effect, ExplosionDa
                      // saves time in dealing with damage!
                      if (!objs[affected_object].info.current_hp)
                      {
-                        affected_object = NULL;
+                        affected_object = OBJ_NULL;
                      }
                   }
 

@@ -62,7 +62,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 /* clut should be in _ns everywhere, it doesn't need its own function */
 
-void gri_flat8_uvline_ns (short x0, short y0, short y1, long c, long parm)
+void gri_flat8_uvline_ns (short x0, short y0, short y1, long c, longptr parm)
 {
 	uchar *p;
 	short  t;
@@ -81,7 +81,7 @@ void gri_flat8_uvline_ns (short x0, short y0, short y1, long c, long parm)
 	}
 }
 
-void gri_flat8_uvline_clut (short x0, short y0, short y1, long c, long parm)
+void gri_flat8_uvline_clut (short x0, short y0, short y1, long c, longptr parm)
 {
 	uchar *p;
 	short  t;
@@ -98,7 +98,7 @@ void gri_flat8_uvline_clut (short x0, short y0, short y1, long c, long parm)
 	}
 }
 
-void gri_flat8_uvline_xor (short x0, short y0, short y1, long c, long parm)
+void gri_flat8_uvline_xor (short x0, short y0, short y1, long c, longptr parm)
 {
 	uchar *p;
 	short  t;
@@ -115,7 +115,7 @@ void gri_flat8_uvline_xor (short x0, short y0, short y1, long c, long parm)
 }
 
 /* punt */
-void gri_flat8_uvline_blend (short x0, short y0, short y1, long c, long parm)
+void gri_flat8_uvline_blend (short x0, short y0, short y1, long c, longptr parm)
 {
 	uchar *p;
 	short  t;

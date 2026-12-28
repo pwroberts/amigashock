@@ -70,8 +70,7 @@ int gri_opaque_solid_scale_umap_init(grs_tmap_loop_info *info, grs_vertex **vert
  	info->bm.hlog = 0;
  	info->bm.bits = info->clut;
  	info->loop_func = (void (*)()) gri_poly_loop;
- 	info->d = ((uchar *) ((long) grd_canvas->bm.row * (long) info->y)); 	
- 	info->d += (long)grd_canvas->bm.bits;
+ 	info->d = grd_canvas->bm.bits + grd_canvas->bm.row * info->y;
   return(0);
  } 
 

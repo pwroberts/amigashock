@@ -1,0 +1,19 @@
+# Stands still and moves on, with every kept picture of the view compared with a new one.
+rate 56
+keep 2
+run 40
+down right
+run 6
+up right
+run 40
+down ctrl
+press d
+up ctrl
+run 40
+shot k1
+sprite 1
+run 40
+keep 1
+run 20
+shot k2
+quit

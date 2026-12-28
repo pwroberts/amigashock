@@ -48,7 +48,7 @@ fix fix_div_16_16_3 (fix a, fix b)
   return(AsmWideDivide((a) >> 3, (a) << 29, b));
  }
   
-// other powerpc routines are in the Fix lib 
+// the others are in fixops.h
  
 // 68K math routines used by permap stuff
 #else

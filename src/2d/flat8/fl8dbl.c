@@ -77,7 +77,7 @@ void flat8_flat8_smooth_h_double_ubitmap(grs_bitmap *srcb, grs_bitmap *dstb)
  	int			h,v,endh,endv;
  	uchar	 *src=srcb->bits, *dst=dstb->bits;
  	long		srcAdd,dstAdd;
-	ushort	curpix,tempshort;
+	ushort	curpix;
 	uchar 	*local_grd_half_blend;
 	
 	local_grd_half_blend = grd_half_blend;
@@ -89,26 +89,25 @@ void flat8_flat8_smooth_h_double_ubitmap(grs_bitmap *srcb, grs_bitmap *dstb)
  	endv = srcb->h;
  	
 #if defined(PORTABLE_C)
+ 	// (the original also read one pixel beyond each row)
  	for (v=0; v<endv; v++)
  	 {
- 	 	curpix = * (short *) src;
- 	 	src+=2;
- 	 	for (h=0; h<endh; h++)
+ 	 	curpix = src[0];
+ 	 	for (h=1; h<=endh; h++)
  	 	 {
- 	 	 	tempshort = curpix & 0xff00;
- 	 	 	tempshort |= local_grd_half_blend[curpix];
- 	 	 	* (ushort *) dst = tempshort;
+ 	 	 	uchar next = src[h];
+
+ 	 	 	dst[0] = curpix;
+ 	 	 	dst[1] = local_grd_half_blend[(curpix<<8) | next];
  	 	 	dst += 2;
- 	 	 	curpix = (curpix<<8) | *(src++);
+ 	 	 	curpix = next;
  	 	 }
- 	 	
+
  	 	// double last pixel
- 	 	curpix>>=8;
- 	 	*(dst++) = curpix;
- 	 	*(dst++) = curpix;
-		
- 	 	src+=srcAdd;
- 	 	dst+=dstAdd; 
+ 	 	dst[0] = curpix;
+ 	 	dst[1] = curpix;
+ 	 	src+=srcb->row;
+ 	 	dst+=2+dstAdd;
  	 }
 #else
 	Handle_Smooth_H_Asm(endh,endv,srcAdd,dstAdd,src,dst,local_grd_half_blend);

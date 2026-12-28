@@ -30,7 +30,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "idof.h"
 #include "lg.h"
 
-#pragma require_prototypes off			// Added by KC for this file for Mac version.
 
 //	The space itself...
 //	===================
@@ -238,7 +237,13 @@ unsigned int    test_bitmask; // used to be clean_test_bit
 //	=================================================================
 int are_you_there( int object )
 {
-	return (test_bitmask = data[ (hash_scale*A[object][DOF_X][0]).to_int() ][ (hash_scale*A[object][DOF_Y][0]).to_int() ]);
+	int hash_x = (hash_scale*A[object][DOF_X][0]).to_int();
+	int hash_y = (hash_scale*A[object][DOF_Y][0]).to_int();
+
+	//	Nobody is off the playfield, where an object can be for a moment...
+	if ( hash_x < 0 || hash_x >= collision_max || hash_y < 0 || hash_y >= collision_max )
+		return (test_bitmask = 0);
+	return (test_bitmask = data[ hash_x ][ hash_y ]);
 }
 
 

@@ -72,6 +72,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #endif
 
 #include "objmode.h"
+#include "vox.h"
+#include "3dinterp.h"
+#include "keepview.h"
+
+/* for all that is different in every frame: the picture can't be kept */
+#define changing(x) (view_moves(), (x))
 
 #define VOXEL_PIX_DIST_BASE (fix_make(0,0x1000))
 #define VOXEL_PIX_DIST_DELTA (fix_make(0,0x6000))
@@ -84,7 +90,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 // should get this into headers
 extern grs_bitmap *get_text_bitmap_obj(ObjID cobjid, char dest_type, char *scale);
-extern Ref ref_from_critter_data(ObjID oid, int triple, ubyte posture, ubyte frame, ubyte view);
 
 extern int     fr_n_3d_models;
 
@@ -118,7 +123,7 @@ int munge_val(int val, int range, int delta)
 {
    int base=range-delta;
    if (val<=delta) base=0; else if (val>=range-delta) base=range-2*delta;
-   val=(val+base+(rand()%(2*delta+1)))&0xff;
+   val=(val+base+(changing(rand())%(2*delta+1)))&0xff;
    return val;
 }
 
@@ -248,7 +253,7 @@ void _fr_draw_poly_cube(int p_color, int x, int y, int z)
 // you stand surrounded by dreams brutally crushed
 void _fr_draw_polyobj(void *model_ptr, bool use_lighting)
 {
-   int pos_parm=abs(PARM_MAX-((*tmd_ticks)&PARM_MOD));         // this is dumb
+   int pos_parm=abs(PARM_MAX-(changing(*tmd_ticks)&PARM_MOD));         // this is dumb
    int cur_ft;
    // set up clut for lighting in square and all
    // should decode 0 and FACE_ somehow... ick
@@ -286,9 +291,9 @@ void gen_seed_vec(g3s_vector *gpt_vec, int seed, int scale, int deviant)
    gpt_vec->gX*=scale;
    gpt_vec->gY*=scale;
    gpt_vec->gZ*=scale;
-   gpt_vec->gX+=rand()&deviant;
-   gpt_vec->gY+=rand()&deviant;
-   gpt_vec->gZ+=rand()&deviant;
+   gpt_vec->gX+=changing(rand())&deviant;
+   gpt_vec->gY+=changing(rand())&deviant;
+   gpt_vec->gZ+=changing(rand())&deviant;
 }
 
 void do_xplodamatron(int frame, int severity, int seed, int col1, int )
@@ -308,7 +313,7 @@ void do_xplodamatron(int frame, int severity, int seed, int col1, int )
       xplo_pts[1]=g3_transform_point(&xplo_vec);
       xplo_vec.gX-=0x7000+(frame<<13); xplo_vec.gY+=0x5000+(frame<<10); xplo_vec.gZ-=0x2000+(frame<<12);
       xplo_pts[2]=g3_transform_point(&xplo_vec);
-	   g3_check_and_draw_poly(col1+(rand()&0xf),3,xplo_pts);
+	   g3_check_and_draw_poly(col1+(changing(rand())&0xf),3,xplo_pts);
 	}
 
    g3_end_object();
@@ -331,7 +336,7 @@ void gen_tetra(g3s_phandle *xplo_pts, fix size, int , int color)
    	if (color>0)
 	    { xplo_pts[i]->rgb=grd_bpal[color];             xplo_pts[i]->p3_flags|=PF_RGB; }
 	   else
-       { xplo_pts[i]->rgb=grd_bpal[-color+(rand()&3)]; xplo_pts[i]->p3_flags|=PF_RGB; }
+       { xplo_pts[i]->rgb=grd_bpal[-color+(changing(rand())&3)]; xplo_pts[i]->p3_flags|=PF_RGB; }
 }
 
 // ok, size should be about 0x1000 for a toggle like thing, perhaps up to 3000 for big big stuff
@@ -351,9 +356,9 @@ void draw_ice(void)
    size+=0x400;
    if (size>0x3000) size=0x3000;
 
-   p=_fr_cobj->loc.p<<8; p+=(rand()&(1<<(deviant+1)))-(1<<deviant);
-   h=_fr_cobj->loc.h<<8; h+=(rand()&(1<<(deviant+1)))-(1<<deviant);
-   b=_fr_cobj->loc.b<<8; b+=(rand()&(1<<(deviant+1)))-(1<<deviant);
+   p=_fr_cobj->loc.p<<8; p+=(changing(rand())&(1<<(deviant+1)))-(1<<deviant);
+   h=_fr_cobj->loc.h<<8; h+=(changing(rand())&(1<<(deviant+1)))-(1<<deviant);
+   b=_fr_cobj->loc.b<<8; b+=(changing(rand())&(1<<(deviant+1)))-(1<<deviant);
 
    g3_start_object_angles_xyz(&_fr_p,p,h,b,ANGLE_ORDER);
 
@@ -716,7 +721,7 @@ void show_obj(ObjID cobjid)
             if ((csc==0x4500)&&(dm&0x8))           ndm=0x7;
             else if ((csc==0x1000)&&((dm&0x8)==0)) ndm=0x8;
             else ndm=0;
-            if (ndm) { dm=(dm&~0xf)+ndm; if (((dm&0x88)==0x88)&&((rand()&0x7)==0)) dm=(dm&~0x70)+(rand()&0x70); }
+            if (ndm) { dm=(dm&~0xf)+ndm; if (((dm&0x88)==0x88)&&((changing(rand())&0x7)==0)) dm=(dm&~0x70)+(changing(rand())&0x70); }
             if (dm&0x8) dm++; else dm--;
 //	         switch (_fr_cobj->class)
 //	          { case CLASS_SOFTWARE: objSoftwares[_fr_cobj->specID].data_munge=dm; break; }
@@ -759,6 +764,8 @@ void show_obj(ObjID cobjid)
    switch (obj_type)
    {
    case FAUBJ_BITMAP:    
+         if (bitmaps_2d[objtrip] == NULL)    // its art isn't loaded, and that pointer is stale
+            break;
          if ((anchors_3d[o3drep].x > 0) || (anchors_3d[o3drep].y > 0))
             _o_rad = 0;
       _fr_draw_bitmap(bitmaps_3d[o3drep],_fdt_dist,ObjProps[objtrip].flags&MY_IM_LARGE,anchors_3d[o3drep].x,anchors_3d[o3drep].y);
@@ -774,7 +781,7 @@ void show_obj(ObjID cobjid)
 	      {
             extern bool map_notes_on;
             g3s_phandle note_pts[4];
-            int h=player_struct.game_time&0x3fff;
+            int h=changing(player_struct.game_time)&0x3fff;
 
             if (((_fr_curflags&FR_HACKCAM_MASK)==0)&&(map_notes_on))
             {
@@ -903,7 +910,7 @@ void show_obj(ObjID cobjid)
                      line = fix_int(fix_mul_div(fix_make(_fr_cobj->info.current_frame,0), fix_make(tele_bm.h,0),
                         fix_make(MAX_TELEPORT_FRAME,0)));
                      for (srcp=tpdata->bits,dstp=tele_bm.bits,trgp=tpdata->bits+line*tele_bm.w; srcp<trgp; srcp++,dstp++)
-                        if (*srcp!=0) *dstp=TELEPORT_COLOR + (rand()&0x3);
+                        if (*srcp!=0) *dstp=TELEPORT_COLOR + (changing(rand())&0x3);
                      trgp=tpdata->bits+tele_bm.h*tele_bm.w;
                      LG_memcpy(dstp,srcp,trgp-srcp);
 
@@ -972,7 +979,7 @@ void show_obj(ObjID cobjid)
                {
                   case TMAP_TRIPLE:
                      {
-                        extern int all_textures;
+                        extern bool all_textures;
                         tpdata = get_texture_map(objBigstuffs[_fr_cobj->specID].data2, (all_textures) ? TEXTURE_128_INDEX : TEXTURE_64_INDEX);
                         scale = -1;
                      }
@@ -1131,7 +1138,7 @@ void show_obj(ObjID cobjid)
             break;
          default:
 	         loc_h-=32;
-	         mval=((*tmd_ticks)>>5)&0x7f;
+	         mval=(changing(*tmd_ticks)>>5)&0x7f;
 	         if (mval>64) mval=128-mval;
 	         loc_h+=mval;
 	         mval=_fr_cobj->loc.h;

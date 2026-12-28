@@ -247,6 +247,7 @@ typedef char* (*name_func)(void* dp, int num, char* buf);
 
 // Get the string quantity of an item, given its rank in the 
 // list,and its actual quantity.
+struct _inventory_display_list;
 typedef char* (*quant_string_func)(struct _inventory_display_list* dp, int num, int quant, char* buf);
 
 // Draw a display
@@ -2069,7 +2070,7 @@ ubyte add_to_some_page(ObjID obj,bool select)
       {
          if (pop != ADD_NOEFFECT)
          {
-            if (dpy->pgnum != inventory_page)
+            if (dpy->pgnum != inventory_page && dpy->pgnum < NUM_PAGE_BTTNS)
             {
                page_button_state[dpy->pgnum] = BttnFlashOn;
             }
@@ -2105,7 +2106,7 @@ void draw_page_buttons(bool full)
    if (full)
    {
 //      draw_res_bm(REF_IMG_bmInventoryButtonBackground,INVENT_BUTTON_PANEL_X, INVENT_BUTTON_PANEL_Y);
-		draw_hires_resource_bm(REF_IMG_bmInventoryButtonBackground, 0, 0);
+		draw_hires_resource_bm(REF_IMG_bmInventoryButtonBackground,INVENT_BUTTON_PANEL_X, INVENT_BUTTON_PANEL_Y);
    }
 
    r.ul.y = INVENT_BTTN_Y;
@@ -2143,8 +2144,7 @@ void draw_page_buttons(bool full)
       r.lr.x = x+INVENT_BTTN_WD;
       RECT_OFFSETTED_RECT(&r,MakePoint(INVENTORY_PANEL_X, BUTTON_PANEL_Y),&hider);
       uiHideMouse(&hider);
-//KLC - chg for new art      ss_rect(r.ul.x,r.ul.y,r.lr.x,r.lr.y);
-      gr_rect(SCONV_X(r.ul.x)+2, 2, SCONV_X(r.lr.x)+2, 10);
+      ss_rect(r.ul.x,r.ul.y,r.lr.x,r.lr.y);
       uiShowMouse(&hider);
       page_button_state[i] = old_button_state[i] = newstate;
    }
@@ -2568,7 +2568,8 @@ bool pagebutton_mouse_handler(uiMouseEvent* ev, LGRegion* r, void*)
       DisposePtr((Ptr)invent_bttn_bitmap.bits);
       make_popup_cursor(c,&invent_bttn_bitmap,cursor_strings[cnum],POPUP_DOWN,TRUE,offset);
 #else
-      make_popup_cursor(c,&invent_bttn_bitmap,cursor_strings[cnum],POPUP_DOWN,FALSE,offset);
+      if (c != NULL)
+         make_popup_cursor(c,&invent_bttn_bitmap,cursor_strings[cnum],POPUP_DOWN,FALSE,offset);
 #endif
       uiSetRegionDefaultCursor(r,c);
    }
@@ -2706,14 +2707,10 @@ got_soft:
 
 void init_invent_hotkeys(void)
 {
-/* ••• later
-//   hotkey_add(PAGEUP_KEY,DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)0);
-   hotkey_add(PAGEUP_KEY|KB_FLAG_2ND,DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)0);
+   hotkey_add(KEY_PGUP|KB_FLAG_DOWN,DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)0);
    hotkey_add(KB_FLAG_DOWN|KB_FLAG_ALT|'[',DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)0);
-//   hotkey_add(PAGEDN_KEY,DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)1);
-   hotkey_add(PAGEDN_KEY|KB_FLAG_2ND,DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)1);
+   hotkey_add(KEY_PGDN|KB_FLAG_DOWN,DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)1);
    hotkey_add(KB_FLAG_DOWN|KB_FLAG_ALT|']',DEMO_CONTEXT,(hotkey_callback)invent_hotkey_func,(void*)1);
-*/
    hotkey_add(KEY_TAB|KB_FLAG_DOWN,DEMO_CONTEXT,(hotkey_callback)cycle_weapons_func,(void*)1);
    hotkey_add(KEY_TAB|KB_FLAG_DOWN|KB_FLAG_SHIFT,DEMO_CONTEXT,(hotkey_callback)cycle_weapons_func,(void*)-1);
 }
@@ -2786,7 +2783,7 @@ LGRegion* create_invent_region(LGRegion* root, LGRegion **pbuttons, LGRegion **p
       // This background is going to get used by the 360 ware 
       // in fullscreen mode, so we need extra bits 
 //KLC      inv_backgnd.bits = (uchar *)NewPtr(MAX_INV_FULL_WD(INV_FULL_WD) * MAX_INV_FULL_HT(grd_cap->h - GAME_MESSAGE_Y));
-      inv_backgnd.bits = (uchar *)NewPtr(290 * 136);					// KLC - I just happen to know what these are.
+      inv_backgnd.bits = (uchar *)NewPtr(INV_FULL_WD * INV_FULL_HT);
       LG_memcpy(inv_backgnd.bits,(f+1),f->bm.w * f->bm.h);
       ResUnlock(RES_gamescrGfx);
       ResUnlock(RES_gamescrGfx);
@@ -2797,8 +2794,9 @@ LGRegion* create_invent_region(LGRegion* root, LGRegion **pbuttons, LGRegion **p
       gr_init_canvas(&inv_view360_canvas,inv_backgnd.bits, BMT_FLAT8, INV_FULL_WD, INV_FULL_HT);
       gr_init_sub_canvas(grd_scr_canv,&inv_gamepage_canvas,INVENTORY_PANEL_X,BUTTON_PANEL_Y,INVENTORY_PANEL_WIDTH,grd_cap->h - BUTTON_PANEL_Y);
 
-      uchar *p = (uchar *)NewPtr(292 * 10);											// This canvas holds an off-screen image of the
-      gr_init_canvas(&inv_fullpage_canvas, p, BMT_FLAT8, 292, 10);			// inventory buttons.
+      // This canvas holds an off-screen image of the inventory buttons.
+      uchar *p = (uchar *)NewPtr(INVENTORY_PANEL_WIDTH * (grd_cap->h - BUTTON_PANEL_Y));
+      gr_init_canvas(&inv_fullpage_canvas, p, BMT_FLAT8, INVENTORY_PANEL_WIDTH, grd_cap->h - BUTTON_PANEL_Y);
       gr_push_canvas(&inv_fullpage_canvas);
       gr_clear(0);
       gr_pop_canvas();
@@ -2809,24 +2807,6 @@ LGRegion* create_invent_region(LGRegion* root, LGRegion **pbuttons, LGRegion **p
 
 errtype inventory_update_screen_mode()
 {
-   if (convert_use_mode)
-   {
-      gr_init_sub_canvas(grd_scr_canv, &inv_norm_canvas,174, 347, 290, 120);
-      if (full_game_3d)
-      {
-//KLC - chg for new art         gr_init_canvas(&inv_fullscrn_canvas,inv_backgnd.bits, BMT_FLAT8, SCONV_X(INVENTORY_PANEL_WIDTH),SCONV_Y(INVENTORY_PANEL_HEIGHT));
-         gr_init_canvas(&inv_fullscrn_canvas, inv_backgnd.bits, BMT_FLAT8, 290, 120);
-//KLC - chg for new art         gr_init_canvas(&inv_view360_canvas,inv_backgnd.bits, BMT_FLAT8, SCONV_X(INV_FULL_WD), SCONV_Y(INV_FULL_HT));
-         gr_init_canvas(&inv_view360_canvas, inv_backgnd.bits, BMT_FLAT8, 290, SCONV_Y(INV_FULL_HT));
-      }
-      else
-      {
-         gr_init_sub_canvas(grd_scr_canv,&inv_gamepage_canvas, 172, 470, 292, 10);
-         gr_init_canvas(&inv_view360_canvas, inv_backgnd.bits, BMT_FLAT8, 290, SCONV_Y(INV_FULL_HT));
-      }
-   }
-/*KLC - not used in Mac version
-   else
    {
       gr_init_sub_canvas(grd_scr_canv,&inv_norm_canvas,INVENTORY_PANEL_X,INVENTORY_PANEL_Y,
          INVENTORY_PANEL_WIDTH,INVENTORY_PANEL_HEIGHT);
@@ -2841,7 +2821,6 @@ errtype inventory_update_screen_mode()
             INVENTORY_PANEL_WIDTH,grd_cap->h - BUTTON_PANEL_Y);
       }
    }
-*/
    return(OK);
 }
 
@@ -2933,8 +2912,8 @@ void inv_update_fullscreen(bool full)
       ss_safe_set_cliprect(INVENTORY_PANEL_X+bm->w/2,BUTTON_PANEL_Y,
          INVENTORY_PANEL_X+bm->w,BUTTON_PANEL_Y+bm->h);
    }
-   gr_bitmap(bm, 172, 470);		//KLC - was ss_bitmap (with scaling)
-   bm->flags &= BMF_TRANS;
+   ss_bitmap(bm, INVENTORY_PANEL_X, BUTTON_PANEL_Y);
+   bm->flags &= ~BMF_TRANS;
    RESTORE_CLIP(a,b,c,d);
 }
 
@@ -2974,10 +2953,10 @@ inv_display inv_display_list[] =
 
       // Page 2. General
    {  2, 0, LEFT_MARGIN, CENTER_X - RIGHT_MARGIN, TOP_MARGIN, TITLE_COLOR, ITEM_COLOR, 0, ITEMS_PER_PAGE, NUM_GENERAL_SLOTS,
-      REF_STR_GeneralTitle, ACTIVE_GENERAL, NULL, MFD_INV_GENINV, NULL, NULL, draw_general_list, inv_select_general, general_use_func,
+      REF_STR_GeneralTitle, ACTIVE_GENERAL, 0, MFD_INV_GENINV, NULL, NULL, draw_general_list, inv_select_general, general_use_func,
       GENERAL_CLASSES, general_add_func, general_drop_func, 0, NULL, 0, (quantity_state*)general_lines},
    {  2, 1, CENTER_X - RIGHT_MARGIN, RIGHT_X - RIGHT_MARGIN, TOP_MARGIN, TITLE_COLOR, ITEM_COLOR, 0, ITEMS_PER_PAGE, NUM_GENERAL_SLOTS,
-      REF_STR_Null, ACTIVE_GENERAL, NULL, MFD_INV_GENINV, NULL, NULL, draw_general_list, inv_select_general, general_use_func,
+      REF_STR_Null, ACTIVE_GENERAL, 0, MFD_INV_GENINV, NULL, NULL, draw_general_list, inv_select_general, general_use_func,
       GENERAL_CLASSES, general_add_func, general_drop_func, 0, NULL, 0, (quantity_state*)general_lines},
 
 

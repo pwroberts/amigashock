@@ -155,6 +155,14 @@ typedef struct {
 /* structure for clipping regions.  a clipping region can either be a simple
    rectangle (given by left,top,right,bot) or a grs_stencil, pointed to by
    sten. */
+/* the integer part of a fix, as a short of its own */
+#ifndef CLIP_INT
+#if !PORT_BIG_ENDIAN
+#define CLIP_INT(name, pad) short pad; short name
+#else
+#define CLIP_INT(name, pad) short name; short pad
+#endif
+#endif
 typedef union {
    struct {
       grs_stencil *sten;  /* pointer to stencil for nonrect clip region */
@@ -165,14 +173,10 @@ typedef union {
    } f;
    struct {
       grs_stencil *sten;  /* pointer to stencil for nonrect clip region */
-      short left;          /* current clipping rectangle */
-      short pad0;
-      short top;           /* integral coordinates */
-      short pad1;
-      short right;
-      short pad2;
-      short bot;
-      short pad3;
+      CLIP_INT(left, pad0);
+      CLIP_INT(top, pad1);
+      CLIP_INT(right, pad2);
+      CLIP_INT(bot, pad3);
    } i;
 } grs_clip;
 
@@ -198,7 +202,7 @@ typedef struct {
    grs_font *font;   /* font id */
    long text_attr;   /* attributes for text */
    long fill_type;   /* how to fill primitives */
-   long fill_parm;   /* parameter for fill */
+   longptr fill_parm;   /* parameter for fill */
    grs_clip clip;    /* clipping region */
 } grs_context;
 

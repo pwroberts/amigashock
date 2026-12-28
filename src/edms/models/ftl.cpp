@@ -167,7 +167,11 @@ physics_handle EDMS_cast_projectile( Q *X, Q D[3], Q kick, Q knock, Q size, Q ra
          //	==============================
          int hx = floor( hash_scale*X[0] );
          int hy = floor( hash_scale*X[1] );
-   		test_data = data[ hx ][ hy ];
+         // The checks of X look at the coordinates, but the table goes by hash_scale times those.
+         if ( hx >= 0 && hx < EDMS_DATA_SIZE && hy >= 0 && hy < EDMS_DATA_SIZE )
+            test_data = data[ hx ][ hy ];
+         else
+            test_data = 0;
 
          if (test_data != last_test_data && test_data != 0)
          {

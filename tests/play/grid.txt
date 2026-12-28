@@ -1,0 +1,27 @@
+# A PC save with a grid puzzle in the side panel, which the PC keeps in bit fields. Saves it and
+# loads that again.
+run 12
+shot g1
+press esc
+run 5
+mouse 160 155 0
+run 1
+mouse 160 155 1
+run 1
+mouse 160 155 0
+run 10
+mouse 95 174 0
+run 1
+mouse 95 174 1
+run 1
+mouse 95 174 0
+run 5
+shot g2
+press enter
+run 20
+where
+load savgam04.dat
+run 10
+where
+shot g3
+quit

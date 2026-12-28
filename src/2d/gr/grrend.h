@@ -130,8 +130,8 @@ do { \
    gfuc_v0.x = (x0); gfuc_v0.y = (y0); \
    gfuc_v1.x = (x1); gfuc_v1.y = (y1); \
 \
-   gr_split_rgb ((c0), (uchar*) &(gfuc_v0.u), (uchar*)&(gfuc_v0.v), (uchar*)&(gfuc_v0.w)); \
-   gr_split_rgb ((c1), (uchar*)&(gfuc_v1.u), (uchar*)&(gfuc_v1.v), (uchar*)&(gfuc_v1.w)); \
+   gr_split_rgb_vertex ((c0), &gfuc_v0); \
+   gr_split_rgb_vertex ((c1), &gfuc_v1); \
 \
   grd_ucline_fill (gr_get_fcolor(), gr_get_fill_parm(), &gfuc_v0, &gfuc_v1); \
 } while(0)

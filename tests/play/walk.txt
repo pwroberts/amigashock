@@ -1,0 +1,36 @@
+# Walks, turns, runs and jumps, changes the weapon and shoots, in the first saved game.
+run 5
+where
+down upkey
+run 40
+where
+shot w1
+up upkey
+down right
+run 25
+up right
+where
+down shift
+down upkey
+time
+run 60
+time
+where
+shot w2
+up upkey
+up shift
+press space
+run 8
+where
+run 40
+press tab
+run 5
+shot w3
+mouse 160 80 0
+run 3
+mouse 160 80 2
+run 3
+mouse 160 80 0
+run 30
+shot w4
+quit

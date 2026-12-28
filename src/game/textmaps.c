@@ -27,7 +27,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <string.h>
 
-#include "shockdialogs.h"
+#include "prefs.h"
+#include "pcdata.h"
 
 #include "textmaps.h"
 #include "gettmaps.h"
@@ -41,6 +42,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "objstuff.h"
 #include "tpolys.h"
 #include "statics.h"
+#include "keepview.h"
 
 //#include <mprintf.h>
 //#include <dpaths.h>
@@ -57,7 +59,6 @@ Id tmap_ids[NUM_TEXTURE_SIZES] = { TEXTURE_128_ID, TEXTURE_64_ID, TEXTURE_32_ID,
 ushort tmap_sizes[NUM_TEXTURE_SIZES] = { 128, 64, 32, 16 };
 bool all_textures=TRUE;
 
-extern uchar tmap_big_buffer[];
 
 // prototypes
 bool set_animations(short start,short frames, uchar *anim_used);
@@ -71,8 +72,6 @@ errtype texture_crunch_init(void);
 errtype texture_crunch_go(void);
 void load_textures(void);
 
-extern void FlipShort(short *sh);
-extern void FlipLong(long *lng);
 
 
 #define SET_ANIM_USED(x) anim_used[(x) >> 3] |= (1 << ((x) & 0x7))
@@ -111,7 +110,7 @@ errtype load_small_texturemaps(void)
    osid = objBigstuffs[0].id;
    while (osid != OBJ_SPEC_NULL)
    {
-      if (obj_is_display(ID2TRIP(objSmallstuffs[osid].id)))
+      if (obj_is_display(ID2TRIP(objBigstuffs[osid].id)))
       {
          d = objBigstuffs[osid].data2;
          if ((d & TPOLY_INDEX_MASK) && ((d & TPOLY_TYPE_MASK) == 0x100))
@@ -157,7 +156,7 @@ errtype load_small_texturemaps(void)
 // but for now, we'll be lame
 
 extern uchar       tmap_static_mem[];
-extern uchar      *tmap_dynamic_mem=NULL;
+static uchar      *tmap_dynamic_mem=NULL;
 
 #define get_tmap_128x128(i) ((uchar *)&tmap_dynamic_mem[i*(128*128)])
 #define get_tmap_64x64(i)   ((uchar *)&tmap_static_mem[i*SIZE_STATIC_TMAP])
@@ -204,27 +203,26 @@ void load_textures(void)
    grs_bitmap *cur_bm;
    int i, n, c;
    errtype retval = OK;
-   int atext_tmp=1;
 
+   // The 128x128 textures take 884736 bytes. Use them if the player wants to or, when
+   // the player leaves it to us, if enough was free at the start. When the memory isn't
+   // there after all, the 64x64 ones have to do.
+   if (gShockPrefs.doTextures == 0)
+      all_textures = start_mem >= EXTRA_TMAP_THRESHOLD;
+   else
+      all_textures = gShockPrefs.doTextures == 2;
+   if (all_textures && tmap_dynamic_mem == NULL)
+      tmap_dynamic_mem = (uchar *)NewPtr(NUM_STATIC_TMAPS * SIZE_BIG_TMAP);
+   if (all_textures && tmap_dynamic_mem == NULL)
+      all_textures = FALSE;
+   if (!all_textures && tmap_dynamic_mem != NULL)
    {
-      if (start_mem < EXTRA_TMAP_THRESHOLD)
-         atext_tmp = 0;
-      else
-      {
-         //Spew(DSRC_SYSTEM_Memory, ("Sufficient Memory detected for Loading 128s!\n"));
-         atext_tmp = 1;
-      }
+      DisposePtr((Ptr)tmap_dynamic_mem);
+      tmap_dynamic_mem = NULL;
    }
-
-   //Spew(DSRC_GFX_Texturemaps, ("all_textures = %d\n",all_textures));
-   all_textures=atext_tmp;
-   //Spew(DSRC_GFX_Texturemaps, ("GAME_TEXTURES = %d\n",GAME_TEXTURES));
 
    if (!tmaps_setup)
    {
-      if (all_textures) // get our butts some memory
-         tmap_dynamic_mem = tmap_big_buffer;
-
       setup_tmap_bitmaps();
       tmaps_setup=TRUE;
    }
@@ -281,6 +279,11 @@ void load_textures(void)
 	  	 AdvanceProgress();
       }
    }
+   {
+      extern void fr_forget_plain_colors(void);
+      fr_forget_plain_colors();
+      keep_view_forget();
+   }
    // Load in texture properties for all textures
    load_master_texture_properties();
    AdvanceProgress();
@@ -299,10 +302,9 @@ void load_textures(void)
 
 void free_textures(void)
 {
-#ifndef SVGA_CUTSCENES
-   if (all_textures&&(tmap_dynamic_mem==NULL))
+   if (tmap_dynamic_mem != NULL)
       DisposePtr((Ptr)tmap_dynamic_mem);
-#endif
+   tmap_dynamic_mem = NULL;
    tmaps_setup=FALSE;
 }
 
@@ -333,40 +335,28 @@ bool empty_bitmap(grs_bitmap *bmp)
    return TRUE;
 }
 
+static errtype load_shading_table(const char *name, uchar *table)
+{
+   size_t size;
+   uchar *data = pc_file(name, &size);
+
+   if (data == NULL)
+      return(ERR_FOPEN);
+   if (size >= 256 * 16)
+      BlockMove(data, table, 256 * 16);
+   DisposePtr((Ptr)data);
+   return(size >= 256 * 16 ? OK : ERR_FREAD);
+}
+
 errtype Init_Lighting(void)
 {
-   Handle	res;
-   int		i;
-   
-   // Read in the standard shading table
-   res = GetResource('shad',1000);
-   if (!res) return(ERR_FOPEN);
-   BlockMove(*res, shading_table,(256 * 16));
-   ReleaseResource(res);
-
-// MLA- changed this to use resources
-/*   char shad_path[255];
-   int num_shad,fd,i;
+   errtype err;
+   int     i;
 
    // Read in the standard shading table
-   if (!DatapathFind(&DataDirPath,SHADING_TABLE_FNAME,shad_path))
-   {
-      //Warning(("Could not find lighting table(%s)!!\n",SHADING_TABLE_FNAME));
-      return(ERR_FOPEN);
-   }
-   fd = open(shad_path, O_RDONLY|O_BINARY);
-   if (fd < 0)
-   {
-      //Warning(("Could not load lighting table(%s)!!\n",shad_path));
-      return(ERR_FREAD);
-   }
-   num_shad = read(fd,shading_table,(256 * 16));
-   if (num_shad < (256 * 16))
-   {
-      //Warning(("Read only %d values from shading_table\n"));
-   }
-   close(fd);*/
-   
+   err = load_shading_table(SHADING_TABLE_FNAME, shading_table);
+   if (err != OK) return(err);
+
    for (i=0; i<256*16; i+=256)
    {
       shading_table[i]=0;  			// i love our shading table
@@ -377,33 +367,9 @@ errtype Init_Lighting(void)
    gr_set_light_tab(shading_table);
 
    // now read bw shading table
-   res = GetResource('shad',1001);
-   if (!res) return(ERR_FOPEN);
-   BlockMove(*res, bw_shading_table,(256 * 16));
-   ReleaseResource(res);
-   
-// MLA- changed this to use resources
-/*   if (!DatapathFind(&DataDirPath,SHADING_TABLE_BW_FNAME,shad_path))
-   {
-      //Warning(("Could not find lighting table(%s)!!\n",SHADING_TABLE_BW_FNAME));
-      return(ERR_FOPEN);
-   }
-   fd = open(shad_path, O_RDONLY|O_BINARY);
-   if (fd < 0)
-   {
-      //Warning(("Could not load lighting table(%s)!!\n",shad_path));
-      return(ERR_FREAD);
-   }
-   // how about loading these into an array, not separate symbols?
+   err = load_shading_table(SHADING_TABLE_BW_FNAME, bw_shading_table);
+   if (err != OK) return(err);
 
-   num_shad = read(fd,bw_shading_table,(256 * 16));
-   if (num_shad < (256 * 16))
-   {
-      //Warning(("Read only %d values from bw_shading_table\n"));
-   }
-   close(fd);
-   */
-   
    for (i=0; i<256*16; i+=256)
       bw_shading_table[i]=0;  // i love our shading table
 
@@ -414,51 +380,20 @@ errtype Init_Lighting(void)
 
 errtype load_master_texture_properties(void)
 {
-   int version,i;
-   Handle res;
-      
+   size_t size;
+   uchar *data;
+
    texture_properties = (TextureProp *)NewPtr(GAME_TEXTURES * sizeof(TextureProp));
 
-   // Load Properties from disk
    clear_texture_properties();
-   
-   res = GetResource('tprp',1000);
-   if (res)
-    {
-     FlipLong((long *) (*res));
-     version =  * (int *) (*res);
-     if (version == TEXTPROP_VERSION_NUMBER)
-      {
-       // copy out the structs, fixing the 11->12 byte size difference
-       for (i=0; i<363; i++)
-         texture_properties[i] = * (TextureProp *) (*res+4+(i*11));
-      	
-       // fix shorts in texture_properties
-       for (i=0; i<GAME_TEXTURES; i++)
-        {
-         FlipShort(&texture_properties[i].resilience);
-         FlipShort(&texture_properties[i].distance_mod);
-        }
-      }
-	 ReleaseResource(res);
-    }
-// MLA- changed this to use resources
-/*   if (DatapathFind(&DataDirPath, levname, path))
-   {
-      fd = open(path, O_RDONLY|O_BINARY);
-      if (fd != -1)
-      {
-         sz += READ(fd, version);
-         if (version == TEXTPROP_VERSION_NUMBER)
-         {
-            sz += read(fd, texture_properties, GAME_TEXTURES * 10);
-         }
-//         else
-//            Warning(("Bad Texture Properties version number (%d).  Current = %d.\n",version,TEXTPROP_VERSION_NUMBER));
-         close(fd);
-      }
-    }*/
-    
+
+   data = pc_file(TEXTPROP_FILENAME, &size);
+   if (data == NULL)
+      return(ERR_FOPEN);
+   if (port_le32(data) == TEXTPROP_VERSION_NUMBER)
+      pc_convert(texture_properties, data + 4, min((size - 4) / 11, GAME_TEXTURES) * sizeof(TextureProp),
+                 "2b2s5b");
+   DisposePtr((Ptr)data);
    return(OK);
 }
 

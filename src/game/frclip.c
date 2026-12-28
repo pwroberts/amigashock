@@ -100,6 +100,7 @@ void _fr_sclip_line_check_solid(MapElem *sp_base, int len, int val);
 void fr_span_parse(void);
 void span_fixup(void);
 int fr_clip_show_all(void);
+struct _nVecWork;
 bool _fr_move_ccv_x(struct _nVecWork *nvp);
 void _fr_move_along_dcode(int dircode);
 
@@ -392,7 +393,7 @@ int fr_clip_show_all(void)
          if ((dist+abs(*cur_cone_span-_fr_x_cen))>frpipe_dist)
             frpipe_dist=dist+abs(*cur_cone_span-_fr_x_cen);
          if ((dist+abs(*(cur_cone_span+1)-_fr_x_cen))>frpipe_dist)
-            frpipe_dist=dist+abs(*(cur_cone_span-1)-_fr_x_cen);
+            frpipe_dist=dist+abs(*(cur_cone_span+1)-_fr_x_cen);
       }
 #else
    int y;

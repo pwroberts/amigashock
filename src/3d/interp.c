@@ -133,9 +133,6 @@ extern void g3_light_obj(g3s_phandle norm,g3s_phandle pos);
 
 void interpreter_loop(uchar *object);
 
-void FlipVector(short n, g3s_vector *vec);
-void FlipLong(long *lng);
-void FlipShort(short *sh);
 
 // globals
 extern char gour_flag;	       // gour flag for actual polygon drawer
@@ -190,9 +187,6 @@ char	_itrp_wire_flg = 0;
 char	_itrp_check_flg = 0;
 
 
-// space for temp copy of object
-char  obj_space[8000];
-
 // MLA not used, - uchar 	*struct_ptr;
 
 /*
@@ -221,13 +215,9 @@ call_next	macro
 void g3_interpret_object(ubyte *object_ptr,...)
  {
  	int		i,scale;
- 	short	size;
- 	
- 	size = * (short *) (object_ptr-4);
- 	size -= 10;	// skip the first 10 bytes
- 	
- 	BlockMove(object_ptr-2,obj_space,size);
- 	
+ 	bool	overflow = FALSE;
+ 	va_list	ap;
+
   // lighting stuff, params are on the stack
   // so don't sweat it
   // set fill type so 2d can light the thang
@@ -320,7 +310,12 @@ void g3_interpret_object(ubyte *object_ptr,...)
 g3_interpret_object_raw:
 #endif
 
-	va_start(parm_ptr, object_ptr);	// get addr of stack parms
+	va_start(ap, object_ptr);
+#if __SIZEOF_POINTER__ == 4
+	parm_ptr = (char *) ap;		// get addr of stack parms
+#else
+	parm_ptr = NULL;				// parms aren't longs in a row there, and no object uses them
+#endif
 
 // MLA- not used ever?
 /*
@@ -328,10 +323,9 @@ g3_interpret_object_raw:
 	mov	struct_ptr,eax*/
 
 // mark res points as free
-	LG_memset(resbuf, 0, N_RES_POINTS*4);
+	LG_memset(resbuf, 0, sizeof(resbuf));
 
 // scale view vector for scale
-	FlipShort((short *) (object_ptr-2));
 	scale = * (short *) (object_ptr-2);		
 	if (scale)	
 	 {
@@ -347,12 +341,12 @@ g3_interpret_object_raw:
 	 	 	
 	 	 	scale = -scale;
 	 	 	
-	 	 	temp = (((ulong) _view_position.gX)>>16);	// get high 16 bits
-	 	 	if (((temp<<scale) && 0xffff0000)!=0) goto Exit; // overflow
-	 	 	temp = (((ulong) _view_position.gY)>>16);	// get high 16 bits
-	 	 	if (((temp<<scale) && 0xffff0000)!=0) goto Exit; // overflow
-	 	 	temp = (((ulong) _view_position.gZ)>>16);	// get high 16 bits
-	 	 	if (((temp<<scale) && 0xffff0000)!=0) goto Exit; // overflow
+	 	 	temp = _view_position.gX;
+	 	 	if (((temp<<scale)>>scale)!=temp) overflow = TRUE;
+	 	 	temp = _view_position.gY;
+	 	 	if (((temp<<scale)>>scale)!=temp) overflow = TRUE;
+	 	 	temp = _view_position.gZ;
+	 	 	if (((temp<<scale)>>scale)!=temp) overflow = TRUE;
 	 	 	
 	 	 	_view_position.gX <<= scale;
 	 	 	_view_position.gY <<= scale;
@@ -360,10 +354,12 @@ g3_interpret_object_raw:
 	 	 }
 	 }
 
-	interpreter_loop(object_ptr);
-	
+	if (!overflow)
+		interpreter_loop(object_ptr);
+	va_end(ap);
+
 	// free res points
-	for (i=N_RES_POINTS-1; i--; i>=0)
+	for (i=N_RES_POINTS-1; i>=0; i--)
 	 	if (resbuf[i]) 
 	 		freepnt(resbuf[i]);
 	
@@ -373,9 +369,7 @@ g3_interpret_object_raw:
 	 	gr_set_fill_type(FILL_NORM);
 		opcode_table[OP_JNORM] = &do_jnorm;
    }
-   
-Exit:
- 	BlockMove(obj_space,object_ptr-2,size);
+
  }
 
 // interpret the object
@@ -383,7 +377,6 @@ void interpreter_loop(uchar *object)
  {
  	do
  	 {
- 	 	FlipShort((short *) object);
  	 	object = ((uchar * (*)(uchar *))opcode_table[* (short *) object])(object);
  	 }
  	while (object);
@@ -407,8 +400,6 @@ uchar *do_eof(uchar *opcode)	// and return extra level
 // if (n*v)<0 then branch to lbl
 uchar *do_jnorm(uchar *opcode)
  {
- 	FlipShort((short *) (opcode+2));
- 	FlipVector(2,(g3s_vector *) (opcode+4));
  	
  	if (g3_check_normal_facing((g3s_vector *) (opcode+16), (g3s_vector *) (opcode+4)))
  		return opcode+28;	// surface is visible. continue
@@ -419,8 +410,6 @@ uchar *do_jnorm(uchar *opcode)
 // lnres pnt0,pnt1
 uchar *do_lnres(uchar *opcode)
  {
- 	FlipShort((short *) (opcode+2));
- 	FlipShort((short *) (opcode+4));
  	
  	g3_draw_line(resbuf[* (unsigned short *) (opcode+2)], resbuf[* (unsigned short *) (opcode+4)]);
  	return opcode+6;
@@ -430,11 +419,8 @@ uchar *do_multires(uchar *opcode)
  {
 	short	 count;
 	
- 	FlipShort((short *) (opcode+2));
- 	FlipShort((short *) (opcode+4));
 	
 	count = * (short *) (opcode+2);
- 	FlipVector(count,(g3s_vector *) (opcode+6));
 
  	g3_transform_list(count, (g3s_phandle *) (resbuf+(* (short *) (opcode+4))), (g3s_vector *) (opcode+6));
  	return opcode+6+(count*12);	// fixup: ebp = esi + ecx*12
@@ -509,17 +495,13 @@ do_sr_loop:
 // note they will get freed when the interpreter punts
 uchar *do_vpnt_p(uchar *opcode)
  {
- 	FlipShort((short *) (opcode+2));
- 	FlipShort((short *) (opcode+4));
  	
- 	resbuf[* (short *) (opcode+4)] = (g3s_point *) (* (long *) (parm_data + (* (unsigned short *) (opcode+2))));
+ 	resbuf[* (short *) (opcode+4)] = (* (g3s_point **) (parm_data + (* (unsigned short *) (opcode+2))));
  	return opcode+6;
  }
  
 uchar *do_vpnt_v(uchar *opcode)
  {
- 	FlipShort((short *) (opcode+2));
- 	FlipShort((short *) (opcode+4));
 
  	resbuf[* (short *) (opcode+4)] = _vpoint_tab[(* (unsigned short *) (opcode+2))>>2];
  	return opcode+6;
@@ -528,8 +510,6 @@ uchar *do_vpnt_v(uchar *opcode)
 
 uchar *do_defres(uchar *opcode)
  {
- 	FlipShort((short *) (opcode+2));
- 	FlipVector(1,(g3s_vector *) (opcode+4));
 
  	resbuf[* (unsigned short *) (opcode+2)] = g3_transform_point((g3s_vector *) (opcode+4));
  	return opcode+16;
@@ -539,9 +519,6 @@ uchar *do_defres_i(uchar *opcode)
  {
  	g3s_phandle temphand;
  	
- 	FlipShort((short *) (opcode+2));
- 	FlipShort((short *) (opcode+16));
- 	FlipVector(1,(g3s_vector *) (opcode+4));
  	
  	temphand = g3_transform_point((g3s_vector *) (opcode+4));
  	resbuf[* (unsigned short *) (opcode+2)] = temphand;
@@ -557,13 +534,11 @@ uchar *do_polyres(uchar *opcode)
  {
  	int		count,count2;
  	
- 	FlipShort((short *) (opcode+2));
 
  	count2 = count = * (unsigned short *) (opcode+2);
  	opcode += 4;
  	while (--count>=0)
  	 {
- 		FlipShort((short *) (opcode+(count<<1)));
 
  	 	poly_buf[count] = resbuf[* (unsigned short *) (opcode+(count<<1))];
  	 }
@@ -581,9 +556,6 @@ uchar *do_polyres(uchar *opcode)
 
 uchar *do_sortnorm(uchar *opcode)
  { 	
- 	FlipVector(2,(g3s_vector *) (opcode+2));
- 	FlipShort((short *) (opcode+26));
- 	FlipShort((short *) (opcode+28));
  	
  	if (g3_check_normal_facing((g3s_vector *) (opcode+14),(g3s_vector *) (opcode+2)))
  	 { 	 	
@@ -601,7 +573,6 @@ uchar *do_sortnorm(uchar *opcode)
 
 uchar *do_goursurf(uchar *opcode)
  {
- 	FlipShort((short *) (opcode+2));
 
  	gouraud_base = (* (short *) (opcode+2)) << 8;
  	_itrp_gour_flg = 2;
@@ -610,7 +581,6 @@ uchar *do_goursurf(uchar *opcode)
 
 uchar *do_gour_p(uchar *opcode)
  {
- 	FlipShort((short *) (opcode+2));
 
  	gouraud_base = parm_data[(* (short *) (opcode+2))] << 8;
  	_itrp_gour_flg = 2;
@@ -621,7 +591,6 @@ uchar *do_gour_vc(uchar *opcode)
  {
  	int	 temp;
 
- 	FlipShort((short *) (opcode+2));
  	
  	gouraud_base = ((long) _vcolor_tab[* (unsigned short *) (opcode+2)]) << 8;
  	_itrp_gour_flg = 2;
@@ -633,7 +602,6 @@ uchar *do_draw_mode(uchar *opcode)
  {
  	short 	flags;
 
- 	FlipShort((short *) (opcode+2));
  	
  	flags = * (short *) (opcode+2);
  	_itrp_wire_flg = flags>>8;
@@ -652,15 +620,12 @@ uchar *do_setshade(uchar *opcode)
  	uchar				*new_opcode;
  	g3s_phandle temphand;
  
-  FlipShort((short *) (opcode+2));
 	
  	i = * (unsigned short *) (opcode+2);	// get number of shades
  	new_opcode = opcode+4+(i<<2);
  	
  	while (--i>=0)
  	 {
- 	 	FlipShort((short *) (opcode+4+(i<<2)));
- 	 	FlipShort((short *) (opcode+6+(i<<2)));
 
  	 	temphand = resbuf[* (unsigned short *) (opcode+4+(i<<2))];	// get point handle
  	 	temphand->i = * (short *) (opcode+6+(i<<2));
@@ -676,14 +641,11 @@ uchar *do_rgbshades(uchar *opcode)
  	int					i;
  	g3s_phandle temphand;
 
-  FlipShort((short *) (opcode+2));
 	
  	i = * (unsigned short *) (opcode+2);	// get number of shades
  	new_opcode = opcode+4;
  	while (--i>=0)
  	 {
-		FlipShort((short *) new_opcode);
-		FlipLong((long *) (new_opcode+2));
 
  	 	temphand = resbuf[* (unsigned short *) new_opcode];	// get point handle
  	 	temphand->rgb = * (long *) (new_opcode+2);
@@ -697,9 +659,6 @@ uchar *do_setuv(uchar *opcode)
  {
  	g3s_phandle temphand;
 
-  FlipShort((short *) (opcode+2));
-	FlipLong((long *) (opcode+4));
-	FlipLong((long *) (opcode+8));
  	
 	temphand = resbuf[* (unsigned short *) (opcode+2)];	// get point handle
  	temphand->uv.u = (* (unsigned long *) (opcode+4)) >> 8;
@@ -714,15 +673,11 @@ uchar *do_uvlist(uchar *opcode)
  	int					i;
  	g3s_phandle temphand;
 
-  FlipShort((short *) (opcode+2));
 
  	i = * (unsigned short *) (opcode+2);	// get number of shades
  	opcode += 4;
  	while (--i>=0)
  	 {
-  	FlipShort((short *) opcode);
-		FlipLong((long *) (opcode+2));
-		FlipLong((long *) (opcode+6));
 
  	 	temphand = resbuf[* (unsigned short *) opcode];	// get point handle
 		temphand->uv.u = (* (unsigned long *) (opcode+2)) >> 8;
@@ -738,7 +693,6 @@ uchar *do_uvlist(uchar *opcode)
 // should we be hacking _itrp_gour_flg?
 uchar *do_setcolor(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
 
  	gr_set_fcolor(* (unsigned short *) (opcode+2));
  	_itrp_gour_flg = 0;
@@ -747,7 +701,6 @@ uchar *do_setcolor(uchar *opcode)
 
 uchar *do_getvcolor(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
 
  	gr_set_fcolor(_vcolor_tab[* (unsigned short *) (opcode+2)]);
  	_itrp_gour_flg = 0;
@@ -756,7 +709,6 @@ uchar *do_getvcolor(uchar *opcode)
 
 uchar *do_getpcolor(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
 
  	gr_set_fcolor(* (unsigned short *) (parm_data + (* (unsigned short *) (opcode+2))));
  	_itrp_gour_flg = 0;
@@ -767,8 +719,6 @@ uchar *do_getvscolor(uchar *opcode)
  {
  	short		temp;
  	
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
 
  	temp = (byte) _vcolor_tab[* (unsigned short *) (opcode+2)];
  	temp |= (* (short *) (opcode+4)) << 8;
@@ -780,8 +730,6 @@ uchar *do_getpscolor(uchar *opcode)
  {
  	short		temp;
  	
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
 
  	temp = (unsigned short) parm_data[* (unsigned short *) (opcode+2)];
  	temp &= 0x00ff;
@@ -793,9 +741,6 @@ uchar *do_getpscolor(uchar *opcode)
 
 uchar *do_x_rel(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipLong((long *) (opcode+6));
 
  	resbuf[* (short *) (opcode+2)] = g3_copy_add_delta_x(resbuf[* (short *) (opcode+4)], * (fix *) (opcode+6));
  	return opcode+10;
@@ -804,9 +749,6 @@ uchar *do_x_rel(uchar *opcode)
 
 uchar *do_y_rel(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipLong((long *) (opcode+6));
 
  	resbuf[* (short *) (opcode+2)] = g3_copy_add_delta_y(resbuf[* (short *) (opcode+4)], * (fix *) (opcode+6));
  	return opcode+10;
@@ -815,9 +757,6 @@ uchar *do_y_rel(uchar *opcode)
 
 uchar *do_z_rel(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipLong((long *) (opcode+6));
 
  	resbuf[* (short *) (opcode+2)] = g3_copy_add_delta_z(resbuf[* (short *) (opcode+4)], * (fix *) (opcode+6));
  	return opcode+10;
@@ -826,10 +765,6 @@ uchar *do_z_rel(uchar *opcode)
 
 uchar *do_xy_rel(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipLong((long *) (opcode+6));
-  FlipLong((long *) (opcode+10));
 
  	resbuf[* (short *) (opcode+2)] = g3_copy_add_delta_xy(resbuf[* (short *) (opcode+4)], 
  																												* (fix *) (opcode+6), * (fix *) (opcode+10));
@@ -839,10 +774,6 @@ uchar *do_xy_rel(uchar *opcode)
 
 uchar *do_xz_rel(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipLong((long *) (opcode+6));
-  FlipLong((long *) (opcode+10));
 
  	resbuf[* (short *) (opcode+2)] = g3_copy_add_delta_xz(resbuf[* (short *) (opcode+4)], 
  																												* (fix *) (opcode+6), * (fix *) (opcode+10));
@@ -851,10 +782,6 @@ uchar *do_xz_rel(uchar *opcode)
 
 uchar *do_yz_rel(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipLong((long *) (opcode+6));
-  FlipLong((long *) (opcode+10));
 
  	resbuf[* (short *) (opcode+2)] = g3_copy_add_delta_yz(resbuf[* (short *) (opcode+4)], 
  																												* (fix *) (opcode+6), * (fix *) (opcode+10));
@@ -864,12 +791,9 @@ uchar *do_yz_rel(uchar *opcode)
 
 uchar *do_icall_p(uchar *opcode)
  {
- 	FlipVector(1,(g3s_vector *) (opcode+6));
-  FlipShort((short *) (opcode+18));
-  FlipLong((long *) (opcode+2));
  	
  	g3_start_object_angles_x((g3s_vector *) (opcode+6), * (fixang *) (parm_data+(* (unsigned short *) (opcode+18))));
-	interpreter_loop((uchar *) (* (long *) (opcode+2)));
+	interpreter_loop((uchar *) (longptr) (* (long *) (opcode+2)));
 	g3_end_object();
 
 	return opcode+20; 
@@ -878,12 +802,9 @@ uchar *do_icall_p(uchar *opcode)
 
 uchar *do_icall_h(uchar *opcode)
  {
- 	FlipVector(1,(g3s_vector *) (opcode+6));
-  FlipShort((short *) (opcode+18));
-  FlipLong((long *) (opcode+2));
 
  	g3_start_object_angles_y((g3s_vector *) (opcode+6), * (fixang *) (parm_data+(* (unsigned short *) (opcode+18))));
-	interpreter_loop((uchar *) (* (long *) (opcode+2)));
+	interpreter_loop((uchar *) (longptr) (* (long *) (opcode+2)));
 	g3_end_object();
 
 	return opcode+20; 
@@ -891,12 +812,9 @@ uchar *do_icall_h(uchar *opcode)
 
 uchar *do_icall_b(uchar *opcode)
  {
- 	FlipVector(1,(g3s_vector *) (opcode+6));
-  FlipShort((short *) (opcode+18));
-  FlipLong((long *) (opcode+2));
 
  	g3_start_object_angles_z((g3s_vector *) (opcode+6), * (fixang *) (parm_data+(* (unsigned short *) (opcode+18))));
-	interpreter_loop((uchar *) (* (long *) (opcode+2)));
+	interpreter_loop((uchar *) (longptr) (* (long *) (opcode+2)));
 	g3_end_object();
 
 	return opcode+20; 
@@ -904,7 +822,6 @@ uchar *do_icall_b(uchar *opcode)
 
 uchar *do_sfcal(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
 
 	interpreter_loop(opcode + (* (unsigned short *) (opcode+2)));
  	return opcode+4;
@@ -916,9 +833,6 @@ uchar *do_getparms(uchar *opcode)
  	long	*src,*dest;
  	int		count;
  	
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipShort((short *) (opcode+6));
 
  	dest = (long *) (parm_data + (* (unsigned short *) (opcode+2)));
  	src = (long *) (parm_ptr + (* (unsigned short *) (opcode+4)));
@@ -935,12 +849,9 @@ uchar *do_getparms_i(uchar *opcode)
  	long	*src,*dest;
  	int		count;
  	
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
-  FlipShort((short *) (opcode+6));
 
- 	dest = * (long **) (parm_data + (* (unsigned short *) (opcode+2)));
- 	src = (long *) (parm_ptr + (* (unsigned short *) (opcode+4)));
+ 	dest = (long *) (parm_data + (* (unsigned short *) (opcode+2)));
+ 	src = * (long **) (parm_ptr + (* (unsigned short *) (opcode+4)));
 	count = * (unsigned short *) (opcode+6);
 	while (count-->0)
 	 *(dest++) = *(src)++;
@@ -985,14 +896,11 @@ uchar *do_tmap(uchar *opcode)
  	short	temp;
  	
  	
-  FlipShort((short *) (opcode+2));
-  FlipShort((short *) (opcode+4));
 
  	count2 = count = * (unsigned short *) (opcode+4);
  	count--;
  	do
  	 {
- 		FlipShort((short *) (opcode+6+(count<<1)));
  		temp = * (short *) (opcode+6+(count<<1));
  		
  	 	poly_buf[count] = resbuf[temp];
@@ -1013,8 +921,6 @@ uchar *do_tmap(uchar *opcode)
 // does lit version of jnorm, for flat lighting
 uchar *do_ljnorm(uchar *opcode)
  {
-  FlipShort((short *) (opcode+2));
- 	FlipVector(2,(g3s_vector *) (opcode+4));
  	
  	if (g3_check_normal_facing((g3s_vector *) (opcode+16),(g3s_vector *) (opcode+4)))
  	 {
@@ -1028,10 +934,8 @@ uchar *do_ljnorm(uchar *opcode)
 // light diff not near norm
 uchar *do_ldjnorm(uchar *opcode)
  {
- 	fix temp;
+ 	longptr temp;
  	
-  FlipShort((short *) (opcode+2));
- 	FlipVector(2,(g3s_vector *) (opcode+4));
 
  	if (g3_check_normal_facing((g3s_vector *) (opcode+16),(g3s_vector *) (opcode+4)))
  	 {
@@ -1080,36 +984,3 @@ g3_light_check_normal_facing:
 
         ret
 */
-
-void FlipShort(short *sh)
- {
- 	uchar temp;
- 	uchar *src = (uchar *) sh;
- 	
- 	temp = src[0];
- 	src[0] = src[1];
- 	src[1] = temp;
- }
- 
-void FlipLong(long *lng)
- {
- 	short *src = (short *) lng;
- 	short	temp;
- 	
- 	temp = src[0];
- 	src[0] = src[1];
- 	src[1] = temp;
- 	
- 	FlipShort(src);
- 	FlipShort(src+1);
- }
- 
-void FlipVector(short n, g3s_vector *vec)
- {
- 	int		i,j;
- 	
- 	for (i=0; i<n; i++, vec++)
- 	 	for (j=0; j<3; j++)
- 	 		FlipLong((long *) &vec->xyz[j]);
- }
-

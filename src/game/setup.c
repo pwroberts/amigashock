@@ -27,7 +27,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <string.h>
 
-#include "shockdialogs.h"
 
 //••#include <setploop.h>
 #include "setup.h"
@@ -40,50 +39,62 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "miscqvar.h"
 #include "player.h"
 #include "version.h"
+#include "mainloop.h"
+#include "setploop.h"
+#include "input.h"
+#include "screen.h"
+#include "hkeyfunc.h"
+#include "loops.h"
+#include "status.h"
+#include "wrapper.h"
+#include "mlimbs.h"
+#include "musicai.h"
+#include "palfx.h"
+#include "verify.h"
+#include "tools.h"
+#include "gamescr.h"
+#include "gamestrn.h"
+#include "cybstrng.h"
+#include "faketime.h"
+#include "saveload.h"
+#include "objprop.h"
+#include "scrntext.h"
+#include "prefs.h"
+#include "shock.h"
 
-/*•••
-#include <mainloop.h>
-#include <tools.h>
-#include <input.h>
-#include <screen.h>
-#include <hkeyfunc.h>
-#include <loops.h>
-#include <keydefs.h>
-#include <dpaths.h>
-#include <cybmem.h>
-#include <status.h>
-#include <cutscene.h>
-#include <wrapper.h>
-#include <mlimbs.h>
-#include <musicai.h>
-#include <palfx.h>
-#include <citmusic.h>
-#include <verify.h>
+// intro.res
+#define RES_bmIntroGraphics1       0x26c
+#define REF_IMG_bmDifficultyScreen 0x26d0000
+#define REF_IMG_bmJourneyOnwards   0x26c0000
+#define REF_IMG_bmContinueScreen   0x26e0000
+#define RES_bmIntroGraphics4       0x26f
 
-// Resource stuff
-#include <intro.h>
-#include <gamescr.h>
-#include <gamepal.h>
-#include <gamestrn.h>
-#include <cybstrng.h>
+// The PC version's cutscenes
+#define START_CUTSCENE   0
+#define DEATH_CUTSCENE   1
+#define WIN_CUTSCENE     2
+#define ENDGAME_CUTSCENE 3
+#define SECRET_EXIT_TO_DOS_CUTSCENE 4
 
-#include <faketime.h>
-#include <scrntext.h>
+extern char save_game_name[];
+extern bool really_quit_key_func(short keycode, ulong context, void* data);
+extern void play_cutscene(int id, bool show_credits);
+extern errtype object_data_load(void);
+extern void start_music(void);
+extern bool create_initial_game_func(short undefined1, ulong undefined2, void *undefined3);
+char current_cutscene = -1;
+extern void musicai_shutdown(void);
 
-#ifdef PLAYTEST
-#include <mprintf.h>
-#endif
-
-#include <mlimbs.h>
-extern errtype musicai_shutdown();
-*/
+// One kind of cursor key
+#define KEY_PAD_UP    KEY_UP
+#define KEY_PAD_DOWN  KEY_DOWN
+#define KEY_PAD_LEFT  KEY_LEFT
+#define KEY_PAD_RIGHT KEY_RIGHT
 
 #define CFG_NAME_VAR "name"
 
-/* KLC - no longer needed
 uiSlab setup_slab;
-Region setup_root_region;
-*/
+LGRegion setup_root_region;
 
 bool play_intro_anim;
 bool save_game_exists = FALSE;
@@ -104,7 +115,6 @@ bool setup_bio_started = FALSE;
 errtype journey_newgame_func();
 
 
-#ifdef NOT_YET //•••
 
 #define ALT(x) ((x)|KB_FLAG_ALT)
 
@@ -216,52 +226,12 @@ errtype journey_newgame_func();
 #define DIFF_TITLE4_LEFT4        277
 #define DIFF_TITLE4_RIGHT4       297
 
-#ifdef BIG_ARRAYS_OF_LINEAR_EQUATIONS_TO_CLARIFY_AND_YET_OBFUSCATE_THINGS
-int diff_x[16] = {
-   DIFF_TITLE1_LEFT1 + 2,
-   DIFF_TITLE1_LEFT2 + 2,
-   DIFF_TITLE1_LEFT3 + 2,
-   DIFF_TITLE1_LEFT4 + 2,
-   DIFF_TITLE2_LEFT1 + 2,
-   DIFF_TITLE2_LEFT2 + 2,
-   DIFF_TITLE2_LEFT3 + 2,
-   DIFF_TITLE2_LEFT4 + 2,
-   DIFF_TITLE3_LEFT1 + 2,
-   DIFF_TITLE3_LEFT2 + 2,
-   DIFF_TITLE3_LEFT3 + 2,
-   DIFF_TITLE3_LEFT4 + 2,
-   DIFF_TITLE4_LEFT1 + 2,
-   DIFF_TITLE4_LEFT2 + 2,
-   DIFF_TITLE4_LEFT3 + 2,
-   DIFF_TITLE4_LEFT4 + 2
-};
-
-// couldnt at the least this have been of 4, and indexed by [idx>>2]
-int diff_y[16] = {
-   DIFF_TITLE1_OPT_TOP + 2,
-   DIFF_TITLE1_OPT_TOP + 2,
-   DIFF_TITLE1_OPT_TOP + 2,
-   DIFF_TITLE1_OPT_TOP + 2,
-   DIFF_TITLE2_OPT_TOP + 2,
-   DIFF_TITLE2_OPT_TOP + 2,
-   DIFF_TITLE2_OPT_TOP + 2,
-   DIFF_TITLE2_OPT_TOP + 2,
-   DIFF_TITLE3_OPT_TOP + 2,
-   DIFF_TITLE3_OPT_TOP + 2,
-   DIFF_TITLE3_OPT_TOP + 2,
-   DIFF_TITLE3_OPT_TOP + 2,
-   DIFF_TITLE4_OPT_TOP + 2,
-   DIFF_TITLE4_OPT_TOP + 2,
-   DIFF_TITLE4_OPT_TOP + 2,
-   DIFF_TITLE4_OPT_TOP + 2
-};
-#endif
 
 // why +2?
 #define build_diff_x(char_num) ((DIFF_X_BASE+(DIFF_W_ELEM*(char_num&3))+(((char_num>>2)&1)*DIFF_W_BASE))+2)
 #define build_diff_y(char_num) ((DIFF_OPT_TOP+((char_num>>3)*DIFF_OPT_DELTA))+2)
 
-journey_y[8] = {
+static const short journey_y[8] = {
    JOURNEY_OPT1_TOP, JOURNEY_OPT1_BOT,
    JOURNEY_OPT2_TOP, JOURNEY_OPT2_BOT,
    JOURNEY_OPT3_TOP, JOURNEY_OPT3_BOT,
@@ -279,24 +249,11 @@ bool setup_sound_on=FALSE;
 
 // -------------------------------------------------------------
 // start_setup_sound()
-//
-char *stp_themes[]={"titloop.xmi","endloop.xmi"};
-
-bool start_setup_sound(int which)
+bool start_setup_sound(int)
 {
-   if ((setup_sound_on)||(!music_on))
-      return FALSE;
-
-   if (citmusic_swap_to_xmi(stp_themes[which])!=-1)
-   {
-      if (which==0)
-	      AIL_branch_index((SEQUENCE *)snd_get_sequence(cmus_theme_seq_id),0);
-      setup_sound_on=TRUE;
-   }
-   return setup_sound_on;
+   return FALSE;
 }
 
-// --------------------------------------------------------------------
 // end_setup_sound()
 //
 
@@ -304,7 +261,6 @@ void end_setup_sound(void)
 {
    if (!setup_sound_on)
       return;
-   citmusic_stop_simple_xmi();
    setup_sound_on = FALSE;
 }
 
@@ -340,7 +296,7 @@ char *valid_char_string = "0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop
 
 errtype difficulty_draw(bool full)
 {
-   errtype draw_username();
+   errtype draw_username(int color, char *string);
    int i;
 
    uiHideMouse(NULL);
@@ -383,7 +339,7 @@ errtype difficulty_draw(bool full)
 //
 //
 
-Rect name_rect={{DIFF_NAME_TEXT_X,DIFF_NAME_Y},{DIFF_NAME_X2,DIFF_NAME_Y2}};
+LGRect name_rect={{DIFF_NAME_TEXT_X,DIFF_NAME_Y},{DIFF_NAME_X2,DIFF_NAME_Y2}};
 
 errtype draw_username(int color, char *string)
 {
@@ -398,12 +354,10 @@ errtype draw_username(int color, char *string)
 
 void flash_username(void)
 {
-   long flash_done;
    uiHideMouse(&name_rect);
    gr_set_fcolor(SELECTED_COLOR-4);
    res_draw_string(RES_citadelFont, DIFF_NAME, DIFF_NAME_X, DIFF_NAME_Y);
-   flash_done=*tmd_ticks+FLASH_TIME;
-   while (*tmd_ticks<flash_done);
+   shock_wait_until(*tmd_ticks+FLASH_TIME);
    gr_set_fcolor(KEYBOARD_FOCUS_COLOR);
    res_draw_string(RES_citadelFont, DIFF_NAME, DIFF_NAME_X, DIFF_NAME_Y);
    uiShowMouse(&name_rect);   
@@ -464,11 +418,7 @@ errtype draw_difficulty_char(int char_num)
 // journey_draw()
 //
 
-#ifdef DEMO
-char curr_setup_line = 1;
-#else
 char curr_setup_line = 0;
-#endif
 #define SETUP_STRING_BASE  REF_STR_journeyOpts
 short setup_tops[] = { JOURNEY_OPT1_TOP, JOURNEY_OPT2_TOP, JOURNEY_OPT3_TOP, JOURNEY_OPT4_TOP };
 
@@ -499,15 +449,9 @@ errtype journey_draw(char part)
             col=KEYBOARD_FOCUS_COLOR;
          else
             col=NORMAL_ENTRY_COLOR;
-#ifdef DEMO
-         if ((i == NUM_SETUP_LINES -1) || (i == 0))
-#else
          if (i == NUM_SETUP_LINES -1)     // why is NUM_SETUP_LINES-1 necessarily continue?
-#endif
          {
-#ifndef DEMO
             if (!save_game_exists)
-#endif
                col=UNAVAILABLE_COLOR;
          }
          gr_set_fcolor(col);
@@ -523,22 +467,15 @@ errtype journey_draw(char part)
 // journey_intro_func()
 //
 
-#pragma disable_message(202)
 errtype journey_intro_func(bool draw_stuff)
 {
-#ifdef DEMO
-   uiShowMouse(NULL);    // need to leave it hidden
-   return(OK);
-#else
    if (draw_stuff)
       res_draw_string(RES_citadelFont, SETUP_STRING_BASE, JOURNEY_OPT_LEFT + 15, JOURNEY_OPT1_TOP + 2);
    uiShowMouse(NULL);    // need to leave it hidden
-   return(play_cutscene(START_CUTSCENE, TRUE));
-#endif
+   play_cutscene(START_CUTSCENE, TRUE);
+   return(OK);
 }
-#pragma enable_message(202)
 
-#endif //NOT_YET•••
 
 
 // -------------------------------------------------------------
@@ -556,15 +493,12 @@ errtype journey_newgame_func()
    player_struct.level = 0xFF;
 
    create_initial_game_func(0,0,0);
-/*••• not yet
    change_mode_func(0,0,(void *)GAME_LOOP);
-*/
    startup_music = TRUE;
    return(OK);
 }
 
 
-#ifdef NOT_YET  //•••
 
 // -------------------------------------------------------------
 // journey_difficulty_func
@@ -590,7 +524,7 @@ errtype journey_difficulty_func(bool draw_stuff)
 int credits_inp=0;
 void *credits_txtscrn;
 
-void journey_credits_func(bool draw_stuff)
+errtype journey_credits_func(bool draw_stuff)
 {
    if (draw_stuff)
       res_draw_string(RES_citadelFont, SETUP_STRING_BASE + 2, JOURNEY_OPT_LEFT + 15, JOURNEY_OPT3_TOP + 2);
@@ -599,10 +533,8 @@ void journey_credits_func(bool draw_stuff)
    if (draw_stuff)
    {
 	   end_setup_sound();
-      load_score_guts(7);
-      grind_credits_music_ai();
-      mlimbs_preload_requested_timbres();
    }
+   return(OK);
 }
 
 void journey_credits_done()
@@ -687,68 +619,71 @@ errtype draw_savegame_names()
    return(OK);
 }
 
-#endif //NOT_YET•••
 
 extern void check_and_update_initial(void);
 
-errtype load_that_thar_game(FSSpec *loadSpec)
+errtype load_that_thar_game(int which_slot)
 {
-   errtype retval;
-//KLC - not in Mac version   if (valid_save & (1 << which_slot))
-//KLC - not in Mac version   {
-      extern bool clear_player_data;
-      extern char curr_vol_lev;
+   extern bool clear_player_data;
 
-//KLC - not in Mac version      draw_sg_slot(-1);             // highlight the current save game slot with SELECTED_COLOR
-//KLC - have Mac version up at this point      begin_wait();
-//••• is this needed?      check_and_update_initial();
-      clear_player_data=TRUE;   // initializes the player struct in object_data_load
-      object_data_load();
-      player_create_initial();
-      player_struct.level = 0xFF;      // make sure we load textures
-//KLC - not in Mac version      Poke_SaveName(which_slot);
-//KLC - not in Mac version      change_mode_func(0,0,(void *)GAME_LOOP);
-      retval = load_game(loadSpec);
-      if (retval != OK)
-      {
-//KLC - not in Mac version         strcpy(comments[which_slot], "<< INVALID GAME >>");
-//KLC         end_wait();
-//KLC - not in Mac version         uiHideMouse(NULL);
-//KLC - not in Mac version         journey_continue_func(TRUE);
-         return(retval);
-      }
-//KLC - don't do the following.
-//      if (curr_vol_lev != 0)
-      startup_music = TRUE;
-//KLC      end_wait();
-//KLC - not in Mac version   }
+   if (!(valid_save & (1 << which_slot)))
+      return(ERR_NOEFFECT);
+   draw_sg_slot(-1);             // highlight the current save game slot with SELECTED_COLOR
+   begin_wait();
+   Poke_SaveName(which_slot);
+   if (shock_load_game(save_game_name) != OK)
+   {
+      strcpy(comments[which_slot], "<< INVALID GAME >>");
+      valid_save &= ~(1 << which_slot);
+      end_wait();
+      uiHideMouse(NULL);
+      journey_continue_func(TRUE);
+      return(ERR_FREAD);
+   }
+   end_wait();
    return(OK);
 }
 
-#ifdef NOT_YET //•••
+// Go into a saved game, from the menu or without it.
+errtype shock_load_game(const char *file)
+{
+   extern bool clear_player_data;
+   errtype retval;
+
+   clear_player_data=TRUE;       // initializes the player struct in object_data_load
+   object_data_load();
+   // Coming back from a game, its player is still there, and some levels have as many
+   // creatures as there can be, with no room for another.
+   if (PLAYER_OBJ != OBJ_NULL && objs[PLAYER_OBJ].obclass == CLASS_CRITTER)
+      obj_destroy(PLAYER_OBJ);
+   player_create_initial();
+   player_struct.level = 0xFF;      // make sure we load textures
+   retval = load_game(file);
+   if (retval != OK)
+      return(retval);
+   startup_music = TRUE;
+   change_mode_func(0,0,(void *)(IsFullscreenWareOn() ? FULLSCREEN_LOOP : GAME_LOOP));
+   return(OK);
+}
+
 
 // -------------------------------------------------------------
 // journey_continue_func
 //
 
-#pragma disable_message(202)
 errtype journey_continue_func(bool draw_stuff)
 {
-#ifndef DEMO
    if (save_game_exists)
    {
       draw_raw_res_bm_extract(REF_IMG_bmContinueScreen, 0, 0);
       setup_mode = SETUP_CONTINUE;
       draw_savegame_names();
    }
-#endif
 
    uiShowMouse(NULL);
    return(OK);
 }
-#pragma enable_message(202)
 
-#endif //NOT_YET•••
 
 
 #define SECRET_MISSION_DIFFICULTY_QB      0xB0
@@ -763,65 +698,51 @@ void go_and_start_the_game_already()
    extern bool fullscrn_icons;
    extern bool map_notes_on;
    extern uchar audiolog_setting;
-#ifdef AUDIOLOGS
    extern char curr_alog_vol;
-#endif
-   extern bool mouseLefty;
    
-/* KLC - no longer needed
-#ifdef GAMEONLY
    if (strlen(start_name)==0)
-    { flash_username(); return; }
-#endif
+      { flash_username(); return; }
    uiHideMouse(NULL);
    gr_set_fcolor(SELECTED_COLOR);
    res_draw_string(RES_citadelFont, DIFF_START, DIFF_DONE_X1 + 13, DIFF_DONE_Y1 + 2);
    uiShowMouse(NULL);
-*/
-//KLC - Mac cursor up at this point   begin_wait();
+   begin_wait();
+
 
    journey_newgame_func();
-#ifdef SVGA_SUPPORT
-   QUESTVAR_SET(SCREENMODE_QVAR, convert_use_mode);
-#endif
-//••   QUESTVAR_SET(MUSIC_VOLUME_QVAR, (curr_vol_lev*curr_vol_lev)/100);
-//••   QUESTVAR_SET(SFX_VOLUME_QVAR, (curr_sfx_vol*curr_sfx_vol)/100);
-#ifdef AUDIOLOGS
-//••   QUESTVAR_SET(ALOG_VOLUME_QVAR, (curr_alog_vol*curr_alog_vol)/100);
+   QUESTVAR_SET(MUSIC_VOLUME_QVAR, (curr_vol_lev*curr_vol_lev)/100);
+   QUESTVAR_SET(SFX_VOLUME_QVAR, (curr_sfx_vol*curr_sfx_vol)/100);
+   QUESTVAR_SET(ALOG_VOLUME_QVAR, (curr_alog_vol*curr_alog_vol)/100);
    QUESTVAR_SET(ALOG_OPT_QVAR, audiolog_setting);
-#endif
    QUESTVAR_SET(FULLSCRN_ICON_QVAR, fullscrn_icons);
    QUESTVAR_SET(FULLSCRN_VITAL_QVAR, fullscrn_vitals);
-//••   QUESTVAR_SET(AMAP_NOTES_QVAR, map_notes_on);
+   QUESTVAR_SET(AMAP_NOTES_QVAR, map_notes_on);
    QUESTVAR_SET(HUDCOLOR_QVAR, hud_color_bank);
-//KLC - this is a global now   QUESTVAR_SET(GAMMACOR_QVAR, (short)((29*FIX_UNIT)/100));
-//••   QUESTVAR_SET(MOUSEHAND_QVAR, mouseLefty);
+   QUESTVAR_SET(GAMMACOR_QVAR, (short)((29*FIX_UNIT)/100));
+   QUESTVAR_SET(MOUSEHAND_QVAR, 0);
    QUESTVAR_SET(DCLICK_QVAR, FIX_UNIT/3);
-//••   {
-//••      extern char hack_digi_channels;
-//••      QUESTVAR_SET(DIGI_CHANNELS_QVAR, hack_digi_channels);
-//••   }
+   {
+      extern char hack_digi_channels;
+      QUESTVAR_SET(DIGI_CHANNELS_QVAR, hack_digi_channels);
+   }
    for (i=0; i < 4; i++)
       QUESTVAR_SET(diff_qvars[i], player_struct.difficulty[i]);
    if (QUESTVAR_GET(MISSION_DIFF_QVAR) == 3)
       hud_set(HUD_GAMETIME);
-// KLC - following doesn't really apply in Mac version.
-//   if (player_struct.difficulty[QUEST_DIFF_INDEX] == 1)
-//      player_struct.terseness=TRUE;
+   if (player_struct.difficulty[QUEST_DIFF_INDEX] == 1)
+      player_struct.terseness=TRUE;
    strncpy(player_struct.version, SYSTEM_SHOCK_VERSION,6);
 
-/*  KLC - no longer needed
    if (setup_bio_started)
    {
       status_bio_end();
       setup_bio_started = FALSE;
    }
-*/
-//KLC   end_wait();
+
+   end_wait();
 }
 
 
-#ifdef NOT_YET //•••
 
 // ------------------------------------
 // journey functions
@@ -842,16 +763,13 @@ bool journey_lock = FALSE;
 // intro_mouse_handler()
 //
 
-bool intro_mouse_handler(uiEvent *ev, Region *r, void *user_data)
+bool intro_mouse_handler(uiEvent *ev, LGRegion *r, void *user_data)
 {
    uiMouseEvent *mev = (uiMouseEvent *)ev;
    int which_one = -1;
    int i = 0;
    int old_diff;
    bool diff_changed;
-#ifndef NO_DUMMIES
-   void *dummy;   dummy = user_data;   dummy = r;
-#endif
    if (mev->action & MOUSE_LDOWN)
    {
       switch (setup_mode)
@@ -868,7 +786,6 @@ bool intro_mouse_handler(uiEvent *ev, Region *r, void *user_data)
                      else
                         i += 2;
                   }
-                  Spew(DSRC_USER_I_Screen, ("which_one = %d\n",which_one));
                   if (which_one != -1)
                   {
                      uiHideMouse(NULL);
@@ -905,7 +822,6 @@ bool intro_mouse_handler(uiEvent *ev, Region *r, void *user_data)
                   old_diff = player_struct.difficulty[i/4];
                   draw_difficulty_description(i/4,0);
                   player_struct.difficulty[i/4] = i % 4;
-                  Spew(DSRC_GAMESYS_Init, ("difficulty %d set to %d (verify = %d)\n",i/4,i%4,player_struct.difficulty[i/4]));
                   draw_difficulty_char(((i/4) * 4) + old_diff);
                   draw_difficulty_char(i);
                   draw_difficulty_description(i/4,NORMAL_ENTRY_COLOR);
@@ -926,9 +842,8 @@ bool intro_mouse_handler(uiEvent *ev, Region *r, void *user_data)
 // intro_key_handler
 //
 
-#pragma disable_message(202)
 
-bool intro_key_handler(uiEvent *ev, Region *r, void *user_data)
+bool intro_key_handler(uiEvent *ev, LGRegion *r, void *user_data)
 {
    uiCookedKeyEvent *kev = (uiCookedKeyEvent *)ev;
    int code = kev->code & ~(KB_FLAG_DOWN | KB_FLAG_2ND);
@@ -945,16 +860,9 @@ bool intro_key_handler(uiEvent *ev, Region *r, void *user_data)
             case KEY_PAD_DOWN:
                n++;
                curr_setup_line=(curr_setup_line+n)%NUM_SETUP_LINES;
-#ifdef DEMO
-               if (curr_setup_line==NUM_SETUP_LINES-1)     // why is NUM_SETUP_LINES-1 necessarily continue?
-                  curr_setup_line = 2;
-               if (curr_setup_line == 0)
-                  curr_setup_line = 1;
-#else
                if (curr_setup_line==NUM_SETUP_LINES-1)     // why is NUM_SETUP_LINES-1 necessarily continue?
                   if (!save_game_exists)
                      curr_setup_line=(curr_setup_line+n)%NUM_SETUP_LINES;
-#endif
                journey_draw(old_setup_line+1);
                journey_draw(curr_setup_line+1);
                break;
@@ -1068,7 +976,6 @@ bool intro_key_handler(uiEvent *ev, Region *r, void *user_data)
    }
    return(main_kb_callback(ev,r,user_data));
 }
-#pragma enable_message(202)
 
 
 // -------------------------------------------------------------
@@ -1077,81 +984,46 @@ bool intro_key_handler(uiEvent *ev, Region *r, void *user_data)
 
 errtype load_savegame_names()
 {
-   int i, filenum;
-   char path[256];
-   extern Datapath savegame_dpath;
+   int i, fd, filenum;
 
    valid_save = 0;
-
    for (i=0; i<NUM_SAVE_SLOTS; i++)
    {
       Poke_SaveName(i);
-      if (DatapathFind(&savegame_dpath, save_game_name, path))
+      *(comments[i])='\0';
+      fd = ResOpenOnPath(save_game_name, O_RDONLY);
+      if (fd < 0)
+         continue;
+      close(fd);
+      filenum = ResOpenFile(save_game_name);
+      if (filenum < 0)
+         continue;
+      sprintf(comments[i], "<< %s >>",get_temp_string(REF_STR_BadVersion));
+      if (ResInUse(SAVELOAD_VERIFICATION_ID))
       {
-         filenum = ResOpenFile(path);
-         if (ResInUse(OLD_SAVE_GAME_ID_BASE))
-         {
-#ifdef OLD_SG_FORMAT
-            ResExtract(OLD_SAVE_GAME_ID_BASE, comments[i]);
-            valid_save |= (1 << i);
-#else
-            strcpy(comments[i], "<< BAD VERSION >>");
-#endif
-         }
-         else
-         {
-            if (ResInUse(SAVELOAD_VERIFICATION_ID))
-            {
-               int verify_cookie;
-               ResExtract(SAVELOAD_VERIFICATION_ID, &verify_cookie);
-               switch (verify_cookie)
-               {
-                  case OLD_VERIFY_COOKIE_VALID:
-// Uncomment these lines to reject Shock Floppy save games
-//                     sprintf(comments[i], "<< %s >>",get_temp_string(REF_STR_BadVersion + 1));
-//                     break;
-                  case VERIFY_COOKIE_VALID:
-                     ResExtract(SAVE_GAME_ID_BASE, comments[i]);
-                     valid_save |= (1 << i);
-                     break;
-                  default:  
-                     sprintf(comments[i], "<< %s >>",get_temp_string(REF_STR_BadVersion));
-                     break;
-               }
-            }
-            else
-               sprintf(comments[i], "<< %s >>",get_temp_string(REF_STR_BadVersion));
-         }
-         ResCloseFile(filenum);
-      }
-      else
-         *(comments[i])='\0';
-   }
+         ushort *cookie = (ushort *)ResLock(SAVELOAD_VERIFICATION_ID);
+         bool ok = cookie != NULL && (port_le16(cookie) == OLD_VERIFY_COOKIE_VALID
+                                      || port_le16(cookie) == VERIFY_COOKIE_VALID);
 
+         ResUnlock(SAVELOAD_VERIFICATION_ID);
+         if (ok && ResSize(SAVE_GAME_ID_BASE) <= SAVE_COMMENT_LEN)
+         {
+            ResExtract(SAVE_GAME_ID_BASE, comments[i]);
+            comments[i][SAVE_COMMENT_LEN-1] = '\0';
+            valid_save |= (1 << i);
+         }
+      }
+      ResCloseFile(filenum);
+   }
    return(OK);
 }
 
+
 errtype setup_init(void)
 {
-#ifndef GAMEONLY
-   int   data[1];
-   int   cnt;
-#endif
 
    generic_reg_init(TRUE,&setup_root_region,NULL,&setup_slab,intro_key_handler,intro_mouse_handler);
 
-#ifndef GAMEONLY
-   cnt = 1;
-   if (config_get_value("intro", CONFIG_INT_TYPE, data, &cnt))
-   {
-      physics_running = TRUE;
-      time_passes = TRUE;
-      _current_loop = SETUP_LOOP;
-   }
-   if (!config_get_raw(CFG_NAME_VAR, start_name, 40))
-      strcpy(start_name, get_temp_string(REF_STR_DefaultPlayName));
-   load_savegame_names();
-#endif
 
    return(OK);
 }
@@ -1160,38 +1032,20 @@ errtype setup_init(void)
 // setup_start()
 //
 
-static bool direct_into_cutscene = FALSE;
 bool start_first_time = TRUE;
-
-#define MAX_TRY_NUM   8
-#define CFG_INIT_SVG "init_savegame"
 
 void setup_start()
 {
    extern errtype load_da_palette();
-   int do_i_svg=-1, i_invuln=0;
 
-   // Check to see whether or not to play the intro cut scene
-#ifdef GAMEONLY
    load_savegame_names();
-#endif
-
    startup_music = FALSE;
    save_game_exists = (valid_save != 0);
 
+   play_intro_anim = FALSE;
    if (setup_mode != SETUP_CREDITS)
-   {
-      if (!save_game_exists && start_first_time)
-      {
-         play_intro_anim = TRUE; 
-         setup_mode = SETUP_ANIM; 
-      }
-      else
-      {
-         play_intro_anim = FALSE; 
-         setup_mode = SETUP_JOURNEY;
-      }
-   }
+      setup_mode = SETUP_JOURNEY;
+
    if (!start_first_time)
    {
 //      start_setup_sound();
@@ -1199,12 +1053,6 @@ void setup_start()
    }
    start_first_time = FALSE;
 
-#ifdef GADGET
-   _current_root = NULL;     /* got rid of pointer type mismatch
-                              * since one was a region and the other a gadget
-                              * someone should probably go and figure it out
-                              */
-#endif
    _current_3d_flag = ANIM_UPDATE;
    _current_fr_context = NULL;
    _current_view = &setup_root_region;
@@ -1226,56 +1074,23 @@ void setup_start()
    // slam in the right palette
    load_da_palette();
 
-   // wacky initial savegame hackiness
-	{
-	   int i = 2;
-	   int dvec[2];
-
-      config_get_value(CFG_INIT_SVG,CONFIG_INT_TYPE,dvec,&i);
-      if (i>0)
-         do_i_svg=dvec[0];
-      if (i>1)
-         i_invuln=dvec[1];
-   }
-
-   if (do_i_svg!=-1)
+   uiShowMouse(NULL);
+   switch (setup_mode)
    {
-#ifdef PLAYTEST
-      player_invulnerable = i_invuln;
-#endif
-      uiShowMouse(NULL);
-      load_that_thar_game(do_i_svg);
+      case SETUP_DIFFICULTY:
+         difficulty_draw(TRUE);
+         break;
+      case SETUP_JOURNEY:
+         journey_draw(0);
+         break;
+      case SETUP_CREDITS:
+         journey_credits_func(FALSE);
+         break;
    }
-   else if (!play_intro_anim)
-   {
-      uiShowMouse(NULL);
-      switch (setup_mode)
-      {
-         case SETUP_DIFFICULTY:
-            difficulty_draw(TRUE);
-            break;
-         case SETUP_JOURNEY:
-            journey_draw(0);
-            break;
-      }
-      direct_into_cutscene = FALSE;
-      if (setup_mode != SETUP_CREDITS)
-         start_setup_sound(0);
-      else
-         start_setup_sound(1);
-   }
-   else
-   {
-      direct_into_cutscene = TRUE;
-      play_cutscene(START_CUTSCENE, TRUE);
-   }
-
+   start_setup_sound(setup_mode == SETUP_CREDITS);
 }
 
 //#define SAFETY_PUPS_NIECE
-#ifdef SAFETY_PUPS_NIECE
-uchar safety_pups_semaphore=0;
-#endif
 
 // -----------------------------------------------
 // setup_exit()
@@ -1298,19 +1113,40 @@ void setup_exit()
 
    // make sure the sound is off before leaving
    end_setup_sound();
-
    if ((startup_music) && (music_on))
-      start_music_func(0,0,0);
-
-#ifdef SAFETY_PUPS_NIECE
-   mlimbs_shutdown();
-   safety_pups_semaphore=1;
-#endif
+      start_music();
+   if (setup_bio_started)
+   {
+      status_bio_end();
+      setup_bio_started = FALSE;
+   }
 
    // must get rid of mouse - to maintain hidden mouse after loop
-   if (!direct_into_cutscene)
-      uiHideMouse(NULL);
-   direct_into_cutscene = FALSE;
+   uiHideMouse(NULL);
 }
 
-#endif //NOT_YET•••
+// The menus only react to input. The credits scroll by themselves.
+void setup_loop()
+{
+   if (setup_mode == SETUP_CREDITS)
+   {
+      if (!scrntext_advance(credits_txtscrn,credits_inp))
+         journey_credits_done();
+      credits_inp=0;
+   }
+   if (pal_fx_on)
+      palette_advance_all_fx(TickCount());
+}
+
+// The cutscenes need the PC version's animation library, which isn't in the source.
+// So go on to what comes after them: the credits if the game is won, or the menu.
+void play_cutscene(int id, bool)
+{
+   current_cutscene = id;
+   setup_mode = (id == WIN_CUTSCENE) ? SETUP_CREDITS : SETUP_JOURNEY;
+   if (_current_loop == SETUP_LOOP)
+      journey_draw(0);
+   else
+      change_mode_func(0,0,(void *)SETUP_LOOP);
+}
+

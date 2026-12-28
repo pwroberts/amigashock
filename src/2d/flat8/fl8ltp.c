@@ -93,7 +93,7 @@ void gri_trans_lit_per_umap_hscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
    l_y_fix=l_x*l_scan_slope+fix_make(pi->yp,0xffff);
 
 #if InvDiv
-	 k = fix_div(fix_make(1,0),pi->denom);
+	 k = fix_inverse(fix_make(1,0),pi->denom);
    l_u = pi->u0 + fix_mul_asm_safe(pi->unum,k);
    l_v = pi->v0 + fix_mul_asm_safe(pi->vnum,k);
    l_du = fix_mul_asm_safe(pi->dunum,k);
@@ -362,7 +362,7 @@ void gri_trans_lit_per_umap_vscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
    l_x_fix=l_y*l_scan_slope+fix_make(pi->xp,0xffff);
 
 #if InvDiv
-	 k = fix_div(fix_make(1,0),pi->denom);
+	 k = fix_inverse(fix_make(1,0),pi->denom);
    l_u = pi->u0 + fix_mul_asm_safe(pi->unum,k);
    l_v = pi->v0 + fix_mul_asm_safe(pi->vnum,k);
    l_du = fix_mul_asm_safe(pi->dunum,k);

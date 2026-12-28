@@ -228,7 +228,7 @@ int insert_viewer_position(int index, fix *new_pts, fix_point viewer_point)
             extra_div = TRUE;
             break;
          }
-      if ((!extra_div) && ((viewer_point.x > FIX_SQRT_MAX) || (viewer_point.y > FIX_SQRT_MAX)))
+      if ((!extra_div) && ((vpoint.x > FIX_SQRT_MAX) || (vpoint.y > FIX_SQRT_MAX)))
          extra_div = TRUE;
 
       if (extra_div)

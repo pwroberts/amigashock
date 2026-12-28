@@ -56,16 +56,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 int fr_pipe_go_2(void);
 int fr_pipe_go_3(void);
+extern bool fr_same_now;
 
 // for synchronous update...
 #ifdef AUDIOLOGS
 extern errtype audiolog_loop_callback();
 #endif
 
-extern "C"
-{
-  void ClearCache (unsigned char* theAddress, unsigned long numBlocks);
-}
 
 int fr_rend(frc *view)
 {
@@ -73,10 +70,9 @@ int fr_rend(frc *view)
    if (!fr_start_view()) return -1;    /* broken broken - but what to really return */
    if (_fr_curflags&(FR_NORENDR_MASK|FR_SOLIDFR_MASK))  /* dont really render, call a game thing */
     { if (_fr->render_call) _fr->render_call(&_fr->draw_canvas.bm, _fr_curflags); }
-   else
+   else if (!fr_same_now)
    {                                   /* actually do the 3d thang */
       extern bool _g3d_enable_blend;
-      extern Boolean DoubleSize;
       bool save_blend_flag;
 
       if ((_fr_curflags&FR_PICKUPM_MASK) || DoubleSize) {
@@ -107,6 +103,10 @@ int fr_rend(frc *view)
          _g3d_enable_blend=save_blend_flag;
       }
    }
+#ifdef AUDIOLOGS
+   if (fr_same_now)                    /* a voice needs it as often when nothing is drawn */
+      audiolog_loop_callback();
+#endif
    fr_send_view();                     /* send it, whether it came from 3d or special */
    if ((_fr->flags & FR_CURVIEW_MASK) == FR_CURVIEW_STRT)
 	   _frp.time.last_frame_cnt++;

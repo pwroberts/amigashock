@@ -16,618 +16,307 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
  
 */
-//		ResFile.C		Resource Manager file access
-//		Rex E. Bradford (REX)
-/*
-* $Header: r:/prj/lib/src/res/rcs/resfile.c 1.3 1994/08/07 20:17:31 xemu Exp $
-* $Log: resfile.c $
- * Revision 1.3  1994/08/07  20:17:31  xemu
- * generate a warning on resource collision
- * 
- * Revision 1.2  1994/06/16  11:07:04  rex
- * Added item to tail of LRU when loadonopen
- * 
- * Revision 1.1  1994/02/17  11:23:23  rex
- * Initial revision
- * 
-*/
+//		ResFile.c	Resource Manager file access
+//		After the PC version by Rex E. Bradford (REX)
 
-//#include <fcntl.h>
-//#include <sys\stat.h>
-//#include <io.h>
-#include <string.h>
 
 #include "res.h"
 #include "res_.h"
 
-//#include <_res.h>
-/*
 //	Resource files start with this signature
 
-char resFileSignature[16] = {
+static const char resFileSignature[16] = {
 	'L','G',' ','R','e','s',' ','F','i','l','e',' ','v','2',13,10};
 
 //	The active resource file info table
 
 ResFile resFile[MAX_RESFILENUM+1];
 
-//	Global datapath for res files, other data modules may piggyback
+//	Search path
 
-Datapath gDatapath;
-*/
-//	Internal prototypes
+#define MAX_RESPATHS 8
+#define MAX_PATHLEN 256
 
-void AddResDesc(Handle resHdl, short resID, ResType macResType, short filenum, char cFlag);
-/*
-int ResFindFreeFilenum();
-void ResReadDirEntries(int filenum, ResDirHeader *pDirHead);
-void ResProcDirEntry(ResDirEntry *pDirEntry, int filenum, long dataOffset);
-void ResReadEditInfo(ResFile *prf);
-void ResReadDir(ResFile *prf, int filenum);
-void ResCreateEditInfo(ResFile *prf, int filenum);
-void ResCreateDir(ResFile *prf);
-void ResWriteDir(int filenum);
-void ResWriteHeader(int filenum);
-*/
+static char *resPath[MAX_RESPATHS];
+static int numResPaths;
 
 //	---------------------------------------------------------
-//
-//	ResAddPath() adds a path to the resource manager's list.
-//
-//		path = name of directory to add
-/*
-void ResAddPath(char *path)
-{
-	DatapathAdd(&gDatapath, path);
+//		READING AND WRITING
+//	---------------------------------------------------------
 
-	Spew(DSRC_RES_General, ("ResAddPath: added %s\n", path));
+bool ResReadAt(int fd, long offset, void *buff, long size)
+{
+	return fd >= 0 && lseek(fd, offset, SEEK_SET) == offset && read(fd, buff, size) == size;
 }
-*/
 
-//	---------------------------------------------------------
-//
-//	ResOpenResFile() opens for read/edit/create.
-//
-//		fname   = ptr to filename
-//		mode    = ROM_XXX (see res.h)
-//		auxinfo = if TRUE, allocate aux info, including directory
-//						(applies to mode 0, other modes automatically get it)
-//
-//	Returns:
-//
-//		-1 = couldn't find free filenum
-//		-2 = couldn't open, edit, or create file
-//		-3 = invalid resource file
-//		-4 = memory allocation failure
-//	---------------------------------------------------------
-//  For Mac version:  Use the ResourceMgr routines to open and create Res files.
-//  Skip all the EditInfo and Dir stuff.
-
-short ResOpenResFile(FSSpec *specPtr, ResOpenMode mode, bool /*auxinfo*/)
+bool ResWriteAt(int fd, long offset, const void *buff, long size)
 {
-	short  		filenum, fd;
-	FInfo			fi;
-	short			perm;
-	short			numTypes, numRes;
-	short			ti, ri;
-	ResType		aResType;
-	Handle		resHdl;
-	short			resID;
-	Str255		resName;
+	return fd >= 0 && lseek(fd, offset, SEEK_SET) == offset && write(fd, buff, size) == size;
+}
 
-	//	If any mode but create, open along datapath.  If can't open,
-	//	return error except if mode 2 (edit/create), in which case
-	//	drop thru to create case by faking mode 3.
+static void PutLE(uchar *p, ulong value, int bytes)
+{
+	for (; bytes > 0; bytes--, value >>= 8)
+		*p++ = value;
+}
 
-	if (mode != ROM_CREATE)
-	{
-		fd = FSpGetFInfo(specPtr, &fi);					// See if file exists
-		if (fd != noErr)											// If not,
+//	---------------------------------------------------------
+//		OPENING
+//	---------------------------------------------------------
+//
+//	ResAddPath() adds a directory to the search path.
+
+void ResAddPath(const char *path)
+{
+	char *p;
+
+	if (numResPaths == MAX_RESPATHS || strlen(path) > MAX_PATHLEN / 2 ||
+		(p = (char *)malloc(strlen(path) + 1)) == NULL)
 		{
-			if (mode == ROM_EDITCREATE)				// If this mode, drop through
-				mode = ROM_CREATE;							// to create the file.
-			else
+		DebugStr("ResAddPath: can't add path");
+		return;
+		}
+	strcpy(p, path);
+	resPath[numResPaths++] = p;
+}
+
+int ResOpenOnPath(const char *name, int flags)
+{
+	char full[MAX_PATHLEN];
+	const char *dir;
+	int fd, i;
+	size_t len;
+
+	fd = open(name, flags);
+	for (i = 0; fd < 0 && i < numResPaths; i++)
+		{
+		dir = resPath[i];
+		len = strlen(dir);
+		if (len + strlen(name) + 2 > sizeof(full))
+			continue;
+		strcpy(full, dir);
+		if (len > 0 && dir[len - 1] != '/' && dir[len - 1] != ':')
+			strcat(full, "/");
+		strcat(full, name);
+		fd = open(full, flags);
+		}
+	return(fd);
+}
+
+//	ReadDir() makes the resources in a file known.
+//
+//	Returns: 0, or -2 bad format, -3 no memory
+
+static int ReadDir(short filenum)
+{
+	ResFile *prf = &resFile[filenum];
+	ResDirEntry entry;
+	ResDesc *prd;
+	uchar header[RES_HEADER_SIZE], dirHeader[RES_DIRHEADER_SIZE], *pdir, *p;
+	long dirOffset, offset, i, n;
+
+	if (!ResReadAt(prf->fd, 0, header, sizeof(header)) ||
+		memcmp(header, resFileSignature, sizeof(resFileSignature)) != 0)
+		return(-2);
+	dirOffset = port_le32(header + RES_DIROFFSET_POS);
+	if (!ResReadAt(prf->fd, dirOffset, dirHeader, sizeof(dirHeader)))
+		return(-2);
+	n = port_le16(dirHeader);
+	offset = port_le32(dirHeader + 2);
+
+	pdir = (uchar *)ResMalloc(n * RES_DIRENTRY_SIZE + 1);
+	if (pdir == NULL)
+		return(-3);
+	if (!ResReadAt(prf->fd, dirOffset + RES_DIRHEADER_SIZE, pdir, n * RES_DIRENTRY_SIZE))
+		{
+		DisposePtr((Ptr)pdir);
+		return(-2);
+		}
+
+	prf->dataOffset = offset;
+	if (prf->edit)
+		{
+		prf->numAllocDir = (n + DEFAULT_RES_GROWDIRENTRIES) & ~(DEFAULT_RES_GROWDIRENTRIES - 1L);
+		prf->pdir = (ResDirEntry *)ResMalloc(prf->numAllocDir * sizeof(ResDirEntry));
+		if (prf->pdir == NULL)
 			{
-				DebugStr("ResOpenResFile: can't open file.\n");
-				return(-2);
+			DisposePtr((Ptr)pdir);
+			return(-3);
+			}
+		prf->numEntries = n;
+		}
+
+	for (i = 0, p = pdir; i < n; i++, p += RES_DIRENTRY_SIZE)
+		{
+		entry.id = port_le16(p);
+		entry.size = port_le24(p + 2);
+		entry.flags = p[5];
+		entry.csize = port_le24(p + 6);
+		entry.type = p[9];
+		if (prf->edit)
+			{
+			prf->pdir[i] = entry;
+			if (entry.id == 0)
+				prf->needsPack = TRUE;
+			}
+
+//	A resource in a new file replaces one with the same id in another file
+
+		if (entry.id >= ID_MIN)
+			{
+			ResExtendDesc(entry.id);
+			if (ResInUse(entry.id))
+				ResDelete(entry.id);
+			prd = RESDESC(entry.id);
+			prd->offset = offset;
+			prd->size = entry.size;
+			prd->csize = entry.csize;
+			prd->filenum = filenum;
+			prd->flags = entry.flags;
+			prd->type = entry.type;
+			}
+		offset = RES_OFFSET_ALIGN(offset + entry.csize);
+		}
+	prf->currDataOffset = offset;
+
+//	Load the ones that want to be loaded right away
+
+	for (i = 0, p = pdir; i < n; i++, p += RES_DIRENTRY_SIZE)
+		if ((p[5] & RDF_LOADONOPEN) && port_le16(p) >= ID_MIN)
+			ResGet(port_le16(p));
+
+	DisposePtr((Ptr)pdir);
+	return(0);
+}
+
+//	---------------------------------------------------------
+//
+//	ResOpenResFile() opens a resource file.
+//
+//	Returns: file number, or -1 can't open, -2 bad format, -3 no memory
+
+short ResOpenResFile(const char *name, ResOpenMode mode, bool auxinfo)
+{
+	ResFile *prf;
+	short filenum;
+	int err;
+	bool create = (mode == ROM_CREATE);
+
+	for (filenum = 0; filenum <= MAX_RESFILENUM; filenum++)
+		if (resFile[filenum].fd < 0)
+			break;
+	if (filenum > MAX_RESFILENUM)
+		{
+		DebugStr("ResOpenResFile: too many files open");
+		return(-1);
+		}
+
+	prf = &resFile[filenum];
+	LG_memset(prf, 0, sizeof(*prf));
+	prf->edit = (mode != ROM_READ);
+	prf->fd = create ? -1 : ResOpenOnPath(name, prf->edit ? O_RDWR : O_RDONLY);
+	if (prf->fd < 0 && mode == ROM_EDITCREATE)
+		create = TRUE;
+	if (create)
+		prf->fd = open(name, O_RDWR | O_CREAT | O_TRUNC, 0666);
+	if (prf->fd < 0)
+		return(-1);
+
+	if (!create)
+		{
+		err = ReadDir(filenum);
+		if (err < 0)
+			{
+			prf->edit = FALSE;			// leave the file as it was
+			ResCloseFile(filenum);
+			return(err);
 			}
 		}
-	}
-		
-	//	If create mode, or edit/create failed, try to create the file.
-
-	if (mode == ROM_CREATE)
-	{
-		// If the file already exists, delete it.
-		fd = FSpGetFInfo(specPtr, &fi);
-		if (fd == noErr)
-			FSpDelete(specPtr);
-		
-		// Create the file.
-		FSpCreateResFile(specPtr, 'Shok', 'Sgam', nil);
-		fd = ResError();
-		if (fd != 0)
-		{
-			DebugStr("ResOpenResFile: Can't create file.\n");
-			return(-2);
-		}
-	}
-
-	// Finally, open the thang.
-	
-	if (mode == ROM_READ)
-		perm = fsRdPerm;
 	else
-		perm = fsRdWrPerm;
-	filenum = FSpOpenResFile(specPtr, perm);
-	if (filenum == -1)
-	{
-		DebugStr("ResOpenResFile: Can't open file.\n");
-		return(-2);
-	}
-	
-	// Read in resource map info into the array of resource descriptions
-
-	numTypes =  Count1Types();
-	for (ti = 1; ti <= numTypes; ti++)
-	{
-		Get1IndType(&aResType, ti);
-		
-		numRes = Count1Resources(aResType);
-		SetResLoad(false);
-		for (ri = 1; ri <= numRes; ri++)
 		{
-			resHdl = Get1IndResource(aResType, ri);
-			GetResInfo(resHdl, &resID, &aResType, resName);
-			
-			AddResDesc(resHdl, resID, aResType, filenum, resName[1]);
+		uchar header[RES_HEADER_SIZE];
+
+		LG_memset(header, 0, sizeof(header));
+		LG_memcpy(header, resFileSignature, sizeof(resFileSignature));
+		header[RES_COMMENT_POS] = 26;
+		prf->pdir = (ResDirEntry *)ResMalloc(DEFAULT_RES_GROWDIRENTRIES * sizeof(ResDirEntry));
+		if (prf->pdir == NULL || !ResWriteAt(prf->fd, 0, header, sizeof(header)))
+			{
+			err = prf->pdir == NULL ? -3 : -1;
+			prf->edit = FALSE;
+			ResCloseFile(filenum);
+			return(err);
+			}
+		prf->numAllocDir = DEFAULT_RES_GROWDIRENTRIES;
+		prf->dataOffset = prf->currDataOffset = RES_HEADER_SIZE;
 		}
-		SetResLoad(true);
-	}
-	
 	return(filenum);
 }
 
 //	---------------------------------------------------------
-//  Add a resource description
+//		CLOSING
 //	---------------------------------------------------------
-void AddResDesc(Handle resHdl, short resID, ResType macResType, short filenum, char cFlag)
+
+static bool WriteDir(ResFile *prf)
 {
-	Id				id = resID;
-	ResDesc 	*prd;
-	uchar		ind;
-	uchar		flags = 0;
+	uchar *buff, *p;
+	uchar offset[4];
+	ResDirEntry *pe;
+	long i, size;
+	bool ok;
 
-	ResExtendDesc(id);								// Grow table if need to
-
-//	If already a resource at this id, warning
-//
-//	Spew(DSRC_RES_Read, ("ResProcDirEntry: reading entry for id $%x\n",
-//		pDirEntry->id));
-
-	prd = RESDESC(id);
-	if (prd->hdl)
-	{
-		DebugStr("AddResDesc: RESOURCE ID COLLISION AT ID ?!!\n");
-//		CUMSTATS(pDirEntry->id,numOverwrites);
-		ResDelete(id);
-	}
-
-	// Set the flags based on the cFlag character.
-	
-	switch (cFlag)
-	{
-		case 'c':
-			flags = RDF_COMPOUND;
-			break;
-		case 'z':
-			flags = RDF_LZW;
-			break;
-		case 'x':
-			flags = RDF_COMPOUND | RDF_LZW;
-			break;
-	}	
-
-	for (ind = 0; ind < NUM_RESTYPENAMES; ind++)	// Find associated Shock type.
-		if (resMacTypes[ind] == macResType)
-			break;
-	
-	prd->hdl = resHdl;								// Fill in resource descriptor
-	prd->filenum = filenum;
-	prd->lock = 0;
-	prd->flags = flags;
-	prd->type = ind;
-
-//	If loadonopen flag set, load resource
-/*
-	if (pDirEntry->flags & RDF_LOADONOPEN)
+	size = RES_DIRHEADER_SIZE + prf->numEntries * RES_DIRENTRY_SIZE;
+	buff = (uchar *)ResMalloc(size);
+	if (buff == NULL)
+		return FALSE;
+	PutLE(buff, prf->numEntries, 2);
+	PutLE(buff + 2, prf->dataOffset, 4);
+	p = buff + RES_DIRHEADER_SIZE;
+	for (i = 0, pe = prf->pdir; i < prf->numEntries; i++, pe++, p += RES_DIRENTRY_SIZE)
 		{
-		currOffset = tell(resFile[filenum].fd);
-		ResLoadResource(pDirEntry->id);
-		ResAddToTail(prd);
-		lseek(resFile[filenum].fd, currOffset, SEEK_SET);
+		PutLE(p, pe->id, 2);
+		PutLE(p + 2, pe->size, 3);
+		p[5] = pe->flags;
+		PutLE(p + 6, pe->csize, 3);
+		p[9] = pe->type;
 		}
-*/
+	PutLE(offset, prf->currDataOffset, 4);
+	ok = ResWriteAt(prf->fd, prf->currDataOffset, buff, size) &&
+		ResWriteAt(prf->fd, RES_DIROFFSET_POS, offset, sizeof(offset));
+	DisposePtr((Ptr)buff);
+	return ok;
 }
 
-//	---------------------------------------------------------
-//
-//	ResCloseFile() closes an open resource file.
-//
-//		filenum = file number used when opening file
-//	---------------------------------------------------------
-//  For Mac version:  Real simple.  See notes in code.
+//	ResCloseFile() writes the directory if the file was open for writing,
+//	forgets all resources in the file, and closes it.
 
 void ResCloseFile(short filenum)
 {
-	Id 			id;
-	ResDesc	*prd;
+	ResFile *prf;
+	long id;
 
-	CloseResFile(filenum);
-	
-	// Since CloseResFile free all the resource handles associated with that
-	// file, all we have to do is zero the refs in our ResDesc array for the
-	// associated file.
-	
-	for (id = ID_MIN; id <= resDescMax; id++)
-	{
-		prd = RESDESC(id);
-		if (prd->filenum == filenum)
-			LG_memset(prd, 0, sizeof(ResDesc));
-	}
-/*
-//	Make sure file is open
-
-	if (resFile[filenum].fd < 0)
+	if (filenum < 0 || filenum > MAX_RESFILENUM || resFile[filenum].fd < 0)
 		{
-		Warning(("ResCloseFile: filenum %d not in use\n"));
+		DebugStr("ResCloseFile: file isn't open");
 		return;
 		}
+	prf = &resFile[filenum];
 
-//	If file being created, flush it
-
-	Spew(DSRC_RES_General, ("ResCloseFile: closing %d\n", filenum));
-
-	if (resFile[filenum].pedit)
+	if (prf->edit)
 		{
-		ResWriteDir(filenum);
-		ResWriteHeader(filenum);
+		if (prf->needsPack)
+			ResPack(filenum);
+		if (!WriteDir(prf))
+			DebugStr("ResCloseFile: can't write directory");
 		}
 
-//	Scan object list, delete any blocks associated with this file
-
 	for (id = ID_MIN; id <= resDescMax; id++)
-		{
-		if (ResInUse(id) && (ResFilenum(id) == filenum))
+		if (ResInUse(id) && ResFilenum(id) == filenum)
 			ResDelete(id);
-		}
 
-//	Free up memory
-
-	if (resFile[filenum].pedit)
-		{
-		if (resFile[filenum].pedit->pdir)
-			Free(resFile[filenum].pedit->pdir);
-		Free(resFile[filenum].pedit);
-		}
-
-//	Close file
-
-	close(resFile[filenum].fd);
-	resFile[filenum].fd = -1;
-*/
+	if (prf->pdir != NULL)
+		DisposePtr((Ptr)prf->pdir);
+	prf->pdir = NULL;
+	close(prf->fd);
+	prf->fd = -1;
 }
-
-/*
-//	---------------------------------------------------------
-//  For Mac version, this function builds a resource table for the file and writes
-//  it out as a 'hTbl' resource.
-//	---------------------------------------------------------
-void ResWriteDir(short filenum)
-{
-	Id 					id;
-	short				numRes;
-	ResDesc			*prd;
-	Handle			tableHdl;
-	ResDirEntry	*rdePtr;
-
-	// Find out how many resources to place in the table.
-	for (numRes = 0, id = ID_MIN; id <= resDescMax; id++)
-	{
-		prd = RESDESC(id);
-		if (prd->filenum == filenum)
-			numRes++;
-	}
-
-	// Fill in the table and write it out.	
-	tableHdl = NewHandle(numRes * sizeof(ResDirEntry));
-	HLock(tableHdl);
-	rdePtr = (ResDirEntry *)*tableHdl;
-	for (id = ID_MIN; id <= resDescMax; id++)
-	{
-		prd = RESDESC(id);
-		if (prd->filenum == filenum)
-		{
-			rdePtr->id = id;
-			rdePtr->flags = prd->flags;
-			rdePtr->type = prd->type;
-			
-			rdePtr++;
-		}
-	}
-	HUnlock(tableHdl);
-	AddResource(tableHdl, 'hTbl', 128, "Res Table");
-	WriteResource(tableHdl);
-	ReleaseResource(tableHdl);
-}
-
-//	--------------------------------------------------------------
-//		INTERNAL ROUTINES
-//	---------------------------------------------------------
-//
-//	ResFindFreeFilenum() finds free file number
-
-int ResFindFreeFilenum()
-{
-	int filenum;
-
-	for (filenum = 0; filenum <= MAX_RESFILENUM; filenum++)
-		{
-		if (resFile[filenum].fd < 0)
-			return(filenum);
-		}
-	return(-1);
-}
-
-//	----------------------------------------------------------
-//
-//	ResReadDirEntries() reads in entries in a directory.
-//		(file seek should be set to 1st directory entry)
-//
-//		filenum  = file number
-//		pDirHead = ptr to directory header
-
-void ResReadDirEntries(int filenum, ResDirHeader *pDirHead)
-{
-#define NUM_DIRENTRY_BLOCK 64		// (12 bytes each)
-	int entry,fd;
-	long dataOffset;
-	ResDirEntry *pDirEntry;
-	ResDirEntry dirEntries[NUM_DIRENTRY_BLOCK];
-
-//	Set up
-
-	Spew(DSRC_RES_Read,
-		("ResReadDirEntries: scanning directory, filenum %d\n", filenum));
-
-	pDirEntry = &dirEntries[NUM_DIRENTRY_BLOCK];		// no dir entries read
-	dataOffset = pDirHead->dataOffset;					// mark starting offset
-	fd = resFile[filenum].fd;
-
-//	Scan directory:
-
-	for (entry = 0; entry < pDirHead->numEntries; entry++)
-		{
-
-//	If reached end of local directory buffer, refill it
-
-		if (pDirEntry >= &dirEntries[NUM_DIRENTRY_BLOCK])
-			{
-			read(fd, dirEntries, sizeof(ResDirEntry) * NUM_DIRENTRY_BLOCK);
-			pDirEntry = &dirEntries[0];
-			}
-
-//	Process entry
-
-		ResProcDirEntry(pDirEntry, filenum, dataOffset);
-
-//	Advance file offset and get next
-
-		dataOffset = RES_OFFSET_ALIGN(dataOffset + pDirEntry->csize);
-		pDirEntry++;
-		}
-}
-
-//	-----------------------------------------------------------
-//
-//	ResProcDirEntry() processes directory entry, sets res desc.
-//
-//		pDirEntry  = ptr to directory entry
-//		filenum    = file number
-//		dataOffset = offset in file where data lives
-
-void ResProcDirEntry(ResDirEntry *pDirEntry, int filenum, long dataOffset)
-{
-	ResDesc *prd;
-	long currOffset;
-
-//	Grow table if need to
-
-	ResExtendDesc(pDirEntry->id);
-
-//	If already a resource at this id, warning
-
-	Spew(DSRC_RES_Read, ("ResProcDirEntry: reading entry for id $%x\n",
-		pDirEntry->id));
-
-	prd = RESDESC(pDirEntry->id);
-	if (prd->ptr)
-		{
-      Warning(("RESOURCE ID COLLISION AT ID %x!!\n",pDirEntry->id));
-		CUMSTATS(pDirEntry->id,numOverwrites);
-		ResDelete(pDirEntry->id);
-		}
-
-//	Fill in resource descriptor
-
-	prd->ptr = NULL;
-	prd->size = pDirEntry->size;
-	prd->filenum = filenum;
-	prd->lock = 0;
-	prd->offset = RES_OFFSET_REAL2DESC(dataOffset);
-	prd->flags = pDirEntry->flags;
-	prd->type = pDirEntry->type;
-	prd->next = 0;
-	prd->prev = 0;
-
-//	If loadonopen flag set, load resource
-
-	if (pDirEntry->flags & RDF_LOADONOPEN)
-		{
-		currOffset = tell(resFile[filenum].fd);
-		ResLoadResource(pDirEntry->id);
-		ResAddToTail(prd);
-		lseek(resFile[filenum].fd, currOffset, SEEK_SET);
-		}
-}
-
-//	--------------------------------------------------------------
-//
-//	ResReadEditInfo() reads edit info from file.
-
-void ResReadEditInfo(ResFile *prf)
-{
-	ResEditInfo *pedit = prf->pedit;
-
-//	Init flags to no autopack or anything else
-
-	pedit->flags = 0;
-
-//	Seek to start of file, read in header
-
-	lseek(prf->fd, 0L, SEEK_SET);
-	read(prf->fd, &pedit->hdr, sizeof(pedit->hdr));
-
-//	Set no directory (yet, anyway)
-
-	pedit->pdir = NULL;
-	pedit->numAllocDir = 0;
-	pedit->currDataOffset = 0L;
-}
-
-//	---------------------------------------------------------------
-//
-//	ResReadDir() reads directory for a file.
-
-void ResReadDir(ResFile *prf, int filenum)
-{
-	ResEditInfo *pedit;
-	ResFileHeader *phead;
-	ResDirHeader *pdir;
-	ResDirEntry *pDirEntry;
-	ResDirHeader dirHead;
-
-//	Read directory header
-
-	pedit = prf->pedit;
-	phead = &pedit->hdr;
-	lseek(prf->fd, phead->dirOffset, SEEK_SET);
-	read(prf->fd, &dirHead, sizeof(ResDirHeader));
-
-//	Allocate space for directory, copy directory header into it
-
-	pedit->numAllocDir =
-		(dirHead.numEntries + DEFAULT_RES_GROWDIRENTRIES) &
-		~(DEFAULT_RES_GROWDIRENTRIES - 1);
-	pdir = pedit->pdir = Malloc(sizeof(ResDirHeader) +
-		(sizeof(ResDirEntry) * pedit->numAllocDir));
-	*pdir = dirHead;
-
-//	Read in directory into allocated space (past header)
-
-	read(prf->fd, RESFILE_DIRENTRY(pdir,0),
-		dirHead.numEntries * sizeof(ResDirEntry));
-
-//	Scan directory, setting resource descriptors & counting data bytes
-
-	pedit->currDataOffset = pdir->dataOffset;
-
-	RESFILE_FORALLINDIR(pdir, pDirEntry)
-		{
-		if (pDirEntry->id == 0)
-			pedit->flags |= RFF_NEEDSPACK;
-		else
-			ResProcDirEntry(pDirEntry, filenum, pedit->currDataOffset);
-		pedit->currDataOffset =
-			RES_OFFSET_ALIGN(pedit->currDataOffset + pDirEntry->csize);
-		}
-
-//	Seek to current data location
-
-	lseek(prf->fd, pedit->currDataOffset, SEEK_SET);
-}
-
-//	--------------------------------------------------------------
-//
-//	ResCreateEditInfo() creates new empty edit info.
-
-void ResCreateEditInfo(ResFile *prf, int filenum)
-{
-	ResEditInfo *pedit = prf->pedit;
-
-	pedit->flags = RFF_AUTOPACK;
-	memcpy(pedit->hdr.signature, resFileSignature, sizeof(resFileSignature));
-	ResSetComment(filenum, "");
-	memset(pedit->hdr.reserved, 0, sizeof(pedit->hdr.reserved));
-}
-
-//	--------------------------------------------------------------
-//
-//	ResCreateDir() creates empty dir.
-
-void ResCreateDir(ResFile *prf)
-{
-	ResEditInfo *pedit = prf->pedit;
-
-	pedit->hdr.dirOffset = 0;
-	pedit->numAllocDir = DEFAULT_RES_GROWDIRENTRIES;
-	pedit->pdir = Malloc(sizeof(ResDirHeader) +
-		(sizeof(ResDirEntry) * pedit->numAllocDir));
-	pedit->pdir->numEntries = 0;
-	pedit->currDataOffset = pedit->pdir->dataOffset = sizeof(ResFileHeader);
-	lseek(prf->fd, pedit->currDataOffset, SEEK_SET);
-}
-
-//	-------------------------------------------------------------
-//
-//	ResWriteDir() writes directory to resource file.
-
-void ResWriteDir(int filenum)
-{
-	ResFile *prf;
-
-	DBG(DSRC_RES_ChkIdRef, {if (resFile[filenum].pedit == NULL) { \
-		Warning(("ResWriteDir: file %d not open for writing\n", filenum)); \
-		return;}});
-
-	Spew(DSRC_RES_Write, ("ResWriteDir: writing directory for filenum %d\n",
-		filenum));
-
-	prf = &resFile[filenum];
-	lseek(prf->fd, prf->pedit->currDataOffset, SEEK_SET);
-	write(prf->fd, prf->pedit->pdir, sizeof(ResDirHeader) +
-		(prf->pedit->pdir->numEntries * sizeof(ResDirEntry)));
-}
-
-//	--------------------------------------------------------
-//
-//	ResWriteHeader() writes header to resource file.
-
-void ResWriteHeader(int filenum)
-{
-	ResFile *prf;
-
-	DBG(DSRC_RES_ChkIdRef, {if (resFile[filenum].pedit == NULL) { \
-		Warning(("ResWriteHeader: file %d not open for writing\n", filenum)); \
-		return;}});
-
-	Spew(DSRC_RES_Write, ("ResWriteHeader: writing header for filenum %d\n",
-		filenum));
-
-	prf = &resFile[filenum];
-	prf->pedit->hdr.dirOffset = prf->pedit->currDataOffset;
-
-	lseek(prf->fd, 0L, SEEK_SET);
-	write(prf->fd, &prf->pedit->hdr, sizeof(ResFileHeader));
-}
-*/

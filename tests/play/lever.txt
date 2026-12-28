@@ -1,0 +1,28 @@
+# From a save in front of it (SHOCK_LEVER_SAVES): the lever of the conversion chamber, pulled twice by mouse.
+# Its two voices are heard to the end while the view stays the same, by the real clock.
+rate 1
+run 5
+shot g1
+mouse 158 83 0
+run 2
+mouse 158 83 1
+run 1
+mouse 158 83 0
+run 1
+mouse 158 83 1
+run 1
+mouse 158 83 0
+seconds 3
+seconds 14
+gaps
+mouse 158 83 1
+run 1
+mouse 158 83 0
+run 1
+mouse 158 83 1
+run 1
+mouse 158 83 0
+seconds 3
+seconds 14
+gaps
+quit

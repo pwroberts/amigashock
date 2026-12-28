@@ -1,0 +1,39 @@
+# Starts a new game from the main menu.
+run 30
+press downkey
+run 5
+press enter
+run 10
+press p
+run 1
+press a
+run 1
+press u
+run 1
+press l
+run 1
+press enter
+run 5
+shot m4
+press downkey
+run 2
+press downkey
+run 2
+press downkey
+run 2
+press downkey
+run 3
+shot m1
+press enter
+run 30
+where
+shot m5
+press space
+run 5
+shot m2
+down upkey
+run 60
+up upkey
+where
+shot m6
+quit

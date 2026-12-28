@@ -641,7 +641,7 @@ void amap_draw(curAMap *amptr, int expose)
 //   mprintf("Zero at %d %d...\n",zeroscrx,zeroscry);
 
    if (expose)
-      gr_clear(0xFF);
+      gr_clear(0);
    static_drw=0;
    if (amptr->flags&AMAP_SHOW_ALL)
       static_drw|=DRAW_MASK_FULL|DRAW_MASK_TERR;
@@ -966,7 +966,7 @@ void *amap_deal_with_map_click(curAMap *amptr, int *x, int *y)
    datum=amap_loc_note_check(amptr,x,y,&todo);
    switch (todo)
    {
-   case AMAP_NO_NOTE:   amptr->note_obj=NULL; return datum;
+   case AMAP_NO_NOTE:   amptr->note_obj=OBJ_NULL; return datum;
    case AMAP_HAVE_NOTE: amptr->note_obj=(int)datum; return AMAP_NOTE_HACK_PTR;
 	}
 //   case AMAP_OFF_MAP:   return NULL;
@@ -1023,7 +1023,7 @@ void amap_str_delete(char *toast_str)
    int del_len=strlen(toast_str)+1;        // how much to delete
    char *s=toast_str+del_len;              // beginning of real data
    int recompact_len=amap_str_ptr-s;       // how much to copy around
-   if (s==amap_str_ptr)
+   if (s>=amap_str_ptr)                    // also for one that hasn't been grabbed yet
       amap_str_ptr=toast_str;              // we are freeing the last created string
    else
    {

@@ -35,7 +35,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "fix.h"
 
-static void fixgetab(char *p, short fracshift, short *a, short *b, short *sign);
+static void fixgetab(char *p, int fracshift, int *a, int *b, int *sign);
 
 //	----------------------------------------------------------
 //		CONVERSION ROUTINES
@@ -45,7 +45,7 @@ static void fixgetab(char *p, short fracshift, short *a, short *b, short *sign);
 
 fix atofix(char *p)
 {
-	short a, b, sign;
+	int a, b, sign;
 
 	fixgetab(p, 16, &a, &b, &sign);
 	return(sign*fix_make(a,b));
@@ -70,9 +70,9 @@ fix24 atofix24(char *p)
 //
 //	fixgetab() gets integer and fractional part from ascii buffer
 
-static void fixgetab(char *p, short fracshift, short *a, short *b, short *sign)
+static void fixgetab(char *p, int fracshift, int *a, int *b, int *sign)
 {
-	short divis;
+	int divis;
 
 //	sign is +1 or -1
 

@@ -70,9 +70,18 @@ void gr_set_gamma_pal (int start, int n, fix gamma)
 {
   int i;
  
+  /* fix_pow is slow and there are only 256 different values */
+  static uchar corrected[256];
+  static fix last_gamma = -1;
+
+  if (gamma != last_gamma)
+    for (i=0;i<256;++i)
+      corrected[i] = (uchar)fix_rint(fix_pow(fix_make(i,0)/255,gamma)*255);
+  last_gamma = gamma;
+
   /* set gamma corrected values from grd_pal into tmp buf */
   for (i=start*3;i<3*(start+n);++i) 
-    tmp_pal[i] = (uchar)fix_rint(fix_pow(fix_make(grd_pal[i],0)/255,gamma)*255);
+    tmp_pal[i] = corrected[grd_pal[i]];
 
   /* write tmp buf into hardware */
   gr_set_screen_pal (0, 256, tmp_pal);

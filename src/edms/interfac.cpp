@@ -28,7 +28,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "edms_int.h"
 #include "idof.h"
 
-#pragma require_prototypes off			// Added by KC for this file for Mac version.
 
 #ifdef EDMS_SHIPPABLE
 //#include "mout.h"
@@ -53,20 +52,6 @@ void	( *EDMS_object_collision )( physics_handle caller, physics_handle victim, i
    	( *EDMS_autodestruct )( physics_handle caller ) = NULL,
    	( *EDMS_off_playfield )( physics_handle caller ) = NULL,
    	( *EDMS_sleepy_snoozy )( physics_handle caller ) = NULL;
-
-//	Robots...
-//	---------
-typedef struct
-{
-   fix	mass,
-      	size,
-      	hardness,
-      	pep,
-      	gravity;
-   int	cyber_space;
-
-} Robot;
-
 
 //	Conversions...
 //	==============
@@ -382,7 +367,8 @@ void	EDMS_obey_collisions( physics_handle ph1 )
 	if (ph1 > -1)
    {
 		on1 = ph2on[ph1];
-		reset_collisions( on1 );
+		if (on1 > -1)		// its object may be gone
+			reset_collisions( on1 );
 	}
 }
 

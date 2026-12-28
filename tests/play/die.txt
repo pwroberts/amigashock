@@ -1,0 +1,23 @@
+# Dies where a machine brings the player back, dies for good, then loads a game from the menu.
+rate 10
+run 5
+hurt 250
+run 10
+shot die1
+run 60
+shot die2
+run 100
+shot die3
+where
+hurt 250
+run 40
+shot die4
+run 150
+shot die5
+press esc
+run 20
+shot die6
+run 100
+shot die7
+where
+quit

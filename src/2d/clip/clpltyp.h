@@ -35,7 +35,7 @@ typedef
    int (*grt_line_clip_fill_v) (long, long, grs_vertex *, grs_vertex *);
 
 typedef
-   int (*grt_line_clip_fill_xy) (short, short, short, long, long);
+   int (*grt_line_clip_fill_xy) (short, short, short, long, longptr);
 
 extern grt_line_clip_fill *grd_line_clip_fill_vector;
 

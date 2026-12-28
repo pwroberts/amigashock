@@ -102,7 +102,6 @@ void mfd_language_change(void);
 void mfd_set_slot(ubyte mfd_id, ubyte newSlot, bool OnOff);
 void mfd_draw_all_buttons(ubyte mfd_id);
 errtype mfd_update_screen_mode();
-errtype mfd_clear_all();
 void mfd_change_fullscreen(bool on);
 
 void mfd_clear_func(ubyte func_id);
@@ -324,36 +323,13 @@ void screen_init_mfd(bool fullscrn)
    return;
 }
 
-#ifdef SVGA_SUPPORT
 errtype mfd_update_screen_mode()
 {
-   if (convert_use_mode == 0)
-   {
-      gr_init_canvas(&_offscreen_mfd, mfd_canvas_bits, BMT_FLAT8, MFD_VIEW_WID, MFD_VIEW_HGT);
-      gr_init_canvas(&_fullscreen_mfd,mfd_background.bits, BMT_FLAT8, MFD_VIEW_WID, MFD_VIEW_HGT);
-   }
-   else
-   {
-      gr_init_canvas(&_offscreen_mfd, mfd_canvas_bits, BMT_FLAT8, 148, 137);
-      gr_init_canvas(&_fullscreen_mfd,mfd_background.bits, BMT_FLAT8, 148, 137);
-   }
+   gr_init_canvas(&_offscreen_mfd, mfd_canvas_bits, BMT_FLAT8, MFD_VIEW_WID, MFD_VIEW_HGT);
+   gr_init_canvas(&_fullscreen_mfd,mfd_background.bits, BMT_FLAT8, MFD_VIEW_WID, MFD_VIEW_HGT);
    return(OK);
 }
 
-errtype mfd_clear_all()
-{
-   if (full_game_3d)
-   {
-      gr_push_canvas(&_offscreen_mfd);
-      gr_clear(0);
-      gr_pop_canvas();
-      gr_push_canvas(&_fullscreen_mfd);
-      gr_clear(0);
-      gr_pop_canvas();
-   }
-   return(OK);
-}
-#endif
 
 
 // ---------------------------------------------
@@ -392,19 +368,17 @@ void mfd_change_fullscreen(bool on)
 void keyboard_init_mfd()
 {
    extern void install_keypad_hotkeys(void);
-/* KLC leave out F-keys and char codes.
 
-   hotkey_add(KEY_F1, DEMO_CONTEXT,mfd_button_callback_kb,(void*)0);
-   hotkey_add(KEY_F2, DEMO_CONTEXT,mfd_button_callback_kb,(void*)1);
-   hotkey_add(KEY_F3, DEMO_CONTEXT,mfd_button_callback_kb,(void*)2);
-   hotkey_add(KEY_F4, DEMO_CONTEXT,mfd_button_callback_kb,(void*)3);
-   hotkey_add(KEY_F5, DEMO_CONTEXT,mfd_button_callback_kb,(void*)4);
-   hotkey_add(KEY_F6, DEMO_CONTEXT,mfd_button_callback_kb,(void*)5);
-   hotkey_add(KEY_F7, DEMO_CONTEXT,mfd_button_callback_kb,(void*)6);
-   hotkey_add(KEY_F8, DEMO_CONTEXT,mfd_button_callback_kb,(void*)7);
-   hotkey_add(KEY_F9, DEMO_CONTEXT,mfd_button_callback_kb,(void*)8);
-   hotkey_add(KEY_F10,DEMO_CONTEXT,mfd_button_callback_kb,(void*)9);
-*/
+   hotkey_add(KEY_F1|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)0);
+   hotkey_add(KEY_F2|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)1);
+   hotkey_add(KEY_F3|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)2);
+   hotkey_add(KEY_F4|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)3);
+   hotkey_add(KEY_F5|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)4);
+   hotkey_add(KEY_F6|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)5);
+   hotkey_add(KEY_F7|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)6);
+   hotkey_add(KEY_F8|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)7);
+   hotkey_add(KEY_F9|KB_FLAG_DOWN, DEMO_CONTEXT,mfd_button_callback_kb,(void*)8);
+   hotkey_add(KEY_F10|KB_FLAG_DOWN,DEMO_CONTEXT,mfd_button_callback_kb,(void*)9);
    install_keypad_hotkeys();
 }
 
@@ -1387,12 +1361,7 @@ void mfd_draw_button(ubyte mfd_id, ubyte b)
       if (mfd_index(m->id) == b) gr_set_fcolor((long)MFD_BTTN_SELECT); // current
 
       uiHideMouse(&r);
-//KLC - chg for new art      ss_rect(r.ul.x, r.ul.y, r.lr.x-2, r.lr.y-2);
-{
-	short		bx = (mfd_id == 0) ? 3 : 629;
-	short		by = 333 + (b*26);
-	gr_rect(bx, by, bx+6, by+17);
-}
+      ss_rect(r.ul.x, r.ul.y, r.lr.x-2, r.lr.y-2);
 #ifdef SVGA_SUPPORT
       gr2ss_override = old_over;
 #endif
@@ -1406,9 +1375,9 @@ void mfd_draw_button(ubyte mfd_id, ubyte b)
 //
 // Draws an MFD's panel of buttons, and their associated background art as well
 
-#define MFD_PANEL_Y           326
+#define MFD_PANEL_Y           136
 #define MFD_LEFT_PANEL_X      1
-#define MFD_RIGHT_PANEL_X     627
+#define MFD_RIGHT_PANEL_X     314
 
 void mfd_draw_button_panel(ubyte mfd_id)
 {

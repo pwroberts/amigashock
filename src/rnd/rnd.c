@@ -136,7 +136,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #if defined(PORTABLE_C)
 
-ulong high_umpy(ulong a, ulong b);					//  Code in RndAsm.s
+static ulong high_umpy(ulong a, ulong b)
+{
+	return(fix_mul_wide_u(a, b).hi);
+}
 
 #else
 ulong high_umpy(ulong a, ulong b);					// Proto

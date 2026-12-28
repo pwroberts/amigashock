@@ -56,7 +56,7 @@ errtype array_grow(Array *a, int size)
    LG_memcpy(tmpvec,a->vec,a->vecsize*a->elemsize);
    tmplist = (int *)NewPtr(size*sizeof(int));
    if (tmplist == NULL) return ERR_NOMEM;
-   LG_memcpy(tmplist,a->vec,a->vecsize*sizeof(int));
+   LG_memcpy(tmplist,a->freevec,a->vecsize*sizeof(int));
    DisposePtr((Ptr)a->vec);
    DisposePtr((Ptr)a->freevec);
    a->vecsize = size;

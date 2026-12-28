@@ -68,13 +68,6 @@ uchar *l_clut_68K;
 ulong	l_wlog_68K;
 ulong	l_mask_68K;
 
-extern "C"
-{
-int Handle_LinClut_Loop_PPC(fix u, fix v, fix du, fix dv, fix dx,
-														grs_tmap_loop_info *tli, uchar *start_pdest, uchar *t_bits, long gr_row, uchar *t_clut,
-														uchar	t_wlog, ulong t_mask);
-}
-/*
 int Handle_LinClut_Loop_C(fix u, fix v, fix du, fix dv, fix dx,
 													grs_tmap_loop_info *tli, uchar *start_pdest, uchar *t_bits, long gr_row, uchar *t_clut,
 													uchar	t_wlog, ulong t_mask)
@@ -92,12 +85,12 @@ int Handle_LinClut_Loop_C(fix u, fix v, fix du, fix dv, fix dx,
 	    {
 	     x =fix_ceil(lx)-lx;
 	     
-       k = fix_div(fix_make(1,0),dx);
-       du=fix_mul_asm_safe(du,k);
-       dv=fix_mul_asm_safe(dv,k);
+       k = fix_inverse(fix_make(1,0),dx);
+       du=fix_mul_to0(du,k);
+       dv=fix_mul_to0(dv,k);
 
-	     u+=fix_mul(du,x);
-	     v+=fix_mul(dv,x);
+	     u+=fix_mul_to0(du,x);
+	     v+=fix_mul_to0(dv,x);
 		
 		   // copy out tli-> stuff into locals
 			 p_dest = start_pdest + fix_cint(lx);
@@ -126,7 +119,7 @@ int Handle_LinClut_Loop_C(fix u, fix v, fix du, fix dv, fix dx,
 	tli->left.x = lx;
 
 	return FALSE; // tmap OK 
- }*/
+ }
 								
 
 int gri_lin_umap_loop(grs_tmap_loop_info *tli) {
@@ -163,7 +156,7 @@ int gri_lin_umap_loop(grs_tmap_loop_info *tli) {
 // handle PowerPC loop
 #if (defined(PORTABLE_C))	
 	if (tli->bm.hlog == (GRL_OPAQUE|GRL_LOG2|GRL_CLUT))
-		return(Handle_LinClut_Loop_PPC(u,v,du,dv,dx,tli,start_pdest,t_bits,gr_row,t_clut,t_wlog,t_mask));
+		return(Handle_LinClut_Loop_C(u,v,du,dv,dx,tli,start_pdest,t_bits,gr_row,t_clut,t_wlog,t_mask));
 
 	do {
 	  if ((d = fix_ceil(tli->right.x)-fix_ceil(tli->left.x)) > 0) 
@@ -171,15 +164,15 @@ int gri_lin_umap_loop(grs_tmap_loop_info *tli) {
 	     d =fix_ceil(tli->left.x)-tli->left.x;
 	     
 #if InvDiv
-       k = fix_div(fix_make(1,0),dx);
-       du=fix_mul_asm_safe(du,k);
-       dv=fix_mul_asm_safe(dv,k);
+       k = fix_inverse(fix_make(1,0),dx);
+       du=fix_mul_to0(du,k);
+       dv=fix_mul_to0(dv,k);
 #else
        du=fix_div(du,dx);
        dv=fix_div(dv,dx);
 #endif
-	     u+=fix_mul(du,d);
-	     v+=fix_mul(dv,d);
+	     u+=fix_mul_to0(du,d);
+	     v+=fix_mul_to0(dv,d);
 		
 		   // copy out tli-> stuff into locals
 			 p_dest = start_pdest + fix_cint(tli->left.x);

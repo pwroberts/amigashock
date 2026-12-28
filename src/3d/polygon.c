@@ -277,7 +277,7 @@ draw_poly_common_raw:
 	p = old_p;
 	
 // copy to temp buffer for clipping
-	BlockMove(p,vbuf,n_verts<<2);
+	BlockMove(p,vbuf,n_verts*sizeof(g3s_phandle));
 	
 	n_verts = g3_clip_polygon(n_verts,vbuf,_vbuf2);
 	if (!n_verts)
@@ -423,7 +423,7 @@ int draw_line_common(g3s_phandle p0,g3s_phandle p1)
 			v0.y = p0->sy;
 			v1.x = p1->sx;
 			v1.y = p1->sy;
-			((int (*)(long c, long parm, grs_vertex *v0, grs_vertex *v1))grd_line_clip_fill_vector[GR_WIRE_POLY_LINE])
+			((int (*)(long c, longptr parm, grs_vertex *v0, grs_vertex *v1))grd_line_clip_fill_vector[GR_WIRE_POLY_LINE])
 								(draw_color,gr_get_fill_parm(),&v0,&v1);
 			
 			result = CLIP_NONE;
@@ -441,7 +441,7 @@ int draw_line_common(g3s_phandle p0,g3s_phandle p1)
 			v1.y = p1->sy;
 			gr_split_rgb (p1->rgb, &a, &b, &c);
 			v1.u = a; v1.v = b; v1.w = c;
-			((int (*)(long c, long parm, grs_vertex *v0, grs_vertex *v1))grd_line_clip_fill_vector[GR_WIRE_POLY_CLINE])
+			((int (*)(long c, longptr parm, grs_vertex *v0, grs_vertex *v1))grd_line_clip_fill_vector[GR_WIRE_POLY_CLINE])
 								(gr_get_fcolor(),gr_get_fill_parm(),&v0,&v1);
 			
 			result = CLIP_NONE;

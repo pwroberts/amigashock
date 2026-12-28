@@ -17,263 +17,156 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  
 */
 //		Res.C		Resource Manager primary access routines
-//		Rex E. Bradford (REX)
-//
-//		See the doc RESOURCE.DOC for information.
-/*
-* $Header: r:/prj/lib/src/res/rcs/res.c 1.24 1994/07/15 18:19:33 xemu Exp $
-* $Log: res.c $
- * Revision 1.24  1994/07/15  18:19:33  xemu
- * added ResShrinkResDescTable
- * 
- * Revision 1.23  1994/05/26  13:51:55  rex
- * Added ResInstallPager(ResDefaultPager) to ResInit()
- * 
- * Revision 1.22  1994/02/17  11:24:51  rex
- * Moved most funcs out into other .c files
- * 
-*/
+//		After the PC version by Rex E. Bradford (REX)
 
-//#include <io.h>
-//#include <stdlib.h>
-#include <string.h>
-
-//#include <lg.h>
 #include "res.h"
 #include "res_.h"
-//#include <lzw.h>
-//#include <memall.h>
-//#include <_res.h>
 
 //	The resource descriptor table
 
-ResDesc *gResDesc;								// ptr to array of resource descriptors
-Id resDescMax;									// max id in res desc
-#define DEFAULT_RESMAX 1023			// default max resource id
-#define DEFAULT_RESGROW 1024		// grow by blocks of 1024 resources
-														// must be power of 2!
-//	Some variables
-/*
-ResStat resStat;						// stats held here
-static bool resPushedAllocators;	// did we push our allocators?
-*/
+ResDesc *gResDesc;					// ptr to array of resource descriptors
+Id resDescMax;							// max id in res desc
+#define DEFAULT_RESMAX 1023		// default max resource id
+#define DEFAULT_RESGROW 1024		// grow by blocks of 1024 resources, must be power of 2!
 
 //	---------------------------------------------------------
 //		INITIALIZATION AND TERMINATION
 //	---------------------------------------------------------
-//
-//	ResInit() initializes resource manager.
 
 void ResInit()
 {
-//	char *p;
-//	int i;
-/*
-//	We must exit cleanly
-
-	AtExit(ResTerm);
-
-//	Set memory allocator, init LZW system
-
-	MemPushAllocator(ResMalloc, ResRealloc, ResFree);
-	resPushedAllocators = TRUE;
-	LzwInit();
-*/
-
-//	Allocate initial resource descriptor table, default size (can't fail)
+	int i;
 
 	resDescMax = DEFAULT_RESMAX;
-	gResDesc = (ResDesc *)NewPtrClear( (DEFAULT_RESMAX + 1) * sizeof(ResDesc) );
-	if (MemError())
-		DebugStr("ResInit: Can't allocate the global resource descriptor table.\n");
-	
-//	gResDesc[ID_HEAD].prev = 0;
-//	gResDesc[ID_HEAD].next = ID_TAIL;
-//	gResDesc[ID_TAIL].prev = ID_HEAD;
-//	gResDesc[ID_TAIL].next = 0;
+	gResDesc = (ResDesc *)NewPtrClear((DEFAULT_RESMAX + 1) * sizeof(ResDesc));
+	if (gResDesc == NULL)
+		{
+		DebugStr("ResInit: Can't allocate the global resource descriptor table.");
+		exit(20);
+		}
 
-/*
-//	Clear file descriptor array
+	gResDesc[ID_HEAD].next = ID_TAIL;
+	gResDesc[ID_TAIL].prev = ID_HEAD;
 
 	for (i = 0; i <= MAX_RESFILENUM; i++)
 		resFile[i].fd = -1;
-
-//	Add directory pointed to by RES env var to search path
-
-	p = getenv("RES");
-	if (p)
-		ResAddPath(p);
-
-	Spew(DSRC_RES_General, ("ResInit: res system initialized\n"));
-
-//	Install default pager
-
-	ResInstallPager(ResDefaultPager);
-*/
 }
-
-//	---------------------------------------------------------
-//
-//	ResTerm() terminates resource manager.
 
 void ResTerm()
 {
-//	int i;
-/*
-//	Close all open resource files
+	int i;
+
+	if (gResDesc == NULL)
+		return;
 
 	for (i = 0; i <= MAX_RESFILENUM; i++)
-		{
 		if (resFile[i].fd >= 0)
 			ResCloseFile(i);
-		}
 
-//	Spew out cumulative stats if want them
-
-	DBG(DSRC_RES_CumStat, {ResSpewCumStats();});
-*/
-
-//	Free up resource descriptor table
-
-	if (gResDesc)
-	{
-		DisposePtr((Ptr)gResDesc);
-		gResDesc = NULL;
-		resDescMax = 0;
-	}
-/*
-//	Pop allocators
-
-	if (resPushedAllocators)
-		{
-		MemPopAllocator();
-		resPushedAllocators = FALSE;
-		}
-
-//	We're outta here
-
-	Spew(DSRC_RES_General, ("ResTerm: res system terminated\n"));
-*/
+	DisposePtr((Ptr)gResDesc);
+	gResDesc = NULL;
+	resDescMax = 0;
 }
 
 //	---------------------------------------------------------
-//  For Mac version:  This is now a function, because we have to check a few things
-//  before returning the size.
-//	---------------------------------------------------------
-long ResSize(Id id)
-{
-	ResDesc *prd = RESDESC(id);
-
-	if (prd->flags & RDF_LZW)							// If it's compressed...
-	{
-		if (*prd->hdl)										// if it's a real handle
-			return(GetHandleSize(prd->hdl));		// return the handle size
-		else
-			return (MaxSizeRsrc(prd->hdl));		// else return the res map size.
-	}
-	else
-		return (MaxSizeRsrc(prd->hdl));			// For normal resources, 
-}																	// return the res map size.
-
-//	---------------------------------------------------------
 //
-//	ResGrowResDescTable() grows resource descriptor table to
-//	handle a new id.
-//
-//	This routine is normally called internally, but a client
-//	program may call it directly too.
-//
-//		id = id
+//	ResGrowResDescTable() grows the descriptor table so that it includes id.
 
 void ResGrowResDescTable(Id id)
 {
-	long	newAmt, currAmt;
-	Ptr	growPtr;
+	long newAmt, currAmt;
+	ResDesc *pnew;
 
-//	Calculate size of new table and size of current
-
-	newAmt = (id + DEFAULT_RESGROW) & ~(DEFAULT_RESGROW - 1);
 	currAmt = resDescMax + 1;
+	newAmt = ((long)id + DEFAULT_RESGROW) & ~(DEFAULT_RESGROW - 1L);
+	if (newAmt <= currAmt)
+		return;
 
-//	If need to grow, do it, clearing new entries
-
-	if (newAmt > currAmt)
-	{
-//		Spew(DSRC_RES_General,
-//			("ResGrowResDescTable: extending to $%x entries\n", newAmt));
-
-//		SetPtrSize((Ptr)gResDesc, newAmt * sizeof(ResDesc));
-		growPtr = NewPtr(newAmt * sizeof(ResDesc));
-		if (MemError() != noErr)
+	pnew = (ResDesc *)ResMalloc(newAmt * sizeof(ResDesc));
+	if (pnew == NULL)
 		{
-			DebugStr("ResGrowDescTable: CANT GROW DESCRIPTOR TABLE!!!\n");
-			return;
+		DebugStr("ResGrowDescTable: Can't grow the resource descriptor table.");
+		exit(20);
 		}
-		BlockMove(gResDesc, growPtr, currAmt * sizeof(ResDesc));
-		DisposePtr((Ptr)gResDesc);
-		gResDesc = (ResDesc *)growPtr;
-		LG_memset(gResDesc + currAmt, 0, (newAmt - currAmt) * sizeof(ResDesc));
-		resDescMax = newAmt - 1;
-
-//	Grow cumulative stats table too
-/*
-		DBG(DSRC_RES_CumStat, {
-			if (pCumStatId == NULL)
-				ResAllocCumStatTable();
-			else
-				{
-				pCumStatId = Realloc(pCumStatId, newAmt * sizeof(ResCumStat));
-				if (pCumStatId == NULL)
-					{
-					Warning(("ResGrowDescTable: RES CUMSTAT TABLE BAD!!!\n"));
-					return;
-					}
-				memset(pCumStatId + currAmt, 0, (newAmt - currAmt) *
-					sizeof(ResCumStat));
-				}
-			});
-*/
-	}
+	LG_memcpy(pnew, gResDesc, currAmt * sizeof(ResDesc));
+	LG_memset(pnew + currAmt, 0, (newAmt - currAmt) * sizeof(ResDesc));
+	DisposePtr((Ptr)gResDesc);
+	gResDesc = pnew;
+	resDescMax = newAmt - 1;
 }
 
 //	---------------------------------------------------------
-//
-//	ResShrinkResDescTable() resizes the descriptor table to be
-//	the minimum allowable size with the currently in-use resources.
-//
-/*
-void ResShrinkResDescTable()
+//		MEMORY
+//	---------------------------------------------------------
+
+void ResRemoveFromLRU(ResDesc *prd)
 {
-	long newAmt,currAmt;
-   // id is the largest used ID
-   Id id;
-
-// Calculate largest used ID
-   id = resDescMax;
-   while ((id > ID_MIN) && (!ResInUse(id)))
-      id--;
-//   Spew(DSRC_RES_General, ("largest ID in use is %x.\n",id));
-
-//	Calculate size of new table and size of current
-
-	newAmt = (id + DEFAULT_RESGROW) & ~(DEFAULT_RESGROW - 1);
-	currAmt = resDescMax + 1;
-
-//	If need to shrink do it
-// note that we don't increase the stat table
-
-	if (currAmt > newAmt)
-	{
-//		Spew(DSRC_RES_General,
-//			("ResGrowResDescTable: extending to $%x entries\n", newAmt));
-
-		SetPtrSize(gResDesc, newAmt * sizeof(ResDesc));
-		if (MemError() != noErr)
-		{
-//•••			Warning(("ResGrowDescTable: RES DESCRIPTOR TABLE BAD!!!\n"));
-			return;
-		}
-		resDescMax = newAmt - 1;
-      }
+	gResDesc[prd->next].prev = prd->prev;
+	gResDesc[prd->prev].next = prd->next;
 }
-*/
+
+void ResAddToTail(ResDesc *prd)
+{
+	prd->prev = gResDesc[ID_TAIL].prev;
+	prd->next = ID_TAIL;
+	gResDesc[prd->prev].next = RESDESC_ID(prd);
+	gResDesc[ID_TAIL].prev = RESDESC_ID(prd);
+}
+
+long ResPage(long size)
+{
+	long dropped = 0;
+	Id id;
+
+	while (dropped < size && (id = gResDesc[ID_HEAD].next) != ID_TAIL)
+		{
+		dropped += gResDesc[id].size;
+		ResDrop(id);
+		}
+	return(dropped);
+}
+
+void *ResMalloc(long size)
+{
+	void *p;
+	long amount = size;
+
+//	Dropping `size' bytes may not leave them in one piece, so keep going.
+
+	while ((p = malloc(size)) == NULL)
+		if (ResPage(amount) == 0)
+			break;
+	return(p);
+}
+
+//	---------------------------------------------------------
+//		INFORMATION
+//	---------------------------------------------------------
+
+long ResSize(Id id)
+{
+	ResDesc *prd;
+	long extra;
+
+	if (!ResCheckId(id))
+		return(0);
+	prd = RESDESC(id);
+	extra = ResGetConverter(prd->type)->extra;
+	if (extra != 0)
+		extra *= (prd->flags & RDF_COMPOUND) ? ResNumRefs(id) : 1;
+	return(prd->size + extra);
+}
+
+//	ResCheckId() returns TRUE if there is such a resource, else FALSE & warns.
+
+bool ResCheckId(Id id)
+{
+	if (id < ID_MIN || id > resDescMax || gResDesc[id].offset == 0)
+		{
+		char msg[60];
+		sprintf(msg, "Resource $%x doesn't exist", id);
+		DebugStr(msg);
+		return FALSE;
+		}
+	return TRUE;
+}

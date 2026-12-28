@@ -46,14 +46,14 @@ void gri_set_fill_globals(long *fill_type_ptr, long fill_type,
  
  
 void 
-gri_pixel_ns (long c, long parm, int x, int y)
+gri_pixel_ns (long c, longptr parm, int x, int y)
 {
   /* normal and solid -- do nothing */
   gr_set_upixel(c,x,y);
 }
 
 void 
-gri_pixel_clut (long c, long parm, int x, int y)
+gri_pixel_clut (long c, longptr parm, int x, int y)
 {
   /* lookup in clut */
   c = (long) (((uchar*)parm)[c]);
@@ -61,7 +61,7 @@ gri_pixel_clut (long c, long parm, int x, int y)
 }
 
 void 
-gri_pixel_xor (long c, long parm, int x, int y)
+gri_pixel_xor (long c, longptr parm, int x, int y)
 {
   /* xor with what's already there */
   c = c ^ gr_get_upixel(x,y);
@@ -69,7 +69,7 @@ gri_pixel_xor (long c, long parm, int x, int y)
 }
 
 void 
-gri_pixel_blend (long c, long parm, int x, int y)
+gri_pixel_blend (long c, longptr parm, int x, int y)
 {
   /* lots to do */
   gr_set_upixel(c,x,y);

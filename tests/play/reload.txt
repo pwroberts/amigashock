@@ -1,0 +1,54 @@
+# Dies for good and loads a game from the menu, then saves over it and loads that in the game.
+rate 10
+run 5
+hurt 250
+run 80
+press upkey
+run 5
+press enter
+run 10
+press downkey
+run 5
+press enter
+run 30
+where
+shot r1
+down s
+run 20
+up s
+run 5
+press esc
+run 5
+mouse 160 155 0
+run 1
+mouse 160 155 1
+run 1
+mouse 160 155 0
+run 10
+mouse 95 174 0
+run 1
+mouse 95 174 1
+run 1
+mouse 95 174 0
+run 5
+shot r2
+press enter
+run 20
+shot r3
+where
+hurt 250
+run 80
+shot r5
+press enter
+run 10
+press downkey
+run 2
+press downkey
+run 2
+press downkey
+run 2
+press enter
+run 30
+where
+shot r4
+quit

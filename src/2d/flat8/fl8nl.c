@@ -75,9 +75,9 @@ int gri_tluc8_lin_umap_loop(grs_tmap_loop_info *tli) {
          d =fix_ceil(tli->left.x)-tli->left.x;
          
 #if InvDiv
-         k = fix_div(fix_make(1,0),dx);
-	       du=fix_mul_asm_safe(du,k);
-	       dv=fix_mul_asm_safe(dv,k);
+         k = fix_inverse(fix_make(1,0),dx);
+	       du=fix_mul_to0(du,k);
+	       dv=fix_mul_to0(dv,k);
 #else
 	       du=fix_div(du,dx);
 	       dv=fix_div(dv,dx);

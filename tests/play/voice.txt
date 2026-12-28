@@ -1,0 +1,8 @@
+# A voice of 19 seconds is heard to its end while the view stays the same, by the real clock.
+rate 1
+run 3
+keep 1
+bark 88
+seconds 23
+gaps
+quit

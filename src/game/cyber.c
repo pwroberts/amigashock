@@ -62,7 +62,6 @@ void (*cspace_effect_turnoff[])(bool visible,bool real) = { turbo_turnoff, decoy
 errtype early_exit_cyberspace_stuff();
 
 bool cyber_nodie = FALSE;
-Handle	gCyberHdl;
 
 errtype check_cspace_death()
 {
@@ -127,7 +126,7 @@ extern void hardware_startup(bool visible);
 int old_loop;
 
 extern void drug_closedown(bool),drug_startup(bool);
-extern Handle shock_alloc_ipal();		// KLC - Mac style
+extern void shock_alloc_ipal(void), shock_free_ipal(void);
 
 errtype enter_cyberspace_stuff(char dest_lev)
 {
@@ -200,7 +199,7 @@ errtype enter_cyberspace_stuff(char dest_lev)
    if (dest_lev >= FIRST_CSPACE_LEVEL)
       hud_set(HUD_CYBERTIME);
 
-   gCyberHdl = shock_alloc_ipal();		// KLC - keep the handle around.
+   shock_alloc_ipal();
 
    return(OK);
 }
@@ -251,12 +250,7 @@ errtype exit_cyberspace_stuff()
       change_mode_func(0,0,(void *)old_loop);
    inventory_draw_new_page(0);
    
-   if (gCyberHdl)
-   {
-	   HUnlock(gCyberHdl);      	// reclaim the memory, fight the power
-	   ReleaseResource(gCyberHdl);
-   }
-   grd_ipal = NULL;     // hack hack hack hack
+   shock_free_ipal();
 
    return(OK);
 }

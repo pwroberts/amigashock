@@ -32,6 +32,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 #include <ctype.h>
 
+#include "shock.h"
 #include "criterr.h"
 #include "gr2ss.h"
 #include "tools.h"
@@ -69,8 +70,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 int str_to_hex(char val);
 void text_button(char *text, int xc, int yc, int col, int shad, int w, int h);
 void simple_text_button(char *text, int xc, int yc, int col);
-void Rect_gr_rect(LGRect *r);
-void Rect_gr_box(LGRect *r);
 char *itoa_2_10(char *s, int val);
 int hyphenated_wrap_text(char *ps, char* out, short width);
 void zoom_rect(LGRect* start, LGRect* end);
@@ -99,6 +98,8 @@ void strtoupper(char *text)
 #ifdef SVGA_SUPPORT
 bool shadow_scale = TRUE;
 #endif
+extern bool flat8_shadow_string(char *s, short x, short y);
+
 void draw_shadowed_string(char* s, short x, short y, uchar shadow)
 {
    LGPoint npt;
@@ -108,7 +109,6 @@ void draw_shadowed_string(char* s, short x, short y, uchar shadow)
    if (shadow && FONT_IS_MONO(gr_get_font())) // draw a black box
    {
 #ifdef SVGA_SUPPORT
-      extern char convert_use_mode;
       extern bool perform_svga_conversion(uchar mask);
       extern void ss_scale_string(char *s, short x, short y);
       if ((convert_use_mode > 0) && (perform_svga_conversion(OVERRIDE_FONT)))
@@ -131,14 +131,17 @@ void draw_shadowed_string(char* s, short x, short y, uchar shadow)
 #endif
       {
          gr_set_fcolor(shadow);
-         gr_string(s,npt.x-1,npt.y-1);
-         gr_string(s,npt.x,npt.y-1);
-         gr_string(s,npt.x+1,npt.y-1);
-         gr_string(s,npt.x,npt.y+1);
-         gr_string(s,npt.x-1,npt.y+1);
-         gr_string(s,npt.x+1,npt.y+1);
-         gr_string(s,npt.x-1,npt.y);
-         gr_string(s,npt.x+1,npt.y);
+         if (!flat8_shadow_string(s,npt.x,npt.y))
+         {
+            gr_string(s,npt.x-1,npt.y-1);
+            gr_string(s,npt.x,npt.y-1);
+            gr_string(s,npt.x+1,npt.y-1);
+            gr_string(s,npt.x,npt.y+1);
+            gr_string(s,npt.x-1,npt.y+1);
+            gr_string(s,npt.x+1,npt.y+1);
+            gr_string(s,npt.x-1,npt.y);
+            gr_string(s,npt.x+1,npt.y);
+         }
          gr_set_fcolor(color);
          gr_string(s,npt.x,npt.y);
       }
@@ -249,7 +252,7 @@ errtype draw_full_res_bm(Ref id, int x, int y, bool fade_in)
       pal_id=palfx_start_fade_up((uchar *) (temp_pall+2));
 
    f->bm.bits = (uchar *)(f+1);
-   ss_scale_bitmap(&f->bm, x, y, 640, 400);		// KLC  ss_bitmap(&f->bm, x, y);
+   ss_bitmap(&f->bm, x, y);
    RefUnlock(id);	
    ResDrop(REFID(id));
    if (fade_in)
@@ -335,13 +338,17 @@ void simple_text_button(char *text, int xc, int yc, int col)
    text_button(text,xc,yc,col,4,w+12,h+8);
 }
 
-void Rect_gr_rect(LGRect *r)
+void Rect_gr_rect(void *rv)
 {
+   LGRect *r = rv;
+
    ss_rect(r->ul.x,r->ul.y,r->lr.x,r->lr.y);
 }
 
-void Rect_gr_box(LGRect *r)
+void Rect_gr_box(void *rv)
 {
+   LGRect *r = rv;
+
    ss_box(r->ul.x,r->ul.y,r->lr.x,r->lr.y);
 }
 
@@ -794,6 +801,8 @@ void unwrap_text(char *s)
 // --------------------------------------------------------------------
 // WAIT CURSOR
 
+#include "platform.h"
+
 char wait_count = 0;
 
 errtype begin_wait()
@@ -805,12 +814,12 @@ errtype begin_wait()
       uiHideMouse(NULL);
       retval = uiPushGlobalCursor(&wait_cursor);
       uiShowMouse(NULL);
+      platform_show();           /* there is no other picture until the wait is over */
    }
    wait_count++;
    return(retval);
 }
 
-#ifdef NOT_YET //•••
 errtype spoof_mouse_event(void)
 {
    int i;
@@ -826,7 +835,6 @@ errtype spoof_mouse_event(void)
    ev.type = UI_EVENT_MOUSE;
    return uiQueueEvent((uiEvent*)&ev);
 }
-#endif //NOT_YET•••
 
 errtype end_wait()
 {
@@ -839,7 +847,7 @@ errtype end_wait()
       uiShowMouse(NULL);
       wait_count = 0;
       uiFlush();
-//      spoof_mouse_event();
+      spoof_mouse_event();
    }
    return(retval);
 }
@@ -871,7 +879,7 @@ void zoom_rect(LGRect* start, LGRect* end)
       short lry = INTERP(start->lr.y,end->lr.y,i);
       ss_box(ulx,uly,lrx,lry);
       ss_box(ulx-1,uly-1,lrx+1,lry+1);
-      while(*tmd_ticks - last_time < TICKS_PER_BOX);
+      shock_wait_until(last_time + TICKS_PER_BOX);
       ss_box(ulx,uly,lrx,lry);
       ss_box(ulx-1,uly-1,lrx+1,lry+1);
       last_time = *tmd_ticks;
@@ -924,15 +932,8 @@ void string_replace_char(char* s, char from, char to)
    };
 }
 
-void gamma_dealfunc(ushort gamma_qvar)
+// A number as text. The Mac version got this from its library.
+void numtostring(int num, char *string)
 {
-	fix gamma;
-	
-	if (gamma_qvar > 99)
-		gamma_qvar = 99;
-	gamma_qvar = (ushort)(((int)gamma_qvar*FIX_UNIT)/100);
-	gamma=FIX_UNIT-fix_make(0,gamma_qvar);
-	gamma=fix_mul(gamma,gamma)+(FIX_UNIT/2);
-//	gamma=QVAR_TO_GAMMA(gamma_qvar);
-	gr_set_gamma_pal(0,256,gamma);
+   sprintf(string, "%d", num);
 }

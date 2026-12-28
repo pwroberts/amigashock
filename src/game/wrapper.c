@@ -27,6 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <limits.h>
 
+#include "mactune.h"
 #include "wrapper.h"
 #include "tools.h"
 #include "invent.h"
@@ -61,11 +62,27 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <config.h>
 */
 
-#ifdef AUDIOLOGS
 #include "audiolog.h"
-#endif
 
 #include "mfdart.h" // for the slider bar
+#include "player.h"
+#include "map.h"
+#include "newmfd.h"
+#include "olhext.h"
+#include "prefs.h"
+#include "criterr.h"
+#include "mfdext.h"
+#include "tools.h"
+#include "input.h"
+#include "hkeyfunc.h"
+#include "objsim.h"
+#include "saveload.h"
+#include "faketime.h"
+#include "render.h"
+#include "statics.h"
+#include "status.h"
+#include "invent.h"
+#include "colors.h"
 
 
 extern void text_button(char *text, int xc, int yc, int col, int shad, int w, int h);
@@ -90,7 +107,7 @@ extern void text_button(char *text, int xc, int yc, int col, int shad, int w, in
 LGCursor option_cursor;
 grs_bitmap option_cursor_bmap;
 
-extern Region *inventory_region;
+extern LGRegion *inventory_region;
 int wrap_id = -1, wrapper_wid, wrap_key_id;
 bool clear_panel = TRUE, wrapper_panel_on = FALSE;
 grs_font* opt_font;
@@ -100,14 +117,6 @@ extern bool digi_gain;
 errtype (*wrapper_cb)(int num_clicked);
 errtype (*slot_callback)(int num_clicked);
 static bool cursor_loaded = FALSE;
-#if defined(VFX1_SUPPORT)||defined(CTM_SUPPORT)
-bool headset_track = TRUE;
-#define HEADSET_FOV_MIN 30
-#define HEADSET_FOV_MAX 180
-// these 3 should all be initialized for real elsewhere...
-int inp6d_real_fov = 60;
-int hack_headset_fov = 30;
-#endif
 int inp6d_curr_fov = 60;
 
 errtype music_slots();
@@ -126,13 +135,24 @@ void free_options_cursor(void);
 uint multi_get_curval(uchar type, void* p);
 void multi_set_curval(uchar type, void* p, uint val, void* deal);
 
-extern Cursor slider_cursor;
+extern LGCursor slider_cursor;
 extern grs_bitmap slider_cursor_bmap;
 extern char which_lang;
 
 extern void mouse_unconstrain(void);
 
-void verify_screen_init(void (*verify)(uchar butid), void (*slork)(uchar butid));
+void verify_screen_init(void (*verify)(uchar butid), bool (*slork)(uchar butid));
+void opanel_redraw(bool back);
+void sound_screen_init(void);
+void soundopt_screen_init(void);
+void input_screen_init(void);
+void video_screen_init(void);
+void save_screen_init(void);
+void stop_music(void);
+void start_music(void);
+extern bool sfx_card, music_card;
+extern uchar full_visible;
+extern bool game_paused;
 void options_screen_init(void);
 void wrapper_init(void);
 void load_screen_init(void);
@@ -153,10 +173,10 @@ bool really_quit_key_func(short keycode, ulong context, void* data);
 
 // separate mouse region for regular-screen and fullscreen.
 #define NUM_MOUSEREGION_SCREENS 2
-Region options_mouseregion[NUM_MOUSEREGION_SCREENS];
+LGRegion options_mouseregion[NUM_MOUSEREGION_SCREENS];
 uchar free_mouseregion=0;
 
-bool popup_cursors = TRUE;
+extern bool popup_cursors;
 
 char save_game_name[]="savgam00.dat";
 
@@ -172,11 +192,11 @@ extern grs_canvas  inv_view360_canvas;
 #define BUTTON_COLOR GREEN_BASE+2
 #define BUTTON_SHADOW 7
 
-#define BUTTON_USERDATA_SIZ 32
+#define BUTTON_USERDATA_SIZ 96
 
 typedef struct {
-   Rect     rect;
-   uchar    user[BUTTON_USERDATA_SIZ];
+   LGRect     rect;
+   uchar    user[BUTTON_USERDATA_SIZ] __attribute__((aligned(8)));
    ulong    evmask;
    void (*drawfunc)(uchar butid);
    bool (*handler)(uiEvent* ev, uchar butid);
@@ -301,13 +321,9 @@ typedef bool (*slorker)(uchar butid);
 #define MAX_OPTION_BUTTONS 12
 #define BR(i) (OButtons[i].rect)
 
-#ifdef STATIC_BUTTON_STORE
-opt_button OButtons[MAX_OPTION_BUTTONS];
-#else
 extern grs_canvas _offscreen_mfd;
 opt_button* OButtons;
 uchar fv;
-#endif
 
 #define OPTIONS_COLOR RED_BROWN_BASE + 4
 
@@ -323,35 +339,20 @@ uchar fv;
 // should have certain margins between them independent of column count.
 #define CONSTANT_MARGINS
 
-#ifdef HALF_BUTTON_MARGINS
-#define widget_width(t,m) (2*INVENTORY_PANEL_WIDTH/(3*(t)+1))
-#define widget_x(c,t,m) ((3*(t)+1)*INVENTORY_PANEL_WIDTH/(3*(t)+1))
-#endif
-#ifdef CONSTANT_MARGINS
 #define widget_width(t,m) ((INVENTORY_PANEL_WIDTH-((m)*((t)+1)))/(t))
 #define widget_x(c,t,m) ((m)*((c)+1)+widget_width(t,m)*(c))
-#endif
 
 
-#ifdef NOT_YET //•••
 
 void draw_button(uchar butid)
 {
    if(OButtons[butid].drawfunc) {
-#ifdef SVGA_SUPPORT
-      uchar old_over;
-      old_over = gr2ss_override;
-      gr2ss_override = OVERRIDE_ALL;
-#endif
       uiHideMouse(NULL);
       gr_push_canvas(&inv_norm_canvas);
       gr_set_font(opt_font);
       OButtons[butid].drawfunc(butid);
       gr_pop_canvas();
       uiShowMouse(NULL);
-#ifdef GR2SS_OVERRIDE
-      gr2ss_override = old_over;
-#endif
    }
 }
 
@@ -361,11 +362,6 @@ void wrapper_draw_background(short ulx, short uly, short lrx, short lry)
    extern grs_bitmap inv_backgnd;
    short a1,a2,a3,a4;
 
-#ifdef SVGA_SUPPORT
-   uchar old_over;
-   old_over = gr2ss_override;
-   gr2ss_override = OVERRIDE_ALL;
-#endif
    // draw background behind the slider.
    STORE_CLIP(cx1,cy1,cx2,cy2);
    ss_safe_set_cliprect(ulx,uly,lrx,lry);
@@ -378,9 +374,6 @@ void wrapper_draw_background(short ulx, short uly, short lrx, short lry)
    else
       ss_bitmap(&inv_backgnd,0,0);
    RESTORE_CLIP(cx1,cy1,cx2,cy2);
-#ifdef SVGA_SUPPORT
-   gr2ss_override = old_over;
-#endif
 }
 
 void slider_draw_func(uchar butid)
@@ -389,11 +382,6 @@ void slider_draw_func(uchar butid)
    short w,h,sw;
    char *title;
 
-#ifdef SVGA_SUPPORT
-   uchar old_over;
-   old_over = gr2ss_override;
-   gr2ss_override = OVERRIDE_ALL;
-#endif
 
    sw=res_bm_width(OPT_SLIDER_BAR);
    gr_set_fcolor(st->color);
@@ -413,9 +401,6 @@ void slider_draw_func(uchar butid)
    if(!(st->active))
       draw_raw_resource_bm(OPT_SLIDER_BAR,BR(butid).ul.x+st->sliderpos+1-sw/2,BR(butid).ul.y);
 
-#ifdef SVGA_SUPPORT
-   gr2ss_override = old_over;
-#endif
 
 }
 
@@ -465,9 +450,6 @@ bool slider_handler(uiEvent* ev, uchar butid)
             st->sliderpos=mev->pos.x-(BR(butid).ul.x+1);
             slider_cursor.hotspot.x=slider_cursor_bmap.w/2;
             tmpy=mev->pos.y-((BR(butid).ul.y+BR(butid).lr.y)/2);
-#ifdef SVGA_SUPPORT
-             { short duh; ss_point_convert(&duh,&tmpy,FALSE); }
-#endif
             slider_cursor.hotspot.y=(slider_cursor_bmap.h/2)+tmpy;
             uiPushGlobalCursor(&slider_cursor);
             draw_button(butid);
@@ -485,7 +467,7 @@ bool slider_handler(uiEvent* ev, uchar butid)
    return FALSE;
 }
 
-void slider_init(uchar butid, Ref descrip, uchar type, bool smooth, void* var, uint maxval, uchar baseval, void* dealfunc, Rect* r)
+void slider_init(uchar butid, Ref descrip, uchar type, bool smooth, void* var, uint maxval, uchar baseval, void* dealfunc, LGRect* r)
 {
    opt_slider_state* st=(opt_slider_state*)&OButtons[butid].user;
    uint val;
@@ -540,7 +522,7 @@ bool pushbutton_handler(uiEvent* ev, uchar butid)
    return FALSE;
 }
 
-void pushbutton_init(uchar butid, uchar keyeq, Ref descrip, void (*pushfunc)(uchar butid), Rect* r)
+void pushbutton_init(uchar butid, uchar keyeq, Ref descrip, void (*pushfunc)(uchar butid), LGRect* r)
 {
    opt_pushbutton_state* st=(opt_pushbutton_state*)&OButtons[butid].user;
 
@@ -583,7 +565,7 @@ void text_draw_func(uchar butid)
    unwrap_text(s);
 }
 
-void textwidget_init(uchar butid, uchar color, Ref descrip, Rect* r)
+void textwidget_init(uchar butid, uchar color, Ref descrip, LGRect* r)
 {
    opt_text_state* st=(opt_text_state*)&OButtons[butid].user;
 
@@ -635,12 +617,12 @@ void multi_set_curval(uchar type, void* p, uint val, void* deal)
       case sizeof(uchar):
          *((uchar*)p)=(uchar)val;
          if(deal)
-            ((void(*)(uchar))deal)((uchar)val);
+            ((void(*)(uint))deal)((uint)val);
          break;
       case sizeof(ushort):
          *((ushort*)p)=(ushort)val;
          if(deal)
-            ((void(*)(ushort))deal)((ushort)val);
+            ((void(*)(uint))deal)((uint)val);
          break;
       case sizeof(uint):
          *((uint*)p)=(uint)val;
@@ -708,8 +690,108 @@ bool multi_handler(uiEvent* ev, uchar butid)
    return FALSE;
 }
 
+// THE TEXTURE SIZE, WIDE PIXELS and FPS COUNTER: multi-state widgets with their own text, as the
+// game's string files know nothing of them.
+extern void load_textures(void);
+static const struct {
+   char key;
+   uchar num;
+   const char *title[3], *names[3][3];
+} port_choices[5] = {
+   { 't', 3, { "Textures", "Textures", "Texturen" },
+      { { "auto", "64x64", "128x128" }, { "auto", "64x64", "128x128" }, { "auto", "64x64", "128x128" } } },
+   { 'p', 2, { "3D pixels", "Pixels 3D", "3D-Pixel" },
+      { { "normal", "wide" }, { "normal", "large" }, { "normal", "breit" } } },
+   { 'f', 2, { "Show fps", "Voir fps", "Zeige fps" },
+      { { "off", "on" }, { "non", "oui" }, { "aus", "an" } } },
+   { 'w', 4, { "Plain walls", "Murs unis", "Fern glatt" }, { { "off" }, { "non" }, { "aus" } } },
+   { 'd', 4, { "Draw dist.", "Distance", "Sichtweite" }, { { "full" }, { "max." }, { "voll" } } },
+};
+// for the last two: tiles, 0 being the first name above
+static const short far_steps[4] = { 0, 8, 6, 4 };
+static const char *far_names[2][3] = { { "from %d tiles", "a %d cases", "ab %d Feldern" }, { "%d tiles", "%d cases", "%d Felder" } };
+#define FAR_PREF(which) (*((which)==3?&gShockPrefs.doPlainFrom:&gShockPrefs.doDrawDistance))
+
+static int port_choice_get(int which)
+{
+   return which==0?gShockPrefs.doTextures:which==1?gShockPrefs.doWidePixels:gShockPrefs.doFps;
+}
+
+static void port_choice_draw_func(uchar butid)
+{
+   extern char which_lang;
+   int which=OButtons[butid].user[0];
+   char lines[2][16];
+   short w,h,x,y;
+   int i;
+
+   gr_set_fcolor(BUTTON_COLOR);
+   ss_rect(BR(butid).ul.x,BR(butid).ul.y,BR(butid).lr.x,BR(butid).lr.y);
+   gr_set_fcolor(BUTTON_COLOR+BUTTON_SHADOW);
+   ss_rect(BR(butid).ul.x+1,BR(butid).ul.y+1,BR(butid).lr.x-1,BR(butid).lr.y-1);
+   gr_set_fcolor(BUTTON_COLOR);
+   x=(BR(butid).lr.x+BR(butid).ul.x)/2;
+   y=(BR(butid).lr.y+BR(butid).ul.y)/2;
+   strcpy(lines[0],port_choices[which].title[which_lang]);
+   if (which>=3 && FAR_PREF(which)!=0)
+      sprintf(lines[1],far_names[which-3][which_lang],FAR_PREF(which));
+   else
+      strcpy(lines[1],port_choices[which].names[which_lang][which>=3?0:port_choice_get(which)]);
+   for (i=0; i<2; i++) {
+      gr_string_size(lines[i],&w,&h);
+      ss_string(lines[i],x-w/2,i?y:y-h);
+   }
+}
+
+static bool port_choice_handler(uiEvent* ev, uchar butid)
+{
+   int which=OButtons[butid].user[0], num=port_choices[which].num, delta=0;
+
+   if(ev->type==UI_EVENT_MOUSE && (ev->subtype & MOUSE_LEFT))
+      delta=1;
+   else if(ev->type==UI_EVENT_MOUSE && (ev->subtype & MOUSE_RDOWN))
+      delta=num-1;
+   else if(ev->type==UI_EVENT_KBD_COOKED && tolower(((uiCookedKeyEvent*)ev)->code & 0xFF)==port_choices[which].key)
+      delta=1;
+   if(!delta)
+      return FALSE;
+   if(which==0)
+      gShockPrefs.doTextures=(gShockPrefs.doTextures+delta)%num;
+   else if(which>=3) {
+      int i=0;
+      while(i<3 && far_steps[i]!=FAR_PREF(which)) i++;
+      FAR_PREF(which)=far_steps[(i+delta)%num];
+   }
+   else if(which==2)
+      gShockPrefs.doFps=!gShockPrefs.doFps;
+   else
+      gShockPrefs.doWidePixels=(gShockPrefs.doWidePixels+delta)%num;
+   SavePrefs();
+   if(which==0) {
+      begin_wait();
+      load_textures();
+      end_wait();
+   }
+   if(which!=2) {
+      uiHideMouse(NULL);
+      render_run();
+      uiShowMouse(NULL);
+   }
+   opanel_redraw(!full_game_3d);
+   return TRUE;
+}
+
+static void port_choice_init(uchar butid, int which, LGRect* r)
+{
+   OButtons[butid].rect=*r;
+   OButtons[butid].drawfunc=port_choice_draw_func;
+   OButtons[butid].handler=port_choice_handler;
+   OButtons[butid].evmask=UI_EVENT_MOUSE|UI_EVENT_KBD_COOKED;
+   OButtons[butid].user[0]=which;
+}
+
 void multi_init(uchar butid, uchar key, Ref descrip, Ref optbase, Ref feedbase,
-   uchar type, void* var, uchar num_opts, void* dealfunc, Rect* r)
+   uchar type, void* var, uchar num_opts, void* dealfunc, LGRect* r)
 {
    opt_multi_state* st=(opt_multi_state*)&OButtons[butid].user;
 
@@ -731,18 +813,16 @@ void multi_init(uchar butid, uchar key, Ref descrip, Ref optbase, Ref feedbase,
    st->curval=var;
 }
 
-#pragma disable_message(202)
 bool keyslork_handler(uiEvent* ev, uchar butid)
 {
    slorker* slork=(slorker*)(&OButtons[butid].user);
 
    return((*slork)(butid));
 }
-#pragma enable_message(202)
 
-void slork_init(uchar butid, bool (*slork)(short code))
+void slork_init(uchar butid, slorker slork)
 {
-   LG_memset(&OButtons[butid].rect,0,sizeof(Rect));
+   LG_memset(&OButtons[butid].rect,0,sizeof(LGRect));
    *((slorker*)&(OButtons[butid].user))=slork;
    OButtons[butid].evmask=UI_EVENT_KBD_COOKED;
    OButtons[butid].drawfunc=NULL;
@@ -757,13 +837,10 @@ char* textlist_string(opt_textlist_state* st, int ind)
 void textlist_draw_line(opt_textlist_state* st,int line,uchar butid)
 {
    short w,h;
-   Rect scrrect;
-   Rect r;
+   LGRect scrrect;
+   LGRect r;
    char* s;
    uchar col;
-#ifdef SVGA_SUPPORT
-   uchar old_over;
-#endif
 
    scrrect=BR(butid);
    scrrect.ul.x += INVENTORY_PANEL_X;
@@ -793,15 +870,8 @@ void textlist_draw_line(opt_textlist_state* st,int line,uchar butid)
    r.lr.y=r.ul.y+h;
 
    uiHideMouse(&scrrect);
-#ifdef SVGA_SUPPORT
-   old_over = gr2ss_override;
-   gr2ss_override = OVERRIDE_ALL;
-#endif
    wrapper_draw_background(r.ul.x,r.ul.y,r.lr.x,r.lr.y);
    draw_shadowed_string(s,r.ul.x,r.ul.y,full_game_3d);
-#ifdef SVGA_SUPPORT
-   gr2ss_override = old_over;
-#endif
    uiShowMouse(&scrrect);
    gr_pop_canvas();
 }
@@ -824,28 +894,6 @@ void textlist_cleanup(opt_textlist_state* st)
    }
 }
 
-#ifdef WE_USED_THIS
-void textlist_edit_line(opt_textlist_state* st, uchar butid, uchar line, bool end)
-{
-   char* s, * bak;
-   char tmp;
-
-   gr_push_canvas(&inv_norm_canvas);
-   s=textlist_string(st,line);
-   bak=textlist_string(st,st->numblocks);
-   tmp=st->currstring;
-   st->currstring=line;
-   if(tmp>=0) {
-      strcpy(textlist_string(st,tmp),bak);
-      textlist_draw_line(st,tmp,butid);
-   }
-   strcpy(bak,s);
-   st->index=end?strlen(s):0;
-   s[0]='\0';
-   textlist_draw_line(st,line,butid);
-   gr_pop_canvas();
-}
-#endif
 
 void textlist_select_line(opt_textlist_state* st, uchar butid, uchar line, bool deal)
 {
@@ -990,7 +1038,7 @@ bool textlist_handler(uiEvent* ev, uchar butid)
 void textlist_init(uchar butid,char* text,uchar numblocks,uchar blocksiz,
    bool editable,ushort editmask,ushort selectmask,ushort initmask,
    Ref invalidstr,uchar validcol,uchar selectcol,uchar invalidcol,
-   Ref selectprompt, void (*dealfunc)(uchar butid,uchar index), Rect* r)
+   Ref selectprompt, void (*dealfunc)(uchar butid,uchar index), LGRect* r)
 {
    opt_textlist_state* st=(opt_textlist_state*)&OButtons[butid].user;
 
@@ -1028,8 +1076,7 @@ void textlist_init(uchar butid,char* text,uchar numblocks,uchar blocksiz,
 // checks all options panel widgets which enclose point of mouse
 // event to see if they want to deal with it.
 //
-#pragma disable_message(202)
-bool opanel_mouse_handler(uiEvent *ev, Region *r, void *user_data)
+bool opanel_mouse_handler(uiEvent *ev, LGRegion *r, void *user_data)
 {
    uiMouseEvent mev;
    int b;
@@ -1056,7 +1103,7 @@ bool opanel_mouse_handler(uiEvent *ev, Region *r, void *user_data)
 // One, true keyboard handler for all options mode events.
 // checks all options panel widgets to see if they want to deal.
 //
-bool opanel_kb_handler(uiEvent *ev, Region *r, void* user_data)
+bool opanel_kb_handler(uiEvent *ev, LGRegion *r, void* user_data)
 {
    uiCookedKeyEvent* kev=(uiCookedKeyEvent*)ev;
    int b;
@@ -1074,7 +1121,6 @@ bool opanel_kb_handler(uiEvent *ev, Region *r, void* user_data)
       wrapper_panel_close(TRUE);
    return TRUE;
 }
-#pragma enable_message(202)
 
 void clear_obuttons()
 {
@@ -1091,13 +1137,9 @@ void opanel_redraw(bool back)
 {
    extern grs_bitmap inv_backgnd;
    int but;
-   Rect r = { { INVENTORY_PANEL_X, INVENTORY_PANEL_Y },
+   LGRect r = { { INVENTORY_PANEL_X, INVENTORY_PANEL_Y },
       { INVENTORY_PANEL_X + INVENTORY_PANEL_WIDTH,
         INVENTORY_PANEL_Y + INVENTORY_PANEL_HEIGHT}};
-#ifdef SVGA_SUPPORT
-   uchar old_over = gr2ss_override;
-   gr2ss_override = OVERRIDE_ALL;     // Since we are really going straight to screen in our heart of hearts
-#endif
    if (!full_game_3d)
       inventory_clear();
    gr_push_canvas(&inv_norm_canvas);
@@ -1117,16 +1159,13 @@ void opanel_redraw(bool back)
    }
    uiShowMouse(&r);
    gr_pop_canvas();
-#ifdef SVGA_SUPPORT
-   gr2ss_override = old_over;
-#endif
 }
 
-// fills in the Rect r with one of the "standard" button rects,
+// fills in the LGRect r with one of the "standard" button rects,
 // assuming buttons in three columns, ro rows, high enough for
 // a specified number of lines of text.
 //
-void standard_button_rect(Rect* r, uchar butid, uchar lines, uchar ro, uchar mar)
+void standard_button_rect(LGRect* r, uchar butid, uchar lines, uchar ro, uchar mar)
 {
    short w,h;
    char i=butid;
@@ -1143,7 +1182,7 @@ void standard_button_rect(Rect* r, uchar butid, uchar lines, uchar ro, uchar mar
    r->lr.y=r->ul.y+h+2;
 }
 
-void standard_slider_rect(Rect* r, uchar butid, uchar ro, uchar mar)
+void standard_slider_rect(LGRect* r, uchar butid, uchar ro, uchar mar)
 {
    short sh,sw;
 
@@ -1162,9 +1201,6 @@ errtype wrapper_panel_close(bool clear_message)
    extern uiSlab* uiCurrentSlab;
    int i;
    extern void mfd_force_update_single(int which_mfd);
-#ifdef SVGA_SUPPORT
-   extern errtype mfd_clear_all();
-#endif
 
    if (!wrapper_panel_on) return ERR_NOEFFECT;
    mouse_unconstrain();
@@ -1180,14 +1216,9 @@ errtype wrapper_panel_close(bool clear_message)
    uiReleaseFocus(inventory_region, UI_EVENT_KBD_COOKED|UI_EVENT_MOUSE);
    uiRemoveRegionHandler(inventory_region, wrap_id);
    uiRemoveRegionHandler(inventory_region, wrap_key_id);
-#ifndef STATIC_BUTTON_STORE
    full_visible=fv;
-#endif
    inventory_clear();
    inventory_draw();
-#ifdef SVGA_SUPPORT
-   mfd_clear_all();
-#endif
    for(i=0;i<NUM_MFDS;i++)
       mfd_force_update_single(i);
    ResUnlock(OPTIONS_FONT);
@@ -1225,24 +1256,16 @@ void wrapper_pushbutton_func(uchar butid)
 {
    switch(butid) {
       case LOAD_BUTTON: // Load Game
-#ifdef DEMO
-         wrapper_panel_close(FALSE);
-#else
          load_screen_init();
          string_message_info(REF_STR_LoadSlot);
-#endif
          break;
       case SAVE_BUTTON: // Save Game
-#ifdef DEMO
-         wrapper_panel_close(FALSE);
-#else
          if(can_save()) {
             save_screen_init();
             string_message_info(REF_STR_SaveSlot);
          }
          else
             wrapper_panel_close(FALSE);
-#endif
          break;
       case AUDIO_BUTTON: // Audio
          sound_screen_init();
@@ -1253,20 +1276,6 @@ void wrapper_pushbutton_func(uchar butid)
       case VIDEO_BUTTON: // Input
          video_screen_init();
          break;
-#ifdef SVGA_SUPPORT
-      case SCREENMODE_BUTTON: // Input
-         screenmode_screen_init();
-         break;
-      case HEAD_RECENTER_BUTTON: // Input
-         {
-            extern bool recenter_headset(short keycode, ulong context, void* data);
-            recenter_headset(0,0,0);
-         }
-         break;
-      case HEADSET_BUTTON:
-         headset_screen_init();
-         break;
-#endif
       case AUDIO_OPT_BUTTON:
          soundopt_screen_init();
          break;
@@ -1286,7 +1295,7 @@ void wrapper_pushbutton_func(uchar butid)
 
 void wrapper_init(void)
 {
-   Rect r;
+   LGRect r;
    int i;
    char* keyequivs;
    
@@ -1300,10 +1309,6 @@ void wrapper_init(void)
    if(!music_card && !sfx_card) {
       dim_pushbutton(AUDIO_BUTTON);
    }
-#ifdef DEMO
-   dim_pushbutton(LOAD_BUTTON);
-   dim_pushbutton(SAVE_BUTTON);
-#endif
    opanel_redraw(TRUE);
 }
 
@@ -1311,7 +1316,6 @@ void wrapper_init(void)
 // THE VERIFY SCREEN: Initialization, handlers
 //
 
-#pragma disable_message(202)
 void quit_verify_pushbutton_handler(uchar butid)
 {
    really_quit_key_func(0,0,0);
@@ -1334,11 +1338,10 @@ bool save_verify_slorker(uchar butid)
    wrapper_panel_close(TRUE);
    return TRUE;
 }
-#pragma enable_message(202)
 
 void verify_screen_init(void (*verify)(uchar butid), slorker slork)
 {
-   Rect r;
+   LGRect r;
 
    clear_obuttons();
 
@@ -1346,7 +1349,7 @@ void verify_screen_init(void (*verify)(uchar butid), slorker slork)
    pushbutton_init(0,tolower(get_temp_string(REF_STR_VerifyText)[0]),REF_STR_VerifyText,verify,&r);
    
    standard_button_rect(&r,4,2,2,5);
-   pushbutton_init(1,0,tolower(REF_STR_VerifyText+1),slork,&r);
+   pushbutton_init(1,0,REF_STR_VerifyText+1,(void (*)(uchar))slork,&r);
 
    slork_init(2,slork);
 
@@ -1361,28 +1364,38 @@ void quit_verify_init(void)
 //
 // THE SOUND OPTIONS SCREEN: Initialization, update funcs
 
+// the root, of a number up to 10000
+static int long_sqrt(int x)
+{
+   int r = 0;
+
+   while ((r+1)*(r+1) <= x)
+      r++;
+   return r;
+}
+
 uchar curr_vol_lev = 100;
 uchar curr_sfx_vol = 100;
 uchar curr_alog_vol = 100;
 
-void recompute_music_level(ushort vol)
+void recompute_music_level(uint vol)
 {
 //   curr_vol_lev=long_sqrt(100*vol);
    curr_vol_lev=QVAR_TO_VOLUME(vol);
    if(vol==0) {
       music_on=FALSE;
-      stop_music_func(0,0,0);
+      stop_music();
    }
    else {
       if(!music_on) {
          music_on=TRUE;
-         start_music_func(0,0,0);
+         start_music();
       }
-      mlimbs_change_master_volume(curr_vol_lev);
+      MacTuneSetVolume(curr_vol_lev);
    }
 }
 
-void recompute_digifx_level(ushort vol)
+void recompute_digifx_level(uint vol)
 {
    if (sfx_card)
       sfx_on=(vol!=0);
@@ -1391,30 +1404,21 @@ void recompute_digifx_level(ushort vol)
    curr_sfx_vol=QVAR_TO_VOLUME(vol);
    if (sfx_on)
    {
-#ifdef DEMO
-      play_digi_fx(73,1);
-#else
       play_digi_fx(SFX_NEAR_1,1);
-#endif
    }
    else
    {
-#ifdef AUDIOLOGS
       audiolog_stop();
-#endif
       stop_digi_fx();
    }
 }
 
-#ifdef AUDIOLOGS
-void recompute_audiolog_level(ushort vol)
+void recompute_audiolog_level(uint vol)
 {
    curr_alog_vol=QVAR_TO_VOLUME(vol);
 }
-#endif
 
-#pragma disable_message(202)
-void digi_toggle_deal(bool offon)
+void digi_toggle_deal(uint offon)
 {
    int vol;
    vol=(sfx_on)?100:0;
@@ -1422,18 +1426,16 @@ void digi_toggle_deal(bool offon)
    QUESTVAR_SET(SFX_VOLUME_QVAR,vol);
 }
 
-#ifdef AUDIOLOGS
-void audiolog_dealfunc(short val)
+void audiolog_dealfunc(uint val)
 {
    if (!val)
       audiolog_stop();
    QUESTVAR_SET(ALOG_OPT_QVAR,audiolog_setting);
 }
-#endif
 
 char hack_digi_channels = 1;
 
-void digichan_dealfunc(short val)
+void digichan_dealfunc(uint val)
 {
    hack_digi_channels = val;
    switch(hack_digi_channels)
@@ -1452,12 +1454,11 @@ void digichan_dealfunc(short val)
    snd_set_digital_channels(cur_digi_channels);
 }
 
-#pragma enable_message(202)
 
 #define SLIDER_OFFSET_3 0
 void soundopt_screen_init()
 {
-   Rect r;
+   LGRect r;
    char retkey;
    int i = 0;
 
@@ -1465,23 +1466,21 @@ void soundopt_screen_init()
 
    standard_button_rect(&r,i,2,2,5);
    retkey=tolower(get_temp_string(REF_STR_AilThreeText)[0]);
-   multi_init(i, retkey, REF_STR_AilThreeText, REF_STR_DigiChannelState, NULL,
+   multi_init(i, retkey, REF_STR_AilThreeText, REF_STR_DigiChannelState, 0,
       sizeof(hack_digi_channels), &hack_digi_channels, 3, digichan_dealfunc, &r);
    i++;
 
    standard_button_rect(&r,i,2,2,5);
    retkey=tolower(get_temp_string(REF_STR_AilThreeText+1)[0]);
-   multi_init(i, retkey, REF_STR_AilThreeText+1, REF_STR_StereoReverseState, NULL,
+   multi_init(i, retkey, REF_STR_AilThreeText+1, REF_STR_StereoReverseState, 0,
       sizeof(snd_stereo_reverse), &snd_stereo_reverse, 2, NULL, &r);
    i++;
 
-#ifdef AUDIOLOGS
    standard_button_rect(&r,i,2,2,5);
    retkey=tolower(get_temp_string(REF_STR_MusicText+3)[0]);
-   multi_init(i, retkey, REF_STR_MusicText+3, REF_STR_AudiologState, NULL,
+   multi_init(i, retkey, REF_STR_MusicText+3, REF_STR_AudiologState, 0,
       sizeof(audiolog_setting), &audiolog_setting, 3, audiolog_dealfunc, &r);
    i++;
-#endif
 
    standard_button_rect(&r,5,2,2,5);
    retkey=tolower(get_temp_string(REF_STR_MusicText+2)[0]);
@@ -1493,16 +1492,17 @@ void soundopt_screen_init()
 
 void sound_screen_init(void)
 {
-   Rect r;
+   LGRect r;
    uchar sliderbase;
    char retkey;
    char slider_offset = 0;
-#ifdef AUDIOLOGS
    if (sfx_card)
       slider_offset = 10;
-#endif
 
    clear_obuttons();
+   // the mark at the end of each slider; it was only set here with a music card
+   standard_slider_rect(&r,0,2,5);
+   sliderbase=2*(r.lr.x-r.ul.x)-2;
 
    if(music_card) {
       standard_slider_rect(&r,0,2,5);
@@ -1510,7 +1510,6 @@ void sound_screen_init(void)
       r.lr.x+=(r.lr.x-r.ul.x);
       r.ul.y-=slider_offset;
       r.lr.y-=slider_offset;
-      sliderbase=r.lr.x-r.ul.x-2;
       slider_init(0,REF_STR_MusicText,sizeof(ushort),
          TRUE,&player_struct.questvars[MUSIC_VOLUME_QVAR],100,sliderbase,recompute_music_level,&r);
    }
@@ -1546,7 +1545,6 @@ void sound_screen_init(void)
       textwidget_init(1,BUTTON_COLOR,REF_STR_MusicFeedbackText+7,&r);
    }
 
-#ifdef AUDIOLOGS
    if(sfx_card) {
       standard_slider_rect(&r,6,2,5);
       r.lr.x+=(r.lr.x-r.ul.x);
@@ -1555,7 +1553,6 @@ void sound_screen_init(void)
       slider_init(2,REF_STR_MusicText+4,sizeof(ushort),
          FALSE,&player_struct.questvars[ALOG_VOLUME_QVAR],100,sliderbase,recompute_audiolog_level,&r);
    }
-#endif
 
    if (sfx_card)
    {
@@ -1577,7 +1574,7 @@ void sound_screen_init(void)
 // THE OPTIONS SCREEN: Initialization, update funcs
 //
 
-void gamma_dealfunc(ushort gamma_qvar)
+void gamma_dealfunc(uint gamma_qvar)
 {
    fix gamma;
 
@@ -1587,23 +1584,12 @@ void gamma_dealfunc(ushort gamma_qvar)
    gr_set_gamma_pal(0,256,gamma);
 }
 
-#ifdef SVGA_SUPPORT
-bool wrapper_screenmode_hack = FALSE;
-void screenmode_change(new_mode)
-{
-   extern short mode_id;
-   mode_id = new_mode;
-   QUESTVAR_SET(SCREENMODE_QVAR, new_mode);
-   change_mode_func(0,0,(void *)_current_loop);
-   wrapper_screenmode_hack = TRUE;
-}
-#endif
 
 void language_change(uchar lang)
 {
    extern int string_res_file, mfdart_res_file;
-   extern char* mfdart_files[];
-   extern char* language_files[];
+   extern const char *const mfdart_files[];
+   extern const char *const language_files[];
    extern void invent_language_change(void);
    extern void mfd_language_change(void);
    extern void side_icon_language_change(void);
@@ -1632,7 +1618,7 @@ void language_change(uchar lang)
    make_options_cursor();
 }
 
-void language_dealfunc(uchar lang)
+void language_dealfunc(uint lang)
 {
    language_change(lang);
 
@@ -1640,51 +1626,19 @@ void language_dealfunc(uchar lang)
    opanel_redraw(FALSE);
 }
 
-void dclick_dealfunc(ushort dclick_qvar)
+void dclick_dealfunc(uint dclick_qvar)
 {
    uiDoubleClickDelay=QVAR_TO_DCLICK(dclick_qvar,0);
    uiDoubleClickTime=QVAR_TO_DCLICK(dclick_qvar,1);
 }
 
-void joysens_dealfunc(ushort joysens_qvar)
-{
-   extern fix inpJoystickSens;
-
-   inpJoystickSens=QVAR_TO_JOYSENS(joysens_qvar);
-
-}
-
-#pragma disable_message(202)
-void center_joy_go(uchar butid)
-{
-   extern bool recenter_joystick(short keycode, ulong context, void* data);
-
-   recenter_joystick(0,0,0);
-   joystick_screen_init();
-}
-#pragma enable_message(202)
-
-void center_joy_pushbutton_func(uchar butid)
-{
-   int i;
-   string_message_info(REF_STR_CenterJoyPrompt);
-
-   // take over this button, null the other buttons
-   // except for RETURN and QUIT;
-
-   for(i=0;i<MAX_OPTION_BUTTONS;i++) {
-      if(i==butid)
-         keywidget_init(i,KEY_ENTER,center_joy_go);
-      else if(i!=RETURN_BUTTON && i!=QUIT_BUTTON)
-         OButtons[i].evmask=0;
-   }
-}
-
-void detail_dealfunc(uchar det)
+void detail_dealfunc(uint det)
 {
    extern errtype change_detail_level(byte new_level);
 
    change_detail_level(det);
+   gShockPrefs.doDetail=det;
+   SavePrefs();
    uiHideMouse(NULL);
    render_run();
    if(full_game_3d)
@@ -1692,127 +1646,26 @@ void detail_dealfunc(uchar det)
    uiShowMouse(NULL);
 }
 
-void mousehand_dealfunc(ushort lefty)
+void mousehand_dealfunc(uint lefty)
 {
    mouse_set_lefty(lefty);
 }
 
-#if defined(VFX1_SUPPORT)||defined(CTM_SUPPORT)
-#pragma disable_message(202)
-void headset_stereo_dealfunc(bool st_on)
-{
-   extern bool inp6d_headset;
-   extern bool inp6d_stereo;
-//   extern bool ui_stereo_on;
-   if ((inp6d_headset) && (i6d_device != I6D_ALLPRO))
-   {
-//      ui_stereo_on = inp6d_stereo;
-      if (!inp6d_stereo)
-         i6_video(I6VID_CLOSEDOWN,NULL); // this will want to be I6VID_STR_CLOSE at some point
-      else
-      {
-         if (i6_video(I6VID_STR_START,NULL))
-         {
-            Warning(("Headset stereo startup failed!\n"));
-            return;
-         }
-      }
-   }
-}
 
-void headset_tracking_dealfunc(bool tr_on)
-{
-   Warning(("tracking now %d!\n",tr_on));
-   return;
-}
-
-void headset_fov_dealfunc(int hackval)
-{
-   inp6d_curr_fov = hack_headset_fov + HEADSET_FOV_MIN;
-   Warning(("FOV now %d!\n",inp6d_curr_fov));
-   return;
-}
-#pragma enable_message(202)
-#endif
-
-#pragma disable_message(202)
-void olh_dealfunc(uchar olh)
+void olh_dealfunc(uint olh)
 {
    extern bool toggle_olh_func(short keycode, ulong context, void* data);
 
    toggle_olh_func(0,0,0);
 }
-#pragma enable_message(202)
 
-#ifdef STEREO_SUPPORT
-#define INITIAL_OCULAR_DIST   fix_make(3,0x4000)
-#endif
-
-ushort wrap_joy_type = 0;
-ushort high_joy_flags;
-void joystick_type_func(ushort new_joy_type)
-{
-   extern uchar joystick_count;
-   joystick_count = joy_init(high_joy_flags | new_joy_type);
-   config_set_single_value("joystick",CONFIG_INT_TYPE,(config_valtype)(high_joy_flags|new_joy_type));
-   joystick_screen_init();
-}
-
-void joystick_screen_init(void)
-{
-   Rect r;
-   int i = 0;
-   char *keys;
-   extern bool inp6d_headset;
-   uchar sliderbase;
-
-   extern uchar joystick_count;
-   keys=get_temp_string(REF_STR_KeyEquivs6);
-   clear_obuttons();
-
-   standard_button_rect(&r,i,2,2,1);
-   multi_init(i,keys[i],REF_STR_JoystickType,REF_STR_JoystickTypes,
-      NULL, sizeof(wrap_joy_type),
-      &wrap_joy_type, 4, joystick_type_func, &r);
-   i++;
-
-   standard_button_rect(&r,i,2,2,1);
-   pushbutton_init(i,keys[i],REF_STR_CenterJoy,center_joy_pushbutton_func,&r);
-   if(!joystick_count && !inp6d_headset) {
-      dim_pushbutton(i);
-   }
-   i++;
-
-   if(joystick_count) {
-      standard_slider_rect(&r,i,2,1);
-      sliderbase=(r.lr.x-r.ul.x-2)>>1;
-      slider_init(i,REF_STR_JoystickSens,sizeof(ushort),FALSE,
-         &player_struct.questvars[JOYSENS_QVAR],256,sliderbase,joysens_dealfunc,&r);
-   }
-   i++;
-
-   standard_button_rect(&r,5,2,2,1);
-   pushbutton_init(RETURN_BUTTON,keys[i],REF_STR_OptionsText+5,wrapper_pushbutton_func,&r);
-
-   keywidget_init(QUIT_BUTTON,KB_FLAG_ALT|'x',wrapper_pushbutton_func);
-
-   opanel_redraw(TRUE);
-}
-
-#pragma disable_message(202)
-void joystick_button_func(uchar butid)
-{
-   joystick_screen_init();
-}
-#pragma enable_message(202)
 
 void input_screen_init(void)
 {
-   Rect r;
+   LGRect r;
    char* keys;
    int i=0;
    uchar sliderbase;
-   extern bool inp6d_headset;
 
    keys=get_temp_string(REF_STR_KeyEquivs1);
    clear_obuttons();
@@ -1840,11 +1693,6 @@ void input_screen_init(void)
       FALSE,&player_struct.questvars[DCLICK_QVAR],USHRT_MAX,sliderbase,dclick_dealfunc,&r);
    i++;
 
-   standard_button_rect(&r,i,2,2,1);
-   r.ul.x-=1;
-   pushbutton_init(i,keys[2],REF_STR_Joystick,joystick_button_func, &r);
-   i++;
-
    keywidget_init(QUIT_BUTTON,KB_FLAG_ALT|'x',wrapper_pushbutton_func);
 
    opanel_redraw(TRUE);
@@ -1852,16 +1700,10 @@ void input_screen_init(void)
 
 void video_screen_init(void)
 {
-   Rect r;
+   LGRect r;
    int i;
    char* keys;
-#ifdef SVGA_SUPPORT
-   extern short mode_id;
-#endif
    uchar sliderbase;
-#ifdef STEREO_SUPPORT
-   extern bool inp6d_headset;
-#endif
 
    keys=get_temp_string(REF_STR_KeyEquivs3);
 
@@ -1869,11 +1711,9 @@ void video_screen_init(void)
 
    i = 0;
 
-#ifdef SVGA_SUPPORT
+   // Large or small wall textures, where the PC has the screen mode
    standard_button_rect(&r,i,2,2,2);
-   pushbutton_init(SCREENMODE_BUTTON, keys[0], REF_STR_VideoText, wrapper_pushbutton_func,&r);
-#endif
-
+   port_choice_init(i, 0, &r);
    i++;
 
    standard_button_rect(&r,i,2,2,2);
@@ -1890,15 +1730,16 @@ void video_screen_init(void)
    slider_init(i,REF_STR_OptionsText+3,sizeof(ushort),
       TRUE,&player_struct.questvars[GAMMACOR_QVAR],USHRT_MAX,sliderbase,gamma_dealfunc,&r);
 
-#if defined(VFX1_SUPPORT)||defined(CTM_SUPPORT)
-   i++;
-   standard_button_rect(&r,i,2,2,2);
-   pushbutton_init(HEADSET_BUTTON, keys[2], REF_STR_HeadsetText, wrapper_pushbutton_func,&r);
-   if (!inp6d_headset)
-      dim_pushbutton(HEADSET_BUTTON);
-#endif
 
    i++;
+   standard_button_rect(&r,3,2,2,2);
+   port_choice_init(i, 1, &r);
+   i++;
+
+   standard_button_rect(&r,4,2,2,2);
+   port_choice_init(i, 2, &r);
+   i++;
+
    standard_button_rect(&r,5,2,2,2);
    pushbutton_init(RETURN_BUTTON,keys[3],REF_STR_OptionsText+5,wrapper_pushbutton_func,&r);
 
@@ -1907,119 +1748,18 @@ void video_screen_init(void)
    opanel_redraw(TRUE);
 }
 
-#if defined(VFX1_SUPPORT)||defined(CTM_SUPPORT)
-void headset_screen_init(void)
-{
-   Rect r;
-   int i;
-   char* keys;
-#ifdef STEREO_SUPPORT
-   extern bool inp6d_stereo;
-   extern int inp6d_stereo_div;
-#endif
 
-   keys=get_temp_string(REF_STR_KeyEquivs5);
-
-   clear_obuttons();
-
-   i = 0;
-
-   standard_button_rect(&r,i,2,2,2);
-   pushbutton_init(HEAD_RECENTER_BUTTON, keys[0], REF_STR_HeadsetText + 1, wrapper_pushbutton_func,&r);
-
-#ifdef STEREO_SUPPORT
-   i++;
-   standard_slider_rect(&r,i,2,2);
-   r.ul.x -= 1;
-   slider_init(i,REF_STR_HeadsetText + 2,sizeof(inp6d_stereo_div),
-      FALSE,&inp6d_stereo_div,fix_make(10,0),INITIAL_OCULAR_DIST,NULL,&r);
-
-   i++;
-   standard_button_rect(&r,i,2,2,2);
-   multi_init(i,keys[1],REF_STR_HeadsetText + 3,REF_STR_OffonText,
-      NULL, sizeof(inp6d_stereo), &inp6d_stereo, 2, headset_stereo_dealfunc, &r);
-
-   if (i6d_device == I6D_ALLPRO)
-      dim_pushbutton(i);
-
-   i++;
-   standard_button_rect(&r,i,2,2,2);
-   multi_init(i,keys[3],REF_STR_MoreHeadset + 1,REF_STR_OffonText,
-      NULL, sizeof(headset_track), &headset_track, 2, headset_tracking_dealfunc, &r);
-
-   i++;
-   standard_slider_rect(&r,i,2,2);
-   r.ul.x -= 1;
-   slider_init(i,REF_STR_MoreHeadset,sizeof(hack_headset_fov),
-      FALSE,&hack_headset_fov,HEADSET_FOV_MAX - HEADSET_FOV_MIN,
-      inp6d_real_fov - HEADSET_FOV_MIN,headset_fov_dealfunc,&r);
-#endif
-
-   // Standard return button and other bureaucracy
-   standard_button_rect(&r,5,2,2,2);
-   pushbutton_init(RETURN_BUTTON,keys[2],REF_STR_OptionsText+5,wrapper_pushbutton_func,&r);
-   keywidget_init(QUIT_BUTTON,KB_FLAG_ALT|'x',wrapper_pushbutton_func);
-   opanel_redraw(TRUE);
-}
-#endif
-
-#ifdef SVGA_SUPPORT
-void screenmode_screen_init(void)
-{
-   Rect r;
-   int i;
-   char* keys;
-
-   if (wrapper_screenmode_hack)
-   {
-      uiHideMouse(NULL);
-      render_run();
-      uiShowMouse(NULL);
-      wrapper_screenmode_hack = FALSE;
-   }
-
-   keys=get_temp_string(REF_STR_KeyEquivs4);
-
-   clear_obuttons();
-   
-   for (i=0; i < 4; i++)
-   {
-      extern short svga_mode_data[];
-      bool mode_ok = FALSE;
-      char j =0;
-      standard_button_rect(&r,i,2,2,2);
-      pushbutton_init(i,keys[i],REF_STR_ScreenModeText + i,screenmode_change,&r);
-      while ((grd_info.modes[j] != -1) && !mode_ok)
-      {
-         if (grd_info.modes[j] == svga_mode_data[i])
-            mode_ok = TRUE;
-         j++;
-      }
-      if (!mode_ok)
-         dim_pushbutton(i);
-      else if (i == convert_use_mode)
-         bright_pushbutton(i);
-   }
-
-   standard_button_rect(&r,5,2,2,2);
-   pushbutton_init(RETURN_BUTTON,keys[2],REF_STR_OptionsText+5,wrapper_pushbutton_func,&r);
-
-   keywidget_init(QUIT_BUTTON,KB_FLAG_ALT|'x',wrapper_pushbutton_func);
-
-   opanel_redraw(TRUE);
-}
-#endif
 
 void options_screen_init(void)
 {
-   Rect r;
+   LGRect r;
    char* keys;
    int i=0;
 
    keys=get_temp_string(REF_STR_KeyEquivs2);
    clear_obuttons();
 
-   olh_temp=(QUESTBIT_GET(OLH_QBIT)==0);
+   olh_temp=olh_active;
 
    // okay, I admit it, we're going to tweak these "standard"
    // button rects a little bit.
@@ -2035,15 +1775,22 @@ void options_screen_init(void)
 
    standard_button_rect(&r,1,2,2,2);
    multi_init(i,keys[i],REF_STR_OnlineHelp,REF_STR_OffonText,
-      NULL, sizeof(olh_temp), &olh_temp, 2, olh_dealfunc, &r);
+      0, sizeof(olh_temp), &olh_temp, 2, olh_dealfunc, &r);
    i++;
 
    i++;
 
    standard_button_rect(&r,2,2,2,2);
-   multi_init(i,keys[i],REF_STR_Language,REF_STR_Languages, NULL,
+   multi_init(i,keys[i],REF_STR_Language,REF_STR_Languages, 0,
       sizeof(which_lang), &which_lang, 3, language_dealfunc, &r);
    i++;
+
+   // These two belong to the video options, where there is no room
+   standard_button_rect(&r,3,2,2,2);
+   r.ul.x-=2;
+   port_choice_init(8, 3, &r);
+   standard_button_rect(&r,4,2,2,2);
+   port_choice_init(9, 4, &r);
 
    standard_button_rect(&r,5,2,2,2);
    r.lr.x+=2;
@@ -2054,13 +1801,11 @@ void options_screen_init(void)
    opanel_redraw(TRUE);
 }
 
-#pragma disable_message(202)
 bool wrapper_options_func(short keycode, ulong context, void* data)
 {
    wrapper_start(wrapper_init);
    return(OK);
 }
-#pragma enable_message(202);
 
 //
 // THE LOAD GAME SCREEN: Initialization, update funcs
@@ -2069,23 +1814,18 @@ bool wrapper_options_func(short keycode, ulong context, void* data)
 extern void spoof_mouse_event();
 
 
-#pragma disable_message(202)
 void load_dealfunc(uchar butid,uchar index)
 {
    begin_wait();
    Poke_SaveName(index);
-   Spew(DSRC_EDITOR_Save,("attempting to load from %s\n",save_game_name));
    if(load_game(save_game_name)!=OK) {
-      Warning(("Load game failed!\n"));
    }
    else {
-      Spew(DSRC_EDITOR_Restore,("Game %d loaded!\n",index));
    }
    end_wait();
    spoof_mouse_event();
    wrapper_panel_close(TRUE);
 }
-#pragma enable_message(202)
 
 void load_screen_init(void)
 {
@@ -2093,7 +1833,7 @@ void load_screen_init(void)
 
    clear_obuttons();
 
-   textlist_init(0,comments,NUM_SAVE_SLOTS,SAVE_COMMENT_LEN,
+   textlist_init(0,(char *)comments,NUM_SAVE_SLOTS,SAVE_COMMENT_LEN,
       FALSE,0,valid_save,valid_save,REF_STR_UnusedSave,
       BUTTON_COLOR,WHITE,BUTTON_COLOR+2,0,load_dealfunc,NULL);
 
@@ -2106,7 +1846,6 @@ void load_screen_init(void)
 // THE SAVE GAME SCREEN: Initialization, update funcs
 //
 
-#pragma disable_message(202)
 void save_dealfunc(uchar butid,uchar index)
 {
    if(!ObjSysOkay()) {
@@ -2126,7 +1865,7 @@ void save_screen_init(void)
 
    clear_obuttons();
 
-   textlist_init(0,comments,NUM_SAVE_SLOTS,SAVE_COMMENT_LEN,
+   textlist_init(0,(char *)comments,NUM_SAVE_SLOTS,SAVE_COMMENT_LEN,
       TRUE,0xFFFF,0xFFFF,valid_save,REF_STR_UnusedSave,
       BUTTON_COLOR,WHITE,BUTTON_COLOR+2,REF_STR_EnterSaveString,
       save_dealfunc,NULL);
@@ -2152,26 +1891,15 @@ void wrapper_start(void (*init)(void))
    wrapper_panel_on = TRUE;
    suspend_game_time();
    opt_font=(grs_font*)ResLock(OPTIONS_FONT);
-#ifndef STATIC_BUTTON_STORE 
    OButtons=(opt_button*)(_offscreen_mfd.bm.bits);
    fv=full_visible;
    full_visible=0;
-#endif
    uiHideMouse(NULL);
    if (full_game_3d)
    {
-#ifdef SVGA_SUPPORT
-      uchar old_over = gr2ss_override;
-#endif
       render_run();
       gr_push_canvas(grd_screen_canvas);
-#ifdef SVGA_SUPPORT
-      gr2ss_override = OVERRIDE_ALL;
-#endif
       ss_get_bitmap(&inv_view360_canvas.bm,GAME_MESSAGE_X,GAME_MESSAGE_Y);
-#ifdef SVGA_SUPPORT
-      gr2ss_override = old_over;
-#endif
       gr_pop_canvas();
    }
    else
@@ -2185,50 +1913,23 @@ void wrapper_start(void (*init)(void))
    init();
 }
 
-#define NEEDED_DISKSPACE   630000
-errtype check_free_diskspace(int *needed)
-{
-   struct diskfree_t freespace;
-   _dos_getdiskfree(0, &freespace);
-   if (freespace.avail_clusters * freespace.sectors_per_cluster * freespace.bytes_per_sector < NEEDED_DISKSPACE)
-   {
-      *needed = NEEDED_DISKSPACE - (freespace.avail_clusters * freespace.sectors_per_cluster * freespace.bytes_per_sector);
-      return(ERR_NOMEM);
-   }
-   *needed = 0;
-   return(OK);
-}
-
 errtype do_savegame_guts(uchar slot)
 {
    extern uchar valid_save;
    errtype retval = OK;
 
    begin_wait();
-   if (!(valid_save & (1 << slot)))
-   {
-      int needed;
-//      char buf1[128],buf2[128];
-      if (check_free_diskspace(&needed) == ERR_NOMEM)
-      {
-//         lg_sprintf(buf2, get_string(REF_STR_InsufficientDisk, buf1, 128), needed);
-         string_message_info(REF_STR_InsufficientDisk);
-         retval = ERR_NOMEM;
-      }
-   }
    if (retval == OK)
    {
       Poke_SaveName(slot);
       if (save_game(save_game_name, comments[slot]) != OK)
       {
-         Spew(DSRC_EDITOR_Save, ("Save game failed!\n"));
          message_info("Game save failed!");
-   //      strcpy(comments[comment_mode], original_comment);
+   //      ;
          retval = ERR_NOEFFECT;
          valid_save &= ~(1<<slot);
       }
       else
-         Spew(DSRC_EDITOR_Save, ("Game %d saved!\n", slot));
       if (retval == OK)
          valid_save |= 1 << slot;
    }
@@ -2239,8 +1940,7 @@ errtype do_savegame_guts(uchar slot)
    return(retval);
 }
 
-#pragma disable_message(202)
-bool wrapper_region_mouse_handler(uiMouseEvent* ev, Region* r, void* data)
+bool wrapper_region_mouse_handler(uiMouseEvent* ev, LGRegion* r, void* data)
 {
    if (global_fullmap->cyber)
    {
@@ -2257,10 +1957,8 @@ bool wrapper_region_mouse_handler(uiMouseEvent* ev, Region* r, void* data)
    }
    return FALSE;
 }
-#pragma enable_message(202)
 
 
-#endif // NOT_YET•••
 
 errtype make_options_cursor(void)
 {
@@ -2298,22 +1996,18 @@ errtype make_options_cursor(void)
    return OK;
 }
 
-#ifdef NOT_YET //•••
 
 void free_options_cursor(void)
 {
-#ifndef SVGA_SUPPORT
-   if(cursor_loaded)
-      Free(option_cursor_bmap.bits);
-#endif
+   cursor_loaded = FALSE;      // the picture is in a buffer of its own
 }
 
-errtype wrapper_create_mouse_region(Region* root)
+errtype wrapper_create_mouse_region(LGRegion* root)
 { 
    errtype err;
    int id;
-   Rect r = { { 0, 0}, {STATUS_X,STATUS_HEIGHT}};
-   Region* reg = &(options_mouseregion[free_mouseregion++]);
+   LGRect r = { { 0, 0}, {STATUS_X,STATUS_HEIGHT}};
+   LGRegion* reg = &(options_mouseregion[free_mouseregion++]);
 
    err = region_create(root,reg,&r,2,0,REG_USER_CONTROLLED|AUTODESTROY_FLAG,NULL,NULL,NULL,NULL);
    if (err != OK) return err;
@@ -2328,18 +2022,13 @@ errtype wrapper_create_mouse_region(Region* root)
    return OK;
 }
 
-#pragma disable_message(202)
 bool saveload_hotkey_func(short keycode, ulong context, void* data)
 {
-#ifdef DEMO
-   return(TRUE);
-#else
    if ((!data) && (!can_save()))
       return(TRUE);
    wrapper_start(data ? load_screen_init : save_screen_init);
    string_message_info(data ? REF_STR_LoadSlot : REF_STR_SaveSlot);
    return(TRUE);
-#endif
 }
 
 bool demo_quit_func(short keycode, ulong context, void* data)
@@ -2348,6 +2037,4 @@ bool demo_quit_func(short keycode, ulong context, void* data)
    string_message_info(REF_STR_QuitConfirm);
    return(TRUE);
 }
-#pragma enable_message(202)
 
-#endif // NOT_YET•••

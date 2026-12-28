@@ -34,6 +34,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // PowerPC version
 #define kMinLongLoop 4			// minimum # of bytes to need before using long store loop
 
+uchar *gr_rsd8_end;				// after the last code of what was unpacked
+
 uchar *gr_rsd8_unpack(uchar *src, uchar *dest)
  {
  	uchar		code,val;
@@ -108,7 +110,7 @@ uchar *gr_rsd8_unpack(uchar *src, uchar *dest)
  		 }
  		else	// long opcode 
  		 {
- 		 	longcode = * (ushort *) src; 		 	
+ 		 	longcode = port_le16(src);		// PC data 		 	
  		 	src += 2L;
  		 	
  		 	if (!longcode) break;		// done?
@@ -179,6 +181,7 @@ uchar *gr_rsd8_unpack(uchar *src, uchar *dest)
  	 } 
  	while (true);
  	
+ 	gr_rsd8_end = src;
  	return(dest);
  }
  

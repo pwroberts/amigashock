@@ -28,7 +28,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define APPROX_CIT_CYCLE_HZ   256
 #define APPROX_CIT_CYCLE_SHFT 8
 
-extern volatile long *tmd_ticks;
+/* A clock interrupt counts on the PC. Here every look at it brings it up to date, and
+   so also keeps loops alive that only wait. */
+volatile long *shock_ticks(void);
+#define tmd_ticks (shock_ticks())
 
 // KLC void cit_increment_ticks ();
 

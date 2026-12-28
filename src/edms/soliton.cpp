@@ -37,7 +37,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //	Jon Blackley, Oct. 25, 1991
 
 
-//#include <iostream.h>
 #include "edms_int.h"				//Object types, END conventions, etc.
 
 #include "physhand.h"
@@ -124,9 +123,9 @@ void soliton_lite( Q timestep )
    extern void     robot_idof( int ),
                    pelvis_idof( int );
 
-register int   object = 0;
-register int   coord = 0;
-register	Q	*S_Object;
+   int   object = 0;
+   int   coord = 0;
+   	Q	*S_Object;
 
    Q       frequency_check;
    Q       average_frequency;
@@ -827,9 +826,7 @@ void  collision_wakeup( int object )
 
 
 
-#pragma require_prototypes off
 //	This guy is the thing that models without the full six degrees of freedom get as
 //	their ignorable coordinates.
 //	============================
 void null_function( int /*dummy*/ ) { }
-#pragma require_prototypes on

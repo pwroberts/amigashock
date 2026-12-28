@@ -209,19 +209,14 @@ void init_side_icon_popups(void)
 }
 
 
-#ifdef DUMMY	//••• not yet, bucko
-
 void init_side_icon_hotkeys(void)
 {
-   bool side_icon_hotkey_func(ushort key, ulong context, int i);
-   bool side_icon_progset_hotkey_func(ushort key, ulong context, int i);
-   bool lantern_change_setting_hkey(ushort key, ulong context, void* i);
-   bool shield_change_setting_hkey(ushort key, ulong context, void* i);
-   bool side_icon_prog_hotkey_func(ushort key, ulong context, void* notused);
+   extern bool lantern_change_setting_hkey(short key, ulong context, void* i);
+   extern bool shield_change_setting_hkey(short key, ulong context, void* i);
    int i;
 
-   hotkey_add(KB_FLAG_ALT|KB_FLAG_DOWN|'4',DEMO_CONTEXT,lantern_change_setting_hkey, NULL);
-   hotkey_add(KB_FLAG_ALT|KB_FLAG_DOWN|'5',DEMO_CONTEXT,shield_change_setting_hkey, NULL);
+   hotkey_add(KB_FLAG_ALT|KB_FLAG_DOWN|'4',DEMO_CONTEXT,(hotkey_callback)lantern_change_setting_hkey, NULL);
+   hotkey_add(KB_FLAG_ALT|KB_FLAG_DOWN|'5',DEMO_CONTEXT,(hotkey_callback)shield_change_setting_hkey, NULL);
 
    hotkey_add(KB_FLAG_DOWN|'0',DEMO_CONTEXT,(hotkey_callback)side_icon_hotkey_func,(void*)(NUM_SIDE_ICONS-1));
 #ifdef PROGRAM_SIDEICON
@@ -236,7 +231,6 @@ void init_side_icon_hotkeys(void)
    }
 }
 
-#endif // DUMMY •••
 
 
 // ---------------------------------------------------------------------------

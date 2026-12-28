@@ -149,7 +149,7 @@ fix					_g3d_ldotv;  				//  fix     ?       ; light vector dotted with view vec
 fix					_g3d_sdotl;    			//  fix     ?       ; surface vector dotted with light vector (for diffuse and spec)
 fix					_g3d_sdotv;    			//  fix     ?       ; surface vector dotted with view vector (ostensibly jnorm)
 
-long				_g3d_light_tab=0;		//  dd      0       ; lighting table with 32 or 24 entries.  Should go from black to white, 
+longptr				_g3d_light_tab=0;		//  dd      0       ; lighting table with 32 or 24 entries.  Should go from black to white, 
 
 
 // stereo globals, read em and weep

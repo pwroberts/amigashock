@@ -47,7 +47,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // internal prototypes
 void _tt_build_cheat(long line_num);
 void _tt_new_line(long line_num);
-TextTool *tt_full_build(TTRect *pos, TTState *es, TTFontInfo *ttf, void *output_data, char *keymap, void *(d_func)(void *, LGRect *));
+TextTool *tt_full_build(TTRect *pos, TTState *es, TTFontInfo *ttf, void *output_data, char *keymap, void (*d_func)(void *, LGRect *));
 void tt_resize(TextTool *tt, int wid, int height);
 void _tt_display_line(long line_num, long p_left, long p_right);
 void _tt_show_line(long line_num, long p_left, long p_right);
@@ -183,7 +183,6 @@ void _tt_build_cheat(long line_num)
 void _tt_new_line(long line_num)
 {
    _tt->max_h++;
-//•••   _tt->lines=(char **)Realloc(_tt->lines,sizeof(char *)*_tt->max_h);
 //•••   _tt->line_info=(TTCheats *)Realloc(_tt->line_info,sizeof(TTCheats)*_tt->max_h);
    DisposePtr((Ptr)_tt->lines);
    _tt->lines = (char **)NewPtr(sizeof(char *)*_tt->max_h);
@@ -329,8 +328,7 @@ void _tt_resize_line(long line_num, long new_len)
    new_targ=n_num*TTL_BASE+TTL_INIT;
    if (new_targ==cur_len) return;
    _tt->line_info[line_num].wid=new_targ;
-//•••   _tt->lines[line_num]=Realloc(_tt->lines[line_num],new_targ);
-   SetPtrSize((Ptr)_tt->lines[line_num],new_targ);
+   _tt->lines[line_num]=realloc(_tt->lines[line_num],new_targ);
 }
 
 // fills line_num with s

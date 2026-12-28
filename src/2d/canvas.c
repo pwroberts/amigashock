@@ -141,7 +141,7 @@ grs_canvas *gr_alloc_canvas (int type, short w, short h)
    if ((c=(grs_canvas *)NewPtr (sizeof (*c))) == NULL)	// was Malloc
       return NULL;
    if (type == BMT_DEVICE)
-      p = valloc (w,h);
+      p = gr_valloc (w,h);
    else
       p = (uchar *)NewPtr (w*h);// was Malloc
    gr_init_canvas (c, p, type, w, h);
@@ -152,7 +152,7 @@ grs_canvas *gr_alloc_canvas (int type, short w, short h)
 void gr_free_canvas (grs_canvas *c)
 {
    if (c->bm.type == BMT_DEVICE)
-      vfree (c->bm.bits);
+      gr_vfree (c->bm.bits);
    else
       DisposePtr ((Ptr) c->bm.bits);	// was gr_free
    DisposePtr ((Ptr) c);	// was gr_free

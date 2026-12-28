@@ -73,7 +73,6 @@ LGRect Inv_rect;
 extern grs_screen *svga_screen;
 extern frc *svga_render_context;
 extern short svga_mode_data[];
-extern short mode_id;
 #endif
 
 LGRect *inventory_rect = &Inv_rect, *status_rect, mess_rect;
@@ -124,8 +123,6 @@ errtype screen_init(void)
    extern errtype wrapper_create_mouse_region(LGRegion*);
    extern LGRegion *fullview_region;
    int callid;
-   extern void (*ui_mouse_convert)(short *px, short *py,bool down);
-   extern void (*ui_mouse_convert_round)(short *px, short *py,bool down);
 
    // God this is stupid, maybe I'll get it right next project
    status_rect = &real_status_rect;
@@ -167,9 +164,6 @@ errtype screen_init(void)
 #endif
 #endif
 
-   // Install mouse converter...
-   ui_mouse_convert = ss_mouse_convert;
-   ui_mouse_convert_round = ss_mouse_convert_round;
 
    // Inventory LGRegion
    create_invent_region(root_region, &pagebutton_region_game, &inventory_region_game);
@@ -197,10 +191,8 @@ errtype screen_init(void)
    // lean-o-meter
    init_posture_meters(root_region,FALSE);
 
-/* KLC
    // option LGCursor LGRegion
    wrapper_create_mouse_region(root_region);
- */
    // Install basic input handlers
    uiInstallRegionHandler(root_region,UI_EVENT_KBD_COOKED, &main_kb_callback, NULL, &callid);
 
@@ -219,9 +211,7 @@ void screen_start()
 {
    extern errtype load_da_palette();
    extern LGRegion *pagebutton_region, *inventory_region;
-#ifdef SVGA_SUPPORT
    extern void change_svga_screen_mode();
-#endif
 
 /* ••• Not yet
    // Check the config system to see if time should automatically be running
@@ -236,25 +226,26 @@ void screen_start()
 	// A rather strange function for a Mac program, but we'll keep it.
 	change_svga_screen_mode();
 
-   gr_clear(0xFF);
+   gr_clear(0);
    status_bio_set(GAMESCR_BIO);
    screen_draw();
-//KLC   uiShowMouse(NULL);
+   uiShowMouse(NULL);
    chg_set_flg(DEMOVIEW_UPDATE);
    chg_set_flg(MFD_UPDATE);
    chg_set_flg(VITALS_UPDATE);
    status_bio_start();
    status_vitals_update(TRUE);
-// KLC - not needed anymore   mouse_unconstrain();
+   mouse_unconstrain();
 #ifdef PALFX_FADES
-//••• later   if (pal_fx_on) palfx_fade_up(FALSE);
+   if (pal_fx_on) palfx_fade_up(FALSE);
 #endif
    return;
 }
 
 void screen_exit()
 {
-   extern wrapper_panel_close(); 
+   extern errtype wrapper_panel_close(bool clear_message);
+   wrapper_panel_close(TRUE); 
 #ifdef SVGA_SUPPORT
    uchar cur_pal[768];
    extern grs_screen *cit_screen;
@@ -281,7 +272,6 @@ void screen_exit()
    if (_new_mode == -1)
       return;
 
-/* KLC
 #ifdef PALFX_FADES
    if (pal_fx_on) 
       palfx_fade_down();
@@ -298,7 +288,6 @@ void screen_exit()
       gr_set_light_tab(s_table);
    }
 #endif
-*/
 }
 
 // Draw the whole durned screen!
@@ -363,11 +352,11 @@ errtype load_misc_cursors(void)
 
    if (misc_cursors_loaded)
    {
-      if (_targbm.bits != NULL)  DisposPtr((Ptr) _targbm.bits);
-      if (_waitbm.bits != NULL)  DisposPtr((Ptr) _waitbm.bits);
-      if (_firebm.bits != NULL)  DisposPtr((Ptr) _firebm.bits);
-//      if (_vmailbm.bits != NULL)  DisposPtr((Ptr) _vmailbm.bits);
-      if (slider_cursor_bmap.bits != NULL)  DisposPtr((Ptr) slider_cursor_bmap.bits);
+      if (_targbm.bits != NULL)  DisposePtr((Ptr) _targbm.bits);
+      if (_waitbm.bits != NULL)  DisposePtr((Ptr) _waitbm.bits);
+      if (_firebm.bits != NULL)  DisposePtr((Ptr) _firebm.bits);
+//      if (_vmailbm.bits != NULL)  DisposePtr((Ptr) _vmailbm.bits);
+      if (slider_cursor_bmap.bits != NULL)  DisposePtr((Ptr) slider_cursor_bmap.bits);
    }
    load_hires_bitmap_cursor(&globcursor,   &_targbm,  REF_IMG_bmTargetCursor, TRUE);
    load_hires_bitmap_cursor(&wait_cursor,  &_waitbm,  REF_IMG_bmWaitCursor, TRUE);

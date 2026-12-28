@@ -50,7 +50,7 @@ grs_bitmap *bitmaps_3d[NUM_OBJECT + EXTRA_FRAMES];
 #else
 extern LGPoint anchors_3d[NUM_OBJECT + EXTRA_FRAMES];
 extern grs_bitmap *bitmaps_2d[NUM_OBJECT];
-extern grs_bitmap *bitmaps_3d[NUM_OBJECT];
+extern grs_bitmap *bitmaps_3d[NUM_OBJECT + EXTRA_FRAMES];
 #endif
 
 #endif // __OBJLOAD_H

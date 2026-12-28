@@ -20,8 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <stdlib.h>
 #include <string.h>
 
-#include "shock.h"
-#include "initmac.h"
 #include "criterr.h" 
 
 /*
@@ -172,37 +170,23 @@ void criterr_init(void)
 
 void critical_error(short code)
 {
-	char		buf[256];
-	char		explain[256];
-	char		*s;
-	int		i, len;
-	
+	extern void platform_complain(const char *text);
+	static char text[600];
+	const char *kind = criterr_type_messages[CLASS(code)];
+	int i;
+
 	if (code == NO_CRITICAL_ERROR)
 		return;
 
-	if (gExtraMemory)
-		DisposHandle(gExtraMemory);			// free our extra space
-	
-	sprintf(buf, "A fatal error has occurred in System Shock.  Error code %d.", code);
-	len = strlen(buf);																	// Convert to p-string.
-	BlockMove(buf, buf+1, 255);
-	buf[0] = len;
-	
-	s = criterr_type_messages[CLASS(code)];									// Specific error message.
-	if (s != NULL)
-		strcpy(explain, s);
+	snprintf(text, sizeof(text), "A fatal error has occurred in System Shock.  Error code %x.\n%s", code,
+	         kind != NULL ? kind : "");
 	for (i = 0; i < NUM_CODE_MESSAGES; i++)
 		if (code_messages[i].code == code)
-			strcat(explain, code_messages[i].message);
-	len = strlen(explain);																// Convert to p-string.
-	BlockMove(explain, explain+1, 255);
-	explain[0] = len;
-	
-	ParamText((uchar *)buf, (uchar *)explain, "", "");			// Show the error.
-	if (len > 0)
-		StopAlert(1001, nil);
-	else
-		StopAlert(1000, nil);
-
-	CleanupAndExit();																	// Get out of here.
+			strncat(text, code_messages[i].message, sizeof(text) - 1 - strlen(text));
+	strncat(text, "\nOur system has been shocked!!! But rememeber to Salt The Fries", sizeof(text) - 1 - strlen(text));
+	platform_complain(text);
+	fflush(stdout);
+	if (getenv("SHOCK_ABORT") != NULL)
+		abort();					// for tests: shows where it was
+	exit(20);						// whatever is open closes itself with atexit
 }

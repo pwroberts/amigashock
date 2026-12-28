@@ -28,6 +28,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define CHAIN_LENGTH 2
 #define CHAIN_END -1
 
+Hashtable hotkey_table;
+
 ulong HotkeyContext = 0xFFFFFFFF;
 
 

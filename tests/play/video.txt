@@ -1,0 +1,14 @@
+# The video options: wide pixels, and the textures, by key and mouse.
+run 4
+press esc
+run 2
+press v
+run 2
+shot v1
+press p
+run 2
+shot v2
+press esc
+run 3
+shot v3
+quit

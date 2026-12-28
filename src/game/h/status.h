@@ -169,7 +169,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define STATUS_VITALS_WIDTH      130
 #define STATUS_VITALS_HEIGHT     17
 
-#define STATUS_VITALS_X_BASE     (STATUS_VITALS_X+4)
+#define STATUS_VITALS_X_BASE     (STATUS_VITALS_X+2)
 #define STATUS_VITALS_Y_TOP      (STATUS_VITALS_Y+1)
 #define STATUS_VITALS_Y_BOTTOM   (STATUS_VITALS_Y+11)
 #define STATUS_VITALS_H          8

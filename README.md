@@ -1,96 +1,53 @@
-System Shock GPL Source Code
-============================
-Copyright 2015-2018, Night Dive Studios, Incorporated.
+# System Shock for the Amiga
 
-This file contains the following sections:
+A native port of [System Shock](https://en.wikipedia.org/wiki/System_Shock) (Looking Glass, 1994) to Amigas with a 68020 or
+better and AGA. It is made from the [source of the Mac version](https://github.com/NightDive-Studio/shockmac) that
+Night Dive Studios released, and this repository is a fork of that.
 
-GENERAL NOTES
-LICENSE
+**You need your own copy of the game**, the PC CD version. Its data isn't here, and isn't covered by this license.
+This is an unofficial project, not made or supported by Night Dive Studios, who own System Shock.
 
-GENERAL NOTES
-=============
+## State
 
-Game data and patching:
------------------------
+It is a test version. The whole game is there, with cyberspace, sound effects, spoken logs and saved games
+(those of the PC CD version load too), but it hasn't been played through from start to end yet. **Not there yet: music and the cutscenes.**
 
-This source release does not contain any game data, the game data is still
-covered by the original EULA and must be obeyed as usual.
+- Needs AGA, Kickstart 3.0 and 4 MB of fast RAM. No FPU or MMU. Starts from Workbench or a Shell.
+- On a CD32 with a 50 MHz 68030, it makes roughly 1 to 5 frames per second in full screen, and 4 to 9 in the smaller view.
+- There is a program for the 68020 to 68040, and one for the 68060, which has only been tried on an emulator.
 
+How to install and play it is in [package/README.txt](package/README.txt), which is also in each release.
 
-Compiling on MacOS 9:
----------------------
+## Build
 
-A project file for Metrowerks Codewarrior is provided in 
-ShockMac/Shock.µ 
+On a Mac with Apple silicon, with Xcode's command line tools:
 
-You will need a PowerPC to build the Mac version of System Shock.
-Fortunately, there are emulators out there that are able to run PowerPC Mac Applications, like SheepShaver.
-You also need Metrowerks CodeWarrior 10 Tools to build the project and Stuffit Expander to unpack the project files and source code.
-The game was initially built with an older version of CodeWarrior, but we tested it with CW 10 Gold Tools (IDE 1.7) and it was able to build a working executable.
-Things you will need:
+1. Get `m68k-amigaos-gcc-16.2-rc29-arm64-darwin.tar.xz` from
+   [AmigaPorts/m68k-amigaos-gcc](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/tag/v16.2-rc29), and unpack it as
+   `toolchain/m68k-amigaos-gcc-16.2`. (Other systems have packages there too, but only this one was tried.)
+2. `make` builds `build/020/shock.exe`, `build/060/shock.exe`, and a version without a window for tests on the Mac,
+   `build/host/shock`.
 
-* A PowerMac or an emulator like SheepShaver;
-* CodeWarrior for PowerPC (CW 10 Gold Tools works)
-* The original Mac System Shock data.
+`tools/package.py` makes the archive of a release, and needs `rsvg-convert` (librsvg) for the icons. `SOURCE.txt` in each
+archive names the commit it was made from. That commit gives the same programs again, byte for byte.
 
-About the source code storage:
+## Where things are
 
-The System Shock source code and project files are stored in the Macintosh file system, which implies
-the usage of two forks for each file, a data fork and a resource fork (as well as a metadata section).
-For that reason, we decided to include both the compressed files and uncompressed files.
-The uncompressed files are stored in the ShockMac folder. Inside each folder there are two subfolders:
-one named ".rsrc", which stores the resource fork for each file, and another named ".finf", which
-stores the metada for every file.
-The files can also be found compressed inside "ShockMac.sit" under the Stuffit format. This format
-allows storeing both forks and metada information for every file.
+- `src/` is the Amiga version. It began as the output of `tools/import_mac.py`, which turns the Mac source into files
+  for today's compilers. That is a commit of its own, so `git log -- src` and `git diff` from there show all that the port changed.
+- `ShockMac/`, `ShockMac.sit` and [README-ShockMac.md](README-ShockMac.md) are Night Dive's release, unchanged.
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how the port works, the tests, and what was tried for speed.
+- [docs/CRASHES.md](docs/CRASHES.md): every crash found and its cause, many of them in the original source.
+- [docs/MAC-CD.md](docs/MAC-CD.md) and [docs/LOW-SPEC-DATA.md](docs/LOW-SPEC-DATA.md): the data of the different versions.
 
-About the source code organization:
+The port was written with Claude, Anthropic's AI model, directed and tested on real hardware by Paul Roberts.
 
-The source code is split into three sections: Game code, Mac code and Libraries.
+## License
 
-* Game code is related to System Shock-specific code, like enemy AI, level rendering, etc.
-* Mac code is related to Macintosh-specific code, like the typical user interface and internal behavior.
-* Libraries are related to code shared by other Looking Glass games, like 2D and 3D rendering, sound, input, resources, palette etc.
+[GNU General Public License](LICENSE), version 3 or (at your option) any later version, like the Mac source.
 
-How to unpack the project:
+- The Mac source: Copyright (C) 2015-2018 Night Dive Studios, LLC.
+- Changed for the Amiga from December 2026 on.
 
-In your Mac, open ShockMac.sit using a program capable of reading Stuffit packed files.
-After unpacking it, a folder named ShockMac will be generated with the contents inside it.
-
-How to compile:
-
-1. Double-click on the CodeWarrior IDE 1.7 icon to start the IDE
-2. Open one of the projects inside the folder ShockMac:Libraries
-3. Click on Project -> Make to build the library.
-4. Move the generated library file to the folder ShockMac:Lib
-5. Close the project by clicking on File -> Close
-6. Repeat steps (2) to (5) for the following projects:
-    * ShockMac:Libraries:2d:2dLibPPC.µ 
-    * ShockMac:Libraries:3d:3dLibPPC.µ 
-    * ShockMac:Libraries:DSTRUCT:DSTRUCT.µ 
-    * ShockMac:Libraries:EDMS:EDMS.µ 
-    * ShockMac:Libraries:FIX:FIX.µ 
-    * ShockMac:Libraries:FIXPP:FIXPP.µ 
-    * ShockMac:Libraries:INPUT:INPUT.µ 
-    * ShockMac:Libraries:LG:LG.µ 
-    * ShockMac:Libraries:PALETTE:PALETTE.µ 
-    * ShockMac:Libraries:RES:RES.µ 
-    * ShockMac:Libraries:RND:RND.µ 
-    * ShockMac:Libraries:SND:SND.µ 
-    * ShockMac:Libraries:UI:UI.µ 
-    * ShockMac:Libraries:VOX:VOX.µ 
-7. Open the project ShockMac:LIB:LGHeadersPPC.µ 
-8. Precompile by clicking on Project -> Precompile
-9. Close the project
-10. Open the project ShockMac:Shock.µ 
-11. Click on Project -> Make to build the game.
-12. Make sure the game resources are in the folder ShockMac:Data
-13. Launch the game.
-
-LICENSE
-=======
-
-The System Shock source code is available under the terms of the GNU
-General Public License v3.0
-
-See COPYING.txt for the GNU GENERAL PUBLIC LICENSE
+**Please don't add game data** to issues or pull requests. That includes saved games, which contain the maps of the levels.
+`tools/nodata.py` checks for it.

@@ -38,6 +38,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "cnvdat.h"
 #include "2ddiv.h"
 #include "fl8tmapdv.h"
+#include "span.h"
 
 int gri_lit_floor_umap_loop(grs_tmap_loop_info *tli);
 
@@ -57,17 +58,19 @@ ulong	f_l_wlog_68K;
 ulong	f_l_mask_68K;
 uchar	*f_l_ltab;
 
-extern "C"
-{
-extern int HandleFloorLoop_PPC(grs_tmap_loop_info *tli,
-															 fix u, fix v, fix du, fix dv, fix dx, fix i, fix di,
-													 		 uchar t_wlog, ulong	t_mask, uchar *t_bits, uchar *g_ltab);
-}
-/*
 int HandleFloorLoop_C(grs_tmap_loop_info *tli,
 										  fix u, fix v, fix du, fix dv, fix dx, fix i, fix di,
 								 		  uchar t_wlog, ulong	t_mask, uchar *t_bits, uchar *g_ltab)
  {
+#if defined(__mc68000__) && !defined(__mc68060__)
+  int n = tli->n, y = tli->y;
+  fl8_scan s = {t_mask, 0xffff0000UL << t_wlog, t_bits, g_ltab + 0x8000, grd_bm.row, t_wlog,
+                grd_bm.bits + grd_bm.row*y, dx, (struct fl8_info *)tli, 0xffff, -1, i, du, dv, di, u, v};
+  int bad = fl8_scan_floor(&s);
+
+  tli->y = y + n - tli->n;
+  return bad;
+#else
 	uchar *p_dest;
   int		x;
 	fix		inv;
@@ -78,59 +81,29 @@ int HandleFloorLoop_C(grs_tmap_loop_info *tli,
        {
          x =fix_ceil(tli->left.x)-tli->left.x;
 
-  			 inv = fix_div(fix_make(1,0)<<8,dx);
+  			 inv = fix_inverse(fix_make(1,0)<<8,dx);
          di=fix_mul_asm_safe_light(di,inv);	
 				 inv>>=8;
-         du=fix_mul_asm_safe(du,inv);	
-         dv=fix_mul_asm_safe(dv,inv);	
+         du=fix_mul_to0(du,inv);	
+         dv=fix_mul_to0(dv,inv);	
          
-         u+=fix_mul(du,x);
-         v+=fix_mul(dv,x);
+         u+=fix_mul_to0(du,x);
+         v+=fix_mul_to0(dv,x);
          i+=fix_mul(di,x);
+
+				 if (di>=-256 && di<=256) i+=256;	// in the PowerPC assembly, not in the C it came from
 
 			   // copy out tli-> stuff into locals
 				 p_dest = grd_bm.bits + (grd_bm.row*tli->y) + fix_cint(tli->left.x);
 			   x = fix_cint(tli->right.x) - fix_cint(tli->left.x);
 
-					while ((long) p_dest & 3 != 0)
-					 {
-	         	 *(p_dest++) = g_ltab[t_bits[((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask]+fix_light(i)];		
-	         	 u+=du; v+=dv; i+=di;
-	         	 x--;
-					 }
-					 
-	      	 while (x>=4) 
-	      	  {
-	         	 inv = g_ltab[t_bits[((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask]+fix_light(i)];		
-	         	 u+=du; v+=dv; i+=di;
-	         	 inv <<= 8;
-	         	 
-	         	 inv |= g_ltab[t_bits[((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask]+fix_light(i)];		
-	         	 u+=du; v+=dv; i+=di;
-	         	 inv <<= 8;
-	
-	         	 inv |= g_ltab[t_bits[((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask]+fix_light(i)];	
-	         	 u+=du; v+=dv; i+=di;
-	         	 inv <<= 8;
-	
-	         	 inv |= g_ltab[t_bits[((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask]+fix_light(i)];	
-	         	 u+=du; v+=dv; i+=di;
-	
-						 * (long *) p_dest = inv;
-						 x-=4;
-						 p_dest += 4;
-	      	  }
-	         
-	       for (; x>0; x--) 
-	        {
-	       	 *(p_dest++) = g_ltab[t_bits[((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask]+fix_light(i)];		
-	       	 u+=du; v+=dv; i+=di;
-	        }
+				 if (x>0)
+				    FL8_SPAN(fl8_span_row, u, v, i, x, du, dv, di, t_bits, g_ltab, p_dest, 0, t_wlog, t_mask);
       } else if (x<0) return TRUE; // punt this tmap 
       
       tli->w+=tli->dw;
 
-  		inv = fix_div(fix_make(1,0),tli->w);
+  		inv = fix_inverse(fix_make(1,0),tli->w);
       u=fix_mul_asm_safe((tli->left.u+=tli->left.du),inv); 
       tli->right.u+=tli->right.du;
       du=fix_mul_asm_safe(tli->right.u,inv)-u;
@@ -140,6 +113,7 @@ int HandleFloorLoop_C(grs_tmap_loop_info *tli,
       i=fix_mul_asm_safe((tli->left.i+=tli->left.di),inv); 
       tli->right.i+=tli->right.di;
       di=fix_mul_asm_safe(tli->right.i,inv)-i;
+			if (di>=-256 && di<=256) i+=256;
       
       tli->left.x+=tli->left.dx;
       tli->right.x+=tli->right.dx;
@@ -148,8 +122,9 @@ int HandleFloorLoop_C(grs_tmap_loop_info *tli,
    } while (--(tli->n) > 0);
    
    return FALSE; // tmap OK 
+#endif
  }
- */
+ 
 
 int gri_lit_floor_umap_loop(grs_tmap_loop_info *tli) {
    fix u,v,i,du,dv,di,dx,d;
@@ -166,7 +141,7 @@ int gri_lit_floor_umap_loop(grs_tmap_loop_info *tli) {
   
   
 #if InvDiv
-  inv = fix_div(fix_make(1,0),tli->w);
+  inv = fix_inverse(fix_make(1,0),tli->w);
 	u=fix_mul_asm_safe(tli->left.u,inv); 
 	du=fix_mul_asm_safe(tli->right.u,inv)-u;
 	v=fix_mul_asm_safe(tli->left.v,inv); 
@@ -194,25 +169,25 @@ int gri_lit_floor_umap_loop(grs_tmap_loop_info *tli) {
 // handle PowerPC loop
 #if (defined(PORTABLE_C))	
 	if (tli->bm.hlog==(GRL_OPAQUE|GRL_LOG2))
-	  return HandleFloorLoop_PPC(tli, u, v, du, dv, dx, i, di, t_wlog, t_mask, t_bits, g_ltab);
+	  return HandleFloorLoop_C(tli, u, v, du, dv, dx, i, di, t_wlog, t_mask, t_bits, g_ltab);
 
    do {
       if ((d = fix_ceil(tli->right.x)-fix_ceil(tli->left.x)) > 0) {
          d =fix_ceil(tli->left.x)-tli->left.x;
 
 #if InvDiv
-  			 inv = fix_div(fix_make(1,0)<<8,dx);
+  			 inv = fix_inverse(fix_make(1,0)<<8,dx);
          di=fix_mul_asm_safe_light(di,inv);	
 				 inv>>=8;
-         du=fix_mul_asm_safe(du,inv);	
-         dv=fix_mul_asm_safe(dv,inv);	
+         du=fix_mul_to0(du,inv);	
+         dv=fix_mul_to0(dv,inv);	
 #else
          du=fix_div(du,dx);	
          dv=fix_div(dv,dx);	
          di=fix_div(di,dx);	
 #endif
-         u+=fix_mul(du,d);
-         v+=fix_mul(dv,d);
+         u+=fix_mul_to0(du,d);
+         v+=fix_mul_to0(dv,d);
          i+=fix_mul(di,d);
 
 			   // copy out tli-> stuff into locals
@@ -224,6 +199,7 @@ int gri_lit_floor_umap_loop(grs_tmap_loop_info *tli) {
             for (; x>0; x--) {
                k=t_vtab[fix_fint(v)]+fix_fint(u);
                *(p_dest++) = g_ltab[t_bits[k]+fix_light(i)];		// gr_fill_upixel(g_ltab[t_bits[k]+fix_light(i)],x,t_y);
+               u+=du; v+=dv; i+=di;		// was missing
             }
             break;
          case GRL_TRANS:
@@ -254,7 +230,7 @@ int gri_lit_floor_umap_loop(grs_tmap_loop_info *tli) {
       tli->w+=tli->dw;
 
 #if InvDiv
-  		inv = fix_div(fix_make(1,0),tli->w);
+  		inv = fix_inverse(fix_make(1,0),tli->w);
       u=fix_mul_asm_safe((tli->left.u+=tli->left.du),inv); 
       tli->right.u+=tli->right.du;
       du=fix_mul_asm_safe(tli->right.u,inv)-u;

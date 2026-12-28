@@ -46,6 +46,7 @@ byte palfx_start_fade_up(uchar *new_pal);
 //-------------------------------------
 void finish_pal_effect(byte id)
 {
+   platform_show();
    while (palette_query_effect(id) == ACTIVE) 
       palette_advance_effect(id, 1);
 }

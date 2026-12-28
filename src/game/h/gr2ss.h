@@ -111,25 +111,42 @@ extern uchar gr2ss_override;
 #define ss_set_pixel(color,x,y) gr_set_pixel(color,x,y)
 #define ss_set_thick_pixel(color,x,y) gr_set_pixel(color,x,y)
 #define ss_clut_ubitmap(bmp,x,y,cl) gr_clut_ubitmap(bmp,x,y,cl)
-#define ss_recompute_zoom(w,oldm) 
+#define ss_recompute_zoom(w,oldm)
 
 #define gr2ss_register_init(convert_type,init_x,init_y)
 #define gr2ss_register_mode(conv_mode,nx,ny)
 
-extern void ss_mouse_convert(short *px, short *py, bool down);
-extern void ss_mouse_convert_round(short *px, short *py, bool down);
+/* There is one mode, 320x200, and everything is drawn in its coordinates. */
+#define ss_mouse_convert(px,py,down) ((void)0)
+#define ss_mouse_convert_round(px,py,down) ((void)0)
+#define ss_point_convert(px,py,down) ((void)0)
+#define ss_set_hack_mode(new_m,tval) ((void)(tval))
+#define ss_curr_mode_width() 320
+#define ss_curr_mode_height() 200
+#define convert_use_mode 0
+#define mode_id 0
 
-#define SCONV_X(x)   x
-#define SCONV_Y(y)   y
-#define INV_SCONV_X(x)   x
-#define INV_SCONV_Y(y)   y
+extern uchar gr2ss_override;
 
-#define FIXCONV_X(x)   x
-#define FIXCONV_Y(y)   y
-#define INV_FIXCONV_X(x)   x
-#define INV_FIXCONV_Y(y)   y
+#define OVERRIDE_NONE   0x00
+#define OVERRIDE_SCALE  0x01
+#define OVERRIDE_FONT   0x02
+#define OVERRIDE_CLIP   0x04
+#define OVERRIDE_GET_BM 0x10
+#define OVERRIDE_ALL    0x7F
+#define OVERRIDE_FAIL   0x80
 
-#define MODE_SCONV_X(x,m)  x
-#define MODE_SCONV_Y(y,m)  y
+#define SCONV_X(x) (x)
+#define SCONV_Y(y) (y)
+#define INV_SCONV_X(x) (x)
+#define INV_SCONV_Y(y) (y)
+
+#define FIXCONV_X(x) (x)
+#define FIXCONV_Y(y) (y)
+#define INV_FIXCONV_X(x) (x)
+#define INV_FIXCONV_Y(y) (y)
+
+#define MODE_SCONV_X(x,m) (x)
+#define MODE_SCONV_Y(y,m) (y)
 #endif
 

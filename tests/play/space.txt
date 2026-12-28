@@ -1,0 +1,27 @@
+# Space through the windows of level 2 is black with stars, and left and right mouse button together
+# jump, even when the right one is let go within the same frame.
+run 1
+level 2 13 45 0
+run 40
+face 0
+run 1
+shot g1
+level 2 15 45 0
+run 40
+face 128
+run 1
+shot g2
+run 300
+where
+mouse 160 95 0
+run 3
+mouse 160 95 1
+mouse 160 95 3
+mouse 160 95 1
+run 8
+where
+run 40
+where
+mouse 160 95 0
+run 2
+quit

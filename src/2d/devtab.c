@@ -33,9 +33,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // Initial revision
 // 
 
-#include "macdev.h"
+#include "lg.h"
+#include "memdev.h"
 
 typedef void (**ptr_type)();
 
-void (**grd_device_table_list[])() = {(ptr_type) mac_device_table};
+void (**grd_device_table_list[])() = {(ptr_type) mem_device_table};
 

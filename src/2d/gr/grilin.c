@@ -68,7 +68,7 @@ int gr_int_line (short x0, short y0, short x1, short y1)
    return r;
 }
 
-int gri_iline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+int gri_iline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
    int r;
    grs_vertex u0, u1;

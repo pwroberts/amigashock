@@ -81,113 +81,39 @@ fix fix_sqrt(fix num)
 //-----------------------------------------------------------------
 long quad_sqrt(long hi, long lo)
 {
-//	uchar	testb, trans;
-//	uchar	shift;
-//	long		divisor, temp, savediv, rem;
+	// The Mac version calls WideSquareRoot, from Apple's maths library, for this. Here
+	// it's done like in the 68k and 386 assembly.
+	ulong	num = (ulong)hi, divisor, temp, last, rem;
+	int		shift, i;
 
-	// Parameter checking
-	
-	if (hi == 0)										// If there is no high word
-	{
-		if (lo > 0)										// If lo word is positive, just call long_sqrt()
-			return(long_sqrt(lo));
-		if (lo == 0)									// If lo word is zero, return 0.
-			return(0);
-	}
+	if (hi == 0 && lo >= 0)
+		return(long_sqrt(lo));
 	if (hi < 0)											// If a negative number, return 0.
 		return(0);
-	
-	// If 'hi' is non-zero, call FixMath's WideSquareRoot.
-	
-	wide	a;
-	a.hi = hi;
-	a.lo = lo;
-	return(WideSquareRoot(&a));
 
-/*  We gave it the ol' college try, but WideSquareRoot is faster in this case.
+	// Look up a good first guess for the highest byte that is not zero.
 
-	// Find the highest byte that is non-zero (look only in hiword, since we're assured at this point
-	// that it is non-zero), look up a good first guess for that byte, and shift it the appropriate amount.
-	
-	testb = (uchar)(hi >> 24);
-	if (testb != 0)
-	{
-		trans = pGuessTable[testb];
-		shift = 12 + 16;
-		goto q_found_byte;
-	}
-	testb = (uchar)(hi >> 16);
-	if (testb != 0)
-	{
-		trans = pGuessTable[testb];
-		shift = 8 + 16;
-		goto q_found_byte;
-	}
-	testb = (uchar)(hi >> 8);
-	if (testb != 0)
-	{
-		trans = pGuessTable[testb];
-		shift = 4 + 16;
-		goto q_found_byte;
-	}
-	testb = (uchar)hi;
-	if (testb != 0)
-	{
-		trans = pGuessTable[testb];
-		shift = 16;
-	}
-	
-	// We now have the good initial guess.  Shift it the appropriate amount.
-	
-q_found_byte:
-	divisor = trans;
-	divisor = divisor << shift;
-	
-	// Experience has shown that we almost always go through the loop
-	// just about three times.  To avoid compares and jumps, we iterate
-	// three times without even thinking about it, and then start checking
-	// to see if our answer is correct.
+	for (shift = 12; shift > 0 && (num >> (shift * 2)) == 0; shift -= 4)
+		;
+	divisor = (ulong)pGuessTable[num >> (shift * 2)] << (shift + 16);
+	if (hi == 0)
+		divisor = 0xc000;								// the root is from 0xb504 to 0xffff
 
-	for (int i = 0; i < 2; i++)
+	for (i = 0; ; i++)
 	{
-		temp = AsmWideDivide(hi, lo, divisor);
-		divisor += temp;
-		divisor = divisor >> 1;
-	}
-	
-	// Starting with the third iteration, we now actually check for a match.
-	
-	while (true)
-	{
-		AWide	orig, test;
-		
-		temp = AsmWideDivide(hi, lo, divisor);
-		if (temp == divisor)
+		temp = fix_div_wide_u(num, (ulong)lo, divisor, &rem);
+		if (i >= 2 && temp == divisor)
 			break;
-		
-		AsmWideMultiply(temp, divisor, &test);
-		orig.hi = hi;
-		orig.lo = lo;
-		AsmWideSub(&orig, &test);
-		rem = orig.lo;
-		
-		savediv = divisor;
-		divisor += temp;
-		divisor = divisor >> 1;
-		if (temp == divisor)
-		{
-			if (rem != 0)
-				divisor++;
-			break;
-		}
-		else if (savediv == divisor)
+		last = divisor;
+		divisor = (divisor & temp) + ((divisor ^ temp) >> 1);		// average
+		if (i >= 2 && (divisor == temp || divisor == last))
 		{
 			if (rem != 0)
 				divisor++;
 			break;
 		}
 	}
-	return (divisor);  */
+	return((long)divisor);
 }
 
 //-----------------------------------------------------------------

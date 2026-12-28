@@ -132,12 +132,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "frtypes.h"
 #include "frintern.h"
 #include "frshipm.h"
+#include "keepview.h"
 #include "frflags.h"
 #include "frparams.h"
 #include "player.h"
 #include "frutils.h"
 #include "fullscrn.h"
 #include "star.h"
+#include "hudobj.h"
+#include "prefs.h"
 
 #ifdef STEREO_SUPPORT
 #include <inp6d.h>
@@ -158,14 +161,6 @@ void  (*fr_clip_start)(bool headnorth);
 void  (*fr_rend_start)(void);
 grs_bitmap *(*fr_get_tmap)(void);
 
-// Set by machine type 
-#if (defined(PORTABLE_C))	
-Boolean DoubleSize = false;
-Boolean SkipLines = false;
-#else
-Boolean DoubleSize = true;
-Boolean SkipLines = false;
-#endif
 
 int   (*_fr_glob_draw_call)(void *dest_canvas, void *dest_bm, int x, int y, int flags)=NULL;
 void  (*_fr_glob_horizon_call)(void *dest_bm, int flags)=NULL;
@@ -194,7 +189,7 @@ fauxrend_parameters _frp=
  {1,1,1,1,0,0},
  {0,0,0},
  {LIGHT_BITS_TERR|LIGHT_BITS_ANY,2,{0,3},{7,0},-fix_make(2,0x1500),fix_make(7,0x0000)},
- {1,2,0,3,0xff,{1,4,9},{1,4,9},18,0,0},		// MLA - 0xff is clear color, used to be 0
+ {1,2,0,3,0,{1,4,9},{1,4,9},18,0,0},
  {0,0,0,0}
 };
 int _fr_last_detail=-1;
@@ -610,9 +605,99 @@ extern fix EDMS_Dirac_basis[9];
 extern uchar hack_cameras_needed;
 #endif
 
+/* The main view is drawn straight into the screen's picture, which nobody sees before the frame is
+   done, instead of into its own memory and then copied. Not when something is to be done to
+   the finished view: those effects expect it in one piece. And not when the game draws the pointer
+   itself: that is kept apart from the picture only if there are two. */
+extern bool mouse_sprite;             // mouse.c
+static bool main_now=FALSE;           // the main view, without effects
+static bool direct_now=FALSE;
+static grs_canvas direct_saved;
+
+static void direct_start(void)
+{
+   grs_bitmap *bm=&_fr->draw_canvas.bm, *screen=&grd_screen_canvas->bm;
+
+   main_now = (_fr_curflags&FR_DOUBLEB_MASK) && (_fr_curflags&FR_CURVIEW_MASK)==FR_CURVIEW_STRT &&
+      (_fr_curflags&(FR_PICKUPM_MASK|FR_HACKCAM_MASK|FR_NORENDR_MASK|FR_SOLIDFR_MASK|FR_SFX_MASK|FR_OVERLAY_MASK))==0;
+   direct_now = main_now && mouse_sprite &&
+      (screen->type==BMT_DEVICE || screen->type==BMT_FLAT8) && _fr->xtop>=0 && _fr->ytop>=0 &&
+      _fr->xtop+bm->w<=screen->w && _fr->ytop+bm->h<=screen->h;
+   if (!direct_now)
+      return;
+   direct_saved=_fr->draw_canvas;
+   bm->bits=screen->bits+_fr->ytop*screen->row+_fr->xtop;
+   bm->row=screen->row;
+}
+
+/* Wide pixels, for slow machines: the main view is drawn at half its width, with an aspect
+   ratio that keeps the perspective, and widened before anything is drawn on top. So the
+   writing and the weapon stay sharp. What the mouse points at is still found with all pixels. */
+static bool wide_now=FALSE;
+static grs_canvas wide_saved;
+
+static void wide_start(void)
+{
+   wide_now = gShockPrefs.doWidePixels && (_fr_curflags&FR_DOUBLEB_MASK) && (_fr->draw_canvas.bm.w&1)==0 &&
+      (_fr_curflags&(FR_PICKUPM_MASK|FR_HACKCAM_MASK|FR_NORENDR_MASK|FR_SOLIDFR_MASK))==0 &&
+      (_fr_curflags&FR_CURVIEW_MASK)==FR_CURVIEW_STRT;
+   if (!wide_now)
+      return;
+   wide_saved=_fr->draw_canvas;
+   _fr->draw_canvas.bm.w>>=1;
+   gr_set_canvas(&_fr->draw_canvas);
+   gr_set_cliprect(0,0,_fr->draw_canvas.bm.w,_fr->draw_canvas.bm.h);
+   grd_cap->aspect>>=1;
+}
+
+static void wide_finish(bool same)
+{
+   grs_bitmap *bm=&wide_saved.bm;
+   int i,x,y;
+
+   if (!wide_now)
+      return;
+   wide_now=FALSE;
+   grd_cap->aspect<<=1;
+   _fr->draw_canvas=wide_saved;
+   gr_set_canvas(&_fr->draw_canvas);
+   gr_set_fill_type(FILL_NORM);        // saved before that was set: the hidden view leaves it solid
+   if (same)
+      return;
+   for (y=0; y<bm->h; y++) {
+      uchar *row=bm->bits+y*bm->row;
+      int left=bm->w/2;
+      ulong *from, *to;
+
+      for (; left&3; left--)
+         row[2*left-1]=row[2*left-2]=row[left-1];
+      from=(ulong *)(row+left);
+      to=(ulong *)(row+2*left);
+
+      for (x=left/4; x>0; x--) {          // right to left, 4 pixels to 8
+         ulong four=*--from, a=four>>16, b=four&0xffff;
+
+         a=((a<<8)|a)&0xff00ff; a|=a<<8;
+         b=((b<<8)|b)&0xff00ff; b|=b<<8;
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+         *--to=b; *--to=a;
+#else
+         *--to=a; *--to=b;
+#endif
+      }
+   }
+   for (i=0; i<current_num_hudobjs; i++) {
+      hudobj_vec[i].xl*=2;
+      hudobj_vec[i].xh*=2;
+   }
+}
+
 /* sets the 3d system up based upon the prepared context */
 #define FIXANG_EPS (FIXANG_PI>>5)
 #define FIXANG_MASK (2*FIXANG_PI-1)
+/* Whether the main view is still the picture that was kept, see keepview.c. */
+bool fr_same_now=FALSE;
+
 extern int (*_fr_lit_floor_func)(int, g3s_phandle *, grs_bitmap *);
 extern int (*_fr_floor_func)(int, g3s_phandle *, grs_bitmap *);
 extern int (*_fr_lit_wall_func)(int, g3s_phandle *, grs_bitmap *);
@@ -627,6 +712,8 @@ int fr_start_view(void)
    int detail;
 
    // check detail for canvas sizing
+   direct_start();
+   wide_start();
    gr_set_canvas(&_fr->draw_canvas);
    if (_fr_curflags&FR_PICKUPM_MASK)
     { gr_set_fill_type(FILL_SOLID); gr_set_fill_parm(0); }
@@ -746,7 +833,9 @@ int fr_start_view(void)
    else
       if (_fr->horizon_call)
          _fr->horizon_call(&_fr->draw_canvas.bm, _fr_curflags);
+   fr_same_now=main_now&&keep_view_same();
 //KLC      else if (global_fullmap->cyber)
+   if (!fr_same_now)
 		gr_clear(_frp.view.clear_color);
 		
    // now have everything set up for 3d view
@@ -764,12 +853,10 @@ int fr_start_view(void)
 bool smooth_double=FALSE;
 g3s_vector zvec = {0,0,0};
 
-extern bool view360_is_rendering;
 
 int fr_send_view (void)
 {
    bool 	snd_frm=TRUE;
-   bool	ok_to_double;
 
    // JAEMZ JAEMZ JAEMZ
    // render the stars, if there were
@@ -779,10 +866,14 @@ int fr_send_view (void)
 
    g3_start_object_angles_y(&zvec, QUESTBIT_GET(0x14) ? player_struct.game_time * 3 : player_struct.game_time / 5 );
 
-   star_render();
+   if (!fr_same_now)
+      star_render();
    g3_end_object();
 
    g3_end_frame();
+   wide_finish(fr_same_now);
+   if (main_now)
+      keep_view_done(fr_same_now,&_fr->draw_canvas.bm);
 
       // stereo support - closedown ??
 #ifdef STEREO_SUPPORT
@@ -812,27 +903,19 @@ int fr_send_view (void)
 		_fr_ret;
 	}
 	
-	// Determine if it's okay to double (it's not okay when rendering the 360 view).
-	ok_to_double = (DoubleSize && !view360_is_rendering);
-	
-	// If double sizing, double-size the rendered bitmap onto the intermediate buffer, 
-	// before doing any overlays.  Don't do it if rendering the 360 view.
-	if (ok_to_double)
-	{
-		gr_set_canvas(&gDoubleSizeOffCanvas);
-		if (full_game_3d)
-			FastFullscreenDouble2Canvas(&_fr->draw_canvas.bm, &gDoubleSizeOffCanvas, _fr->xwid, _fr->ywid);
-		else
-			FastSlotDouble2Canvas(&_fr->draw_canvas.bm, &gDoubleSizeOffCanvas, _fr->xwid, _fr->ywid);
-	}
-	
 	// Draw the overlays
 	if (_fr->draw_call)
 		snd_frm = _fr->draw_call(grd_screen_canvas, 
-												(ok_to_double) ? &gDoubleSizeOffCanvas.bm : &_fr->draw_canvas.bm,
+												&_fr->draw_canvas.bm,
 												_fr->xtop,_fr->ytop,_fr_curflags);
 
-	if (snd_frm)
+	if (direct_now)
+	{
+		direct_now=FALSE;
+		_fr->draw_canvas=direct_saved;
+		gr_set_canvas(grd_screen_canvas);
+	}
+	else if (snd_frm)
 	{
 		(*fr_mouse_hide)();									// This actually draws the mouse into the rendered canvas.
 		gr_set_canvas(grd_screen_canvas);				// Now set us to the screen canvas.
@@ -841,25 +924,7 @@ int fr_send_view (void)
 		{
 //			if (_fr_curflags&FR_DOHFLIP_MASK)		// Does this ever occur?
 //				gr_hflip_ubitmap(&_fr->draw_canvas.bm,_fr->xtop,_fr->ytop);
-			if (view360_is_rendering)
-				gr_ubitmap(&_fr->draw_canvas.bm,_fr->xtop,_fr->ytop);
-			else
-			{
-				if (ok_to_double)								// If double-sizing, just copy the already double-sized
-				{														// scene from the temp offscreen canvas to the screen.
-					if (full_game_3d)
-						Fast_FullScreen_Copy(&gDoubleSizeOffCanvas.bm);
-					else
-						Fast_Slot_Copy(&gDoubleSizeOffCanvas.bm);
-				}
-				else													// For high-res, just copy from the draw canvas.
-				{
-					if (full_game_3d)
-						Fast_FullScreen_Copy(&_fr->draw_canvas.bm);
-					else
-						Fast_Slot_Copy(&_fr->draw_canvas.bm);
-				}
-			}
+			gr_ubitmap(&_fr->draw_canvas.bm,_fr->xtop,_fr->ytop);
 		}
 		(*fr_mouse_show)();
    }

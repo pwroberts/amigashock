@@ -82,7 +82,7 @@ int gri_wall_umap_loop(grs_tmap_loop_info *tli) {
 	 long		gr_row;
 	 	 
 #if InvDiv
-   inv_dy = fix_div(fix_make(1,0),tli->w);
+   inv_dy = fix_inverse(fix_make(1,0),tli->w);
 	 u=fix_mul_asm_safe(tli->left.u,inv_dy);
    du=fix_mul_asm_safe(tli->right.u,inv_dy)-u;
    v=fix_mul_asm_safe(tli->left.v,inv_dy); 
@@ -113,15 +113,15 @@ int gri_wall_umap_loop(grs_tmap_loop_info *tli) {
          d =fix_ceil(tli->left.y)-tli->left.y;
  
 #if InvDiv
-         inv_dy = fix_div(fix_make(1,0),dy);
-         du=fix_mul_asm_safe(du,inv_dy); 
-         dv=fix_mul_asm_safe(dv,inv_dy); 
+         inv_dy = fix_inverse(fix_make(1,0),dy);
+         du=fix_mul_to0(du,inv_dy); 
+         dv=fix_mul_to0(dv,inv_dy); 
 #else
          du=fix_div(du,dy); 
          dv=fix_div(dv,dy); 
 #endif
-         u+=fix_mul(du,d);
-         v+=fix_mul(dv,d);
+         u+=fix_mul_to0(du,d);
+         v+=fix_mul_to0(dv,d);
 
 			 	 p_dest = grd_bm.bits + (gr_row*fix_cint(tli->left.y)) + tli->x; 
 				 y = fix_cint(tli->right.y) - fix_cint(tli->left.y);
@@ -194,7 +194,7 @@ int gri_wall_umap_loop(grs_tmap_loop_info *tli) {
       y = tli->left.v+tli->left.dv;
 
 #if InvDiv
-      inv_dy = fix_div(fix_make(1,0),tli->w);
+      inv_dy = fix_inverse(fix_make(1,0),tli->w);
       u=fix_mul_asm_safe(k,inv_dy); 
       v=fix_mul_asm_safe(y,inv_dy); 
 #else
@@ -593,14 +593,6 @@ void gri_opaque_clut_wall_umap_init(grs_tmap_loop_info *tli) {
    tli->right_edge_func=(void (*)()) gri_uvwy_edge;
 }
 
-extern "C"
-{
-extern int HandleWallLoop1D_PPC(grs_tmap_loop_info *tli,
-																fix u, fix v, fix dv, fix dy,
-																uchar *t_clut, long *t_vtab, uchar *o_bits,
-																long gr_row, ulong t_mask, ulong t_wlog);
-}
-/*
 int HandleWallLoop1D_C(grs_tmap_loop_info *tli,
 																fix u, fix v, fix dv, fix dy,
 																uchar *t_clut, long *t_vtab, uchar *o_bits,
@@ -622,7 +614,7 @@ int HandleWallLoop1D_C(grs_tmap_loop_info *tli,
          k =fix_ceil(ly)-ly;
         	
          dv=fix_div(dv,dy); 
-         v+=fix_mul(dv,k);
+         v+=fix_mul_to0(dv,k);
 
 			 	 p_dest = grd_bits + (gr_row*fix_cint(ly)); 
 				 y = fix_cint(ry) - fix_cint(ly);
@@ -641,7 +633,7 @@ int HandleWallLoop1D_C(grs_tmap_loop_info *tli,
       k = tli->left.u+tli->left.du;
       y = tli->left.v+tli->left.dv;
 
-      inv_dy = fix_div(fix_make(1,0),tli->w);
+      inv_dy = fix_inverse(fix_make(1,0),tli->w);
       u=fix_mul_asm_safe(k,inv_dy); 
       v=fix_mul_asm_safe(y,inv_dy); 
 
@@ -665,7 +657,7 @@ int HandleWallLoop1D_C(grs_tmap_loop_info *tli,
 
   return false;
  }
-*/
+
 
 // ==================================================================
 // 1D versions 
@@ -685,7 +677,7 @@ int gri_wall_umap_loop_1D(grs_tmap_loop_info *tli) {
 	 long		gr_row;
 	 
 #if InvDiv
-   inv_dy = fix_div(fix_make(1,0),tli->w);
+   inv_dy = fix_inverse(fix_make(1,0),tli->w);
 	 u=fix_mul_asm_safe(tli->left.u,inv_dy);
    v=fix_mul_asm_safe(tli->left.v,inv_dy); 
    dv=fix_mul_asm_safe(tli->right.v,inv_dy)-v;
@@ -708,7 +700,7 @@ int gri_wall_umap_loop_1D(grs_tmap_loop_info *tli) {
 
 // handle PowerPC loop
 #if (defined(PORTABLE_C))	
-	return HandleWallLoop1D_PPC(tli, u, v, dv, dy, t_clut, t_vtab, o_bits, gr_row, t_mask, t_wlog);
+	return HandleWallLoop1D_C(tli, u, v, dv, dy, t_clut, t_vtab, o_bits, gr_row, t_mask, t_wlog);
 // handle 68K loops
 #else
 	return(Handle_Wall_68K_Loop_1D(u,v,dv,dy,tli,grd_bm.bits,o_bits,gr_row)); 

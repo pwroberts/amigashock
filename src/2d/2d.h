@@ -51,6 +51,14 @@ typedef struct {
    grs_sten_elem *elem;    
    long flags;             
 } grs_stencil;
+/* the integer part of a fix, as a short of its own */
+#ifndef CLIP_INT
+#if !PORT_BIG_ENDIAN
+#define CLIP_INT(name, pad) short pad; short name
+#else
+#define CLIP_INT(name, pad) short name; short pad
+#endif
+#endif
 typedef union {
    struct {
       grs_stencil *sten;  
@@ -61,14 +69,10 @@ typedef union {
    } f;
    struct {
       grs_stencil *sten;  
-      short left;          
-      short pad0;
-      short top;           
-      short pad1;
-      short right;
-      short pad2;
-      short bot;
-      short pad3;
+      CLIP_INT(left, pad0);
+      CLIP_INT(top, pad1);
+      CLIP_INT(right, pad2);
+      CLIP_INT(bot, pad3);
    } i;
 } grs_clip;
 typedef struct {
@@ -89,7 +93,7 @@ typedef struct {
    grs_font *font;   
    long text_attr;   
    long fill_type;   
-   long fill_parm;   
+   longptr fill_parm;   
    grs_clip clip;    
 } grs_context;
 typedef struct {
@@ -131,7 +135,7 @@ typedef struct {
 typedef struct {
    void (*scanline_func)();   
    void (*shell_func)();      
-   union {uchar *clut; long fill_parm;};
+   union {uchar *clut; longptr fill_parm;};
    fix scan_slope;
    int dp;
    fix alpha_u;
@@ -150,7 +154,7 @@ typedef struct {
    union {fix y_fix,x_fix;};
    fix u,du,v,dv,i,di;
    fix u0,v0;
-   union {uchar *clut; long fill_parm;};
+   union {uchar *clut; longptr fill_parm;};
    fix unum,vnum,dunum,dvnum,denom;
    fix dxl,dyl,dtl,dxr,dyr,dtr;
    fix cl,cr;
@@ -326,7 +330,7 @@ typedef
 typedef
    void (*grt_uline_fill_v) (long, long, grs_vertex *, grs_vertex *);
 typedef
-   void (*grt_uline_fill_xy) (short, short, short, long, long);
+   void (*grt_uline_fill_xy) (short, short, short, long, longptr);
 typedef
    void (*grt_wire_poly_uline) (long, long, grs_vertex *, grs_vertex *);
 typedef
@@ -462,7 +466,7 @@ do {                                 \
 #endif
 #define gr_get_fill_type() (grd_canvas->gc.fill_type)
 #define gr_set_fill_parm(parm) \
-   (grd_canvas->gc.fill_parm=(long)(parm))
+   (grd_canvas->gc.fill_parm=(longptr)(parm))
 #define gr_get_fill_parm() (grd_canvas->gc.fill_parm)
 #define gr_cset_cliprect(c, l, t, r, b) \
    (c)->gc.clip.i.sten=NULL, \
@@ -564,7 +568,7 @@ typedef
 typedef 
    int (*grt_line_clip_fill_v) (long, long, grs_vertex *, grs_vertex *);
 typedef
-   int (*grt_line_clip_fill_xy) (short, short, short, long, long);
+   int (*grt_line_clip_fill_xy) (short, short, short, long, longptr);
 extern grt_line_clip_fill *grd_line_clip_fill_vector;
 #define grd_uline_fill  ((grt_uline_fill_v)  (grd_uline_fill_vector[GR_LINE])) 
 #define grd_uiline_fill ((grt_uline_fill_v)  (grd_uline_fill_vector[GR_ILINE]))
@@ -585,18 +589,18 @@ extern grt_line_clip_fill *grd_line_clip_fill_vector;
 #define grd_wire_poly_sline_clip_fill ((grt_wire_poly_usline) (grd_line_clip_fill_vector[GR_WIRE_POLY_SLINE])) 
 #define grd_wire_poly_cline_clip_fill ((grt_wire_poly_ucline) (grd_line_clip_fill_vector[GR_WIRE_POLY_CLINE])) 
 #define grd_pixel_fill(c, parm, x, y) gr_fill_upixel(c, x, y)
-#define gr_double_h_ubitmap(bm,x,y) ((int (*)(grs_bitmap *_bm,short _x,short _y)) \
-   grd_canvas_table[DOUBLE_H_DEVICE_UBITMAP+2*((bm)->type)])(bm,x,y)
-#define gr_double_v_ubitmap(bm,x,y) ((int (*)(grs_bitmap *_bm,short _x,short _y)) \
-   grd_canvas_table[DOUBLE_V_DEVICE_UBITMAP+2*((bm)->type)])(bm,x,y)
-#define gr_double_hv_ubitmap(bm,x,y) ((int (*)(grs_bitmap *_bm,short _x,short _y)) \
-   grd_canvas_table[DOUBLE_HV_DEVICE_UBITMAP+2*((bm)->type)])(bm,x,y)
-#define gr_smooth_double_h_ubitmap(bm,x,y) ((int (*)(grs_bitmap *_bm,short _x,short _y)) \
-   grd_canvas_table[SMOOTH_DOUBLE_H_DEVICE_UBITMAP+2*((bm)->type)])(bm,x,y)
-#define gr_smooth_double_v_ubitmap(bm,x,y) ((int (*)(grs_bitmap *_bm,short _x,short _y)) \
-   grd_canvas_table[SMOOTH_DOUBLE_V_DEVICE_UBITMAP+2*((bm)->type)])(bm,x,y)
-#define gr_smooth_double_hv_ubitmap(bm,x,y) ((int (*)(grs_bitmap *_bm,short _x,short _y)) \
-   grd_canvas_table[SMOOTH_DOUBLE_HV_DEVICE_UBITMAP+2*((bm)->type)])(bm,x,y)
+#define gr_double_h_ubitmap(bm,dstb) ((void (*)(grs_bitmap *_bm,grs_bitmap *_dstb)) \
+   grd_canvas_table[DOUBLE_H_DEVICE_UBITMAP+2*((bm)->type)])(bm,dstb)
+#define gr_double_v_ubitmap(bm,dstb) ((void (*)(grs_bitmap *_bm,grs_bitmap *_dstb)) \
+   grd_canvas_table[DOUBLE_V_DEVICE_UBITMAP+2*((bm)->type)])(bm,dstb)
+#define gr_double_hv_ubitmap(bm,dstb) ((void (*)(grs_bitmap *_bm,grs_bitmap *_dstb)) \
+   grd_canvas_table[DOUBLE_HV_DEVICE_UBITMAP+2*((bm)->type)])(bm,dstb)
+#define gr_smooth_double_h_ubitmap(bm,dstb) ((void (*)(grs_bitmap *_bm,grs_bitmap *_dstb)) \
+   grd_canvas_table[SMOOTH_DOUBLE_H_DEVICE_UBITMAP+2*((bm)->type)])(bm,dstb)
+#define gr_smooth_double_v_ubitmap(bm,dstb) ((void (*)(grs_bitmap *_bm,grs_bitmap *_dstb)) \
+   grd_canvas_table[SMOOTH_DOUBLE_V_DEVICE_UBITMAP+2*((bm)->type)])(bm,dstb)
+#define gr_smooth_double_hv_ubitmap(bm,dstb) ((void (*)(grs_bitmap *_bm,grs_bitmap *_dstb)) \
+   grd_canvas_table[SMOOTH_DOUBLE_HV_DEVICE_UBITMAP+2*((bm)->type)])(bm,dstb)
 #define gr_clut_lin_umap(bm,n,vpl,cl) \
    ((void (*)(grs_bitmap *_bm,int _n,grs_vertex **_vpl, uchar *_cl)) \
    grd_canvas_table[DEVICE_CLUT_LIN_UMAP+2*((bm)->type)])(bm,n,vpl,cl)
@@ -924,7 +928,7 @@ extern struct {
    fix u0,v0;
 } grd_pc_point;
 #endif
-extern gr_per_set_tol(ubyte ltol, ubyte wftol);
+extern void gr_per_set_tol(ubyte ltol, ubyte wftol);
    
 #define gr_clut_ubitmap(bm,x,y,cl) \
    ((void (*)(grs_bitmap *_bm,short _x,short _y, uchar *_cl)) \
@@ -1006,8 +1010,8 @@ do { \
    gfuc_v0.x = (x0); gfuc_v0.y = (y0); \
    gfuc_v1.x = (x1); gfuc_v1.y = (y1); \
 \
-   gr_split_rgb ((c0), (uchar*) &(gfuc_v0.u), (uchar*)&(gfuc_v0.v), (uchar*)&(gfuc_v0.w)); \
-   gr_split_rgb ((c1), (uchar*)&(gfuc_v1.u), (uchar*)&(gfuc_v1.v), (uchar*)&(gfuc_v1.w)); \
+   gr_split_rgb_vertex ((c0), &gfuc_v0); \
+   gr_split_rgb_vertex ((c1), &gfuc_v1); \
 \
   grd_ucline_fill (gr_get_fcolor(), gr_get_fill_parm(), &gfuc_v0, &gfuc_v1); \
 } while(0)
@@ -1484,6 +1488,7 @@ extern void gr_set_per_detail_level_param
 #define gr_index_brgb(c) \
    ((((c)>>5)&0x1f)|(((c)>>11)&0x3e0)|(((c)>>17)&0x7c00))
 extern void gr_split_rgb (grs_rgb c, uchar *r, uchar *g, uchar *b);
+extern void gr_split_rgb_vertex (grs_rgb c, grs_vertex *v);
 int gr_alloc_ipal(void);
 int gr_init_ipal(void);
 int gr_free_ipal(void);
@@ -1744,6 +1749,7 @@ extern int tluc8nstab;
 #ifndef _RSDCVT_C
 extern uchar *grd_unpack_buf;
 extern int gr_rsd8_convert(grs_bitmap *sbm, grs_bitmap *dbm);
+extern void gr_set_rsd8_cache(uchar *memory, long size);   /* NULL: none */
 #endif
 uchar *gr_rsd8_unpack(uchar* src, uchar *dst);
 

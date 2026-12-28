@@ -85,7 +85,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 //		User sources supply two functions of the form:
 //
-//		void f_SrcCtrl(long srcLoc, LzwCtrl ctrl);
+//		void f_SrcCtrl(longptr srcLoc, LzwCtrl ctrl);
 //		uchar f_SrcGet();
 //
 //		The control function is used to set up and tear down the Get()
@@ -100,7 +100,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 //		User destinations work similarly.  Again, two functions:
 //
-//		void f_DestCtrl(long destLoc, LzwCtrl ctrl);
+//		void f_DestCtrl(longptr destLoc, LzwCtrl ctrl);
 //		void f_DestPut(uchar byte);
 //
 //		The control function is called with BEGIN and END just like the
@@ -208,8 +208,8 @@ int LzwSetBuffer(void *buff, long buffSize)
 	lzwBuffer = buff;
 	lzwDecodeStack = (uchar *)lzwBuffer;
 	lzwFdReadBuff = ((uchar *) lzwDecodeStack) + LZW_DECODE_STACK_SIZE;
-	lzwFdWriteBuff = ((uchar *) lzwFdWriteBuff) + LZW_FD_READ_BUFF_SIZE;
-	lzwCodeValue = (short *) (((uchar *) lzwDecodeStack) + LZW_FD_WRITE_BUFF_SIZE);
+	lzwFdWriteBuff = lzwFdReadBuff + LZW_FD_READ_BUFF_SIZE;
+	lzwCodeValue = (short *) (lzwFdWriteBuff + LZW_FD_WRITE_BUFF_SIZE);
 	lzwPrefixCode = (ushort *) (((uchar *) lzwCodeValue) + (LZW_TABLE_SIZE * sizeof(ushort)));
 	lzwAppendChar = ((uchar *) lzwPrefixCode) + (LZW_TABLE_SIZE * sizeof(ushort));
 	lzwBufferMalloced = FALSE;
@@ -303,26 +303,26 @@ LzwC lzwc;		// current compress state
 	lzwc.lzwOutputBitCount += LZW_BITS; \
 	while (lzwc.lzwOutputBitCount >= 8) \
 		{ \
-		(*f_DestPut)(lzwc.lzwOutputBitBuffer >> 24); \
 		if (++lzwc.lzwOutputSize > destSizeMax) \
 			{ \
 			(*f_SrcCtrl)(srcLoc, END); \
 			(*f_DestCtrl)(destLoc, END); \
 			return -1L; \
 			} \
+		(*f_DestPut)(lzwc.lzwOutputBitBuffer >> 24); \
 		lzwc.lzwOutputBitBuffer <<= 8; \
 		lzwc.lzwOutputBitCount -= 8; \
 		} \
 }
 
 long LzwCompress(
-	void (*f_SrcCtrl)(long srcLoc, LzwCtrl ctrl),	// func to control source
+	void (*f_SrcCtrl)(longptr srcLoc, LzwCtrl ctrl),	// func to control source
 	uchar (*f_SrcGet)(),						// func to get bytes from source
-	long srcLoc,								// source "location" (ptr, FILE *, etc.)
+	longptr srcLoc,								// source "location" (ptr, FILE *, etc.)
 	long srcSize,								// size of source in bytes
-	void (*f_DestCtrl)(long destLoc, LzwCtrl ctrl),	// func to control dest
+	void (*f_DestCtrl)(longptr destLoc, LzwCtrl ctrl),	// func to control dest
 	void (*f_DestPut)(uchar byte),		// func to put bytes to dest
-	long destLoc,								// dest "location" (ptr, FILE *, etc.)
+	longptr destLoc,								// dest "location" (ptr, FILE *, etc.)
 	long destSizeMax							// max size of dest (or LZW_MAXSIZE)
 )
 {
@@ -359,9 +359,9 @@ long LzwCompress(
 
 //	Get next input char, if read all data then exit loop
 
-		lzwc.character = (*f_SrcGet)();
 		if (lzwc.lzwInputCharCount++ >= srcSize)
 			break;
+		lzwc.character = (*f_SrcGet)();
 
 //	See if string is in string table.  If it is, get the code value.
 
@@ -475,12 +475,12 @@ static unsigned int LzwInputCode(uchar (*f_SrcGet)())
 
 
 long LzwExpand(
-	void (*f_SrcCtrl)(long srcLoc, LzwCtrl ctrl),	// func to control source
+	void (*f_SrcCtrl)(longptr srcLoc, LzwCtrl ctrl),	// func to control source
 	uchar (*f_SrcGet)(),						// func to get bytes from source
-	long srcLoc,								// source "location" (ptr, FILE *, etc.)
-	void (*f_DestCtrl)(long destLoc, LzwCtrl ctrl),	// func to control dest
+	longptr srcLoc,								// source "location" (ptr, FILE *, etc.)
+	void (*f_DestCtrl)(longptr destLoc, LzwCtrl ctrl),	// func to control dest
 	void (*f_DestPut)(uchar byte),		// func to put bytes to dest
-	long destLoc,								// dest "location" (ptr, FILE *, etc.)
+	longptr destLoc,								// dest "location" (ptr, FILE *, etc.)
 	long destSkip,								// # dest bytes to skip over (or 0)
 	long destSize								// # dest bytes to capture (if 0, all)
 )
@@ -601,7 +601,7 @@ DONE_EXPAND:
 
 static uchar *lzwBuffSrcPtr;
 
-void LzwBuffSrcCtrl(long srcLoc, LzwCtrl ctrl)
+void LzwBuffSrcCtrl(longptr srcLoc, LzwCtrl ctrl)
 {
 	if (ctrl == BEGIN)
 		lzwBuffSrcPtr = (uchar *) srcLoc;
@@ -612,7 +612,6 @@ uchar LzwBuffSrcGet()
 	return(*lzwBuffSrcPtr++);
 }
 
-/*
 //	---------------------------------------------------------------
 //
 //	LzwFdSrcCtrl() and LzwFdSrcGet() implement a file-descriptor
@@ -621,7 +620,7 @@ uchar LzwBuffSrcGet()
 static int lzwFdSrc;
 static int lzwReadBuffIndex;
 
-void LzwFdSrcCtrl(long srcLoc, LzwCtrl ctrl)
+void LzwFdSrcCtrl(longptr srcLoc, LzwCtrl ctrl)
 {
 	if (ctrl == BEGIN)
 		{
@@ -647,7 +646,7 @@ uchar LzwFdSrcGet()
 
 static FILE *lzwFpSrc;
 
-void LzwFpSrcCtrl(long srcLoc, LzwCtrl ctrl)
+void LzwFpSrcCtrl(longptr srcLoc, LzwCtrl ctrl)
 {
 	if (ctrl == BEGIN)
 		lzwFpSrc = (FILE *) srcLoc;
@@ -657,7 +656,6 @@ uchar LzwFpSrcGet()
 {
 	return(fgetc(lzwFpSrc));
 }
-*/
 
 //	---------------------------------------------------------------
 //		STANDARD OUTPUT SOURCES
@@ -668,7 +666,7 @@ uchar LzwFpSrcGet()
 
 static uchar *lzwBuffDestPtr;
 
-void LzwBuffDestCtrl(long destLoc, LzwCtrl ctrl)
+void LzwBuffDestCtrl(longptr destLoc, LzwCtrl ctrl)
 {
 	if (ctrl == BEGIN)
 		lzwBuffDestPtr = (uchar *) destLoc;
@@ -679,7 +677,6 @@ void LzwBuffDestPut(uchar byte)
 	*lzwBuffDestPtr++ = byte;
 }
 
-/*
 //	---------------------------------------------------------------
 //
 //	LzwFdDestCtrl() and LzwFdDestPut() implement a file-descriptor
@@ -688,7 +685,7 @@ void LzwBuffDestPut(uchar byte)
 static int lzwFdDest;
 static int lzwWriteBuffIndex;
 
-void LzwFdDestCtrl(long destLoc, LzwCtrl ctrl)
+void LzwFdDestCtrl(longptr destLoc, LzwCtrl ctrl)
 {
 	if (ctrl == BEGIN)
 		{
@@ -719,7 +716,7 @@ void LzwFdDestPut(uchar byte)
 
 static FILE *lzwFpDest;
 
-void LzwFpDestCtrl(long destLoc, LzwCtrl ctrl)
+void LzwFpDestCtrl(longptr destLoc, LzwCtrl ctrl)
 {
 	if (ctrl == BEGIN)
 		lzwFpDest = (FILE *) destLoc;
@@ -729,7 +726,6 @@ void LzwFpDestPut(uchar byte)
 {
 	fputc(byte, lzwFpDest);
 }
-*/
 
 //	---------------------------------------------------------------
 //
@@ -739,7 +735,7 @@ void LzwFpDestPut(uchar byte)
 
 //#pragma off(unreferenced);
 
-void LzwNullDestCtrl(long /*destLoc*/, LzwCtrl /*ctrl*/)
+void LzwNullDestCtrl(longptr /*destLoc*/, LzwCtrl /*ctrl*/)
 {
 }
 

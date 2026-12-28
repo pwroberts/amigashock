@@ -1,0 +1,52 @@
+# How long a frame takes while turning, in several places. Run with --speed real and --textures 64 or 128.
+load savgam00.dat
+run 5
+say savgam00
+down right
+run 5
+time
+run 25
+time
+up right
+run 2
+load savgam02.dat
+run 5
+say savgam02
+down right
+run 5
+time
+run 25
+time
+up right
+run 2
+load savgam03.dat
+run 5
+say savgam03
+down right
+run 5
+time
+run 25
+time
+up right
+run 2
+load savgam04.dat
+run 5
+say savgam04
+down right
+run 5
+time
+run 25
+time
+up right
+run 2
+load savgam06.dat
+run 5
+say savgam06
+down right
+run 5
+time
+run 25
+time
+up right
+run 2
+quit

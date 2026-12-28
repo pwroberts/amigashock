@@ -26,9 +26,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <string.h>
 
-#include "shock.h"
 #include "gamestrn.h"
 #include "criterr.h"
+#include "prefs.h"
 #include "objsim.h"
 #include "objprop.h"
 #include "cybstrng.h"
@@ -52,16 +52,14 @@ int string_res_file; 							// string res filenum
 // EXTERNALS
 // ---------
 
-//uchar *language_files[] = { "cybstrng.rsrc", "frnstrng.rsrc", "gerstrng.rsrc" } ;
+const char *const language_files[] = { "cybstrng.res", "frnstrng.res", "gerstrng.res" };
 char which_lang;
 
 void init_strings(void)
 {
-	FSSpec	fSpec;
 
-	// Open the string resource file, Mac style.
-	FSMakeFSSpec(gDataVref, gDataDirID, "cybstrng.rsrc", &fSpec);
-	string_res_file = ResOpenFile(&fSpec);
+	which_lang = gShockPrefs.goLanguage;
+	string_res_file = ResOpenFile(language_files[which_lang]);
 	
 	if (string_res_file < 0)
 		critical_error(CRITERR_RES|0);

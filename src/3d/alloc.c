@@ -206,7 +206,7 @@ void g3_start_frame(void)
 void g3_shutdown(void)
  {
  	if (point_list)
-	 	DisposPtr((Ptr) point_list);
+	 	DisposePtr((Ptr) point_list);
 
 	n_points = 0;
 	first_free = 0;

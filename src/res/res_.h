@@ -17,136 +17,102 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  
 */
 //		RES_.H	Resource System internal header file
-//		Rex E. Bradford
-/*
-* $Header: n:/project/lib/src/res/rcs/res_.h 1.2 1994/05/26 13:54:52 rex Exp $
-* $Log: res_.h $
- * Revision 1.2  1994/05/26  13:54:52  rex
- * Added stuff for installable & default pager
- * 
- * Revision 1.1  1994/02/17  11:22:56  rex
- * Initial revision
- * 
-*/
 
 #ifndef __RES__H
 #define __RES__H
 
-#ifndef __RES_H
 #include "res.h"
-#endif
-//#ifndef ___RES_H
-//#include <_res.h>
-//#endif
 
-/*
-//	----------------------------------------------------------
-//		FOR RESOURCE SYSTEM INTERNAL USE - DON'T BE BAD!
-//	----------------------------------------------------------
+//	Resource-file disk format:  header, data, dir.  All numbers are little-endian.
+//
+//	Header, 128 bytes:
+//		char signature[16]	"LG Res File v2\r\n"
+//		char comment[96]		user comment, terminated with '\z'
+//		uchar reserved[12]
+//		long dirOffset			file offset of directory
+//	Directory header, 6 bytes:
+//		ushort numEntries
+//		long dataOffset		file offset of the first resource; each next one
+//									starts at the next multiple of 4 after the previous
+//	Directory entry, 10 bytes:
+//		ushort id				0 if deleted
+//		long size: 24			uncompressed size
+//		uchar flags				RDF_XXX
+//		long csize: 24			size in the file
+//		uchar type				RTYPE_XXX
+//
+//	A compound resource starts with its ref table.  LZW compression leaves the
+//	ref table alone and starts after it.
 
-//	Checking id's and ref's (resacc.c and refacc.c)
+#define RES_HEADER_SIZE 128
+#define RES_COMMENT_POS 16
+#define RES_COMMENT_SIZE 96
+#define RES_DIROFFSET_POS 124
+#define RES_DIRHEADER_SIZE 6
+#define RES_DIRENTRY_SIZE 10
+
+#define RES_OFFSET_ALIGN(offset) (((offset)+3)&~3L)
+
+#define RES_OFFSET_PENDING 1	// offset of resource not yet written
+
+typedef struct {
+	Id		id;
+	uchar	flags;
+	uchar	type;
+	long	size;
+	long	csize;
+} ResDirEntry;
+
+typedef struct {
+	int			fd;					// file descriptor, -1 if not open
+	bool			edit;					// open for writing?
+	bool			needsPack;			// has deleted entries?
+	long			numEntries;			// the rest is for files open for writing only
+	long			numAllocDir;
+	long			dataOffset;
+	long			currDataOffset;	// where the next resource goes
+	ResDirEntry	*pdir;
+} ResFile;
+
+extern ResFile resFile[MAX_RESFILENUM+1];
+
+#define DEFAULT_RES_GROWDIRENTRIES 128		// must be power of 2
+
+bool ResReadAt(int fd, long offset, void *buff, long size);			// resfile.c
+bool ResWriteAt(int fd, long offset, const void *buff, long size);
+void ResEraseIfInFile(Id id);													// resbuild.c
+
+//	Checking id's and ref's
 
 bool ResCheckId(Id id);				// returns TRUE if id ok, else FALSE + warns
-bool RefCheckRef(Ref ref);			// returns TRUE if ref ok, else FALSE & warns
-*/
 
 //	Resource loading (resload.c)
 
-void *ResLoadResource(Id id);
-bool ResRetrieve(Id id, void *buffer);
+void *ResLoadResource(Id id);					// load if it isn't in memory; doesn't touch the LRU chain
+bool ResRetrieve(Id id, void *buffer);		// read into buffer of ResSize() bytes
 
-/*
-//	Resource paging (resmem.c)
+//	Converting from PC layout (resconv.c)
 
-void *ResDefaultPager(long size);
-extern void *(*f_pager)(long size);
-extern Id idBeingLoaded;
-#define RES_PAGER(size) (*f_pager)(size)
-*/
+typedef struct {
+	long		extra;		// how much bigger an item gets
+	void		(*func)(uchar *dest, const uchar *src, long size, long shift);
+								// Converts one item of `size' bytes.  dest may be src if `extra' is 0.
+								// Offsets from the start of the resource must go up by `shift'.
+} ResConverter;
+
+const ResConverter *ResGetConverter(uchar type);
+void ResConvertRefTable(RefTable *prt, long extra);
 
 //	Grow descriptor table (res.c)
 
 void ResGrowResDescTable(Id id);
 
-#define ResExtendDesc(id) {if ((id) > resDescMax) ResGrowResDescTable(id);}
+#define ResExtendDesc(id) do {if ((id) > resDescMax) ResGrowResDescTable(id);} while (0)
 
-#define DEFAULT_RES_GROWDIRENTRIES 128		// must be power of 2
+//	LRU chain link management
 
-/*
-//	Data alignment aids
-
-#define RES_OFFSET_ALIGN(offset) (((offset)+3)&0xFFFFFFFCL)
-#define RES_OFFSET_PADBYTES(size) ((4-(size))&3)
-#define RES_OFFSET_REAL2DESC(offset) ((offset)>>2)
-#define RES_OFFSET_DESC2REAL(offset) ((offset)<<2)
-
-#define RES_OFFSET_PENDING 1	// offset of resource not yet written
-
-
-//	LRU chain link management macros
-
-#define ResRemoveFromLRU(prd) { \
-	gResDesc[(prd)->next].prev = (prd)->prev; \
-	gResDesc[(prd)->prev].next = (prd)->next; }
-
-#define ResAddToTail(prd) { \
-	(prd)->prev = gResDesc[ID_TAIL].prev; \
-	(prd)->next = ID_TAIL; \
-	gResDesc[(prd)->prev].next = RESDESC_ID(prd); \
-	gResDesc[ID_TAIL].prev = RESDESC_ID(prd); }
-
-#define ResMoveToTail(prd) { \
-	if ((prd)->next != ID_TAIL) \
-		{ \
-		ResRemoveFromLRU(prd); \
-		ResAddToTail(prd); \
-		} \
-	}
-
-
-//	Statistics tables
-
-#ifdef DBG_ON
-
-typedef struct {
-	ulong numGets;				// # ResGet()'s or RefGet()'s
-	ulong numLocks;			// # ResLock()'s or RefLock()'s
-	ushort numExtracts;		// # ResExtract()'s or RefExtract()'s
-	ushort numLoads;			// # ResLoad()'s
-	ushort numOverwrites;	// # times resource overwritten by one in new file
-	ushort numPageouts;		// # times paged out of ram
-} ResCumStat;
-
-extern ResCumStat *pCumStatId;						// ptr to cumulative stats by id
-extern ResCumStat cumStatType[NUM_RESTYPENAMES]; // table of cum. stats by type
-
-#define CUMSTATS(id,field) DBG(DSRC_RES_CumStat, { \
-	ResCumStat *prcs;				\
-	if (pCumStatId == NULL)		\
-		ResAllocCumStatTable();	\
-	prcs = pCumStatId + (id);	\
-	prcs->field++;					\
-	prcs = &cumStatType[RESDESC(id)->type]; \
-	prcs->field++;					\
-	})
-
-typedef struct {
-	ushort numPageouts;			// # times ResPageOut() called
-	ulong totSizeNeeded;			// total # bytes asked for across calls
-	ulong totSizeGotten;			// total # bytes paged out across calls
-} ResPageStats;
-
-extern ResPageStats resPageStats;	// paging statistics
-
-void ResAllocCumStatTable();			// internal stat routine prototypes
-void ResSpewCumStats();					// these are in rescum.c
-
-#else
-
-#define CUMSTATS(id,field)
+void ResRemoveFromLRU(ResDesc *prd);
+void ResAddToTail(ResDesc *prd);
+#define ResMoveToTail(prd) do {ResRemoveFromLRU(prd); ResAddToTail(prd);} while (0)
 
 #endif
-*/
-
-#endif
-

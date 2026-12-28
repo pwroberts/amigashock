@@ -96,14 +96,9 @@ void clear_digi_fx()
 
 errtype digifx_init()
 {
-/* KLC - almost none of this is needed now
    int fp;
-   char fname[80];
-   extern Datapath DataDirPath;
-   extern void asynch_digi_fx(void);
-
-   DatapathFind(&DataDirPath, "digiparm.bin", fname);
-   if ((fp = open(fname,O_RDONLY|O_BINARY)) == NULL)
+   
+   if ((fp = ResOpenOnPath("digiparm.bin", O_RDONLY)) < 0)
       return (ERR_FOPEN);
 
    read(fp, volumes, NUM_DIGI_FX);
@@ -111,7 +106,6 @@ errtype digifx_init()
    read(fp, priorities, NUM_DIGI_FX);
 
    close(fp);
-*/
    clear_digi_fx();
 
    snd_finish = digifx_EOS_callback;
@@ -222,8 +216,7 @@ bool set_sample_pan_gain(snd_digi_parms *sdp)
    }
    else if (sdp->snd_ref==0)
    {  // audiolog
-// following is temp      sdp->vol=curr_alog_vol;
-      sdp->vol = 100;
+      sdp->vol=curr_alog_vol;
       snd_sample_reload_parms(sdp);
       return(FALSE);
    }
@@ -233,11 +226,10 @@ bool set_sample_pan_gain(snd_digi_parms *sdp)
       temp_vol = VOL_FULL;
    }
    vol = volumes[sdp->snd_ref - SFX_BASE];
-   if (vol == -1)
+   if (vol == 0xFF)
       vol = 127;
-//•••   vol = vol  * curr_sfx_vol / 100;
+   vol = vol * curr_sfx_vol / 100;
    sdp->vol = vol * temp_vol / VOL_FULL;
-   sdp->vol = 127;  //••• for now
    snd_sample_reload_parms(sdp);
    return(FALSE);
 }
@@ -331,18 +323,18 @@ int play_digi_fx_master(int sfx_code, int num_loops, ObjID id, ushort x, ushort 
 #ifdef AUDIOLOGS
    if (sfx_code != real_code)
    {
-      s_dprm.data = NULL;
-      s_dprm.vol  = volumes[sfx_code]; //•••* curr_sfx_vol / 100;
+      s_dprm.data = 0;
+      s_dprm.vol  = volumes[sfx_code] * curr_sfx_vol / 100;
    }
    else
 #endif
    {
       if (id != OBJ_NULL)
-         s_dprm.data=(void *)id;
+         s_dprm.data=id;
       else if (x != 0)
-         s_dprm.data = (void *)(0x80000000 | (x << 16) | y);
+         s_dprm.data = (longptr)(int)(0x80000000 | (x << 16) | y);
       else
-         s_dprm.data = NULL;
+         s_dprm.data = 0;
       s_dprm.snd_ref = vocRes; // okay, I'm cheating a little here
       set_sample_pan_gain(&s_dprm);
    }
@@ -367,7 +359,6 @@ int play_digi_fx_master(int sfx_code, int num_loops, ObjID id, ushort x, ushort 
 bool digi_fx_playing(int fx_id, int *handle_ptr)
 {
 	int 			i;
-	SCStatus	stat;
 	snd_digi_parms *sdp;
 	
 	if (fx_id == -1)
@@ -376,8 +367,7 @@ bool digi_fx_playing(int fx_id, int *handle_ptr)
 	// should scan all current sfx's for snd_ref=fx_id+SFX_BASE
 	for (i=0; i < _snd_smp_cnt; i++)
 	{
-		SndChannelStatus(_snd_smp_prm[i].sndChan, sizeof(SCStatus), &stat);
-		if (stat.scChannelBusy || stat.scChannelPaused)
+		if (snd_sample_busy(i))
 		{
 			sdp = snd_sample_parms(i);
 			if (sdp->snd_ref == fx_id + SFX_BASE)

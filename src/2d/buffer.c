@@ -51,6 +51,8 @@ void gr_free_temp (void *p)
 {
    int n;
 
+   if (p == NULL)            /* happens when a polygon is clipped away */
+      return;
    n = *((int *)p-1);
    grd_temp_p -= n+sizeof (int);
 }

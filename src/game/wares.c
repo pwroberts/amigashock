@@ -912,7 +912,6 @@ void activate_jumpjets(fix* xcntl, fix* ycntl, fix* zcntl)
 //-----------------------
 void fullscreen_turnon(bool visible, bool real_start);
 void fullscreen_turnoff(bool visible, bool real_start);
-extern Boolean	DoubleSize;
 
 void fullscreen_turnon(bool visible, bool)
 {

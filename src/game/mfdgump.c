@@ -137,8 +137,11 @@ void mfd_gump_expose(MFD* mfd, ubyte control)
       if (full)
       {
          int *d1,*d2;
-         is_container(id,&d1,&d2); // fill in d1 and d2;
-         gump_num_objs = container_extract(gump_idlist,*d1,(d2 != NULL) ? *d2 : 0);
+         // fill in d1 and d2. After a change of level it can be another object, or none
+         if (is_container(id,&d1,&d2))
+            gump_num_objs = container_extract(gump_idlist,*d1,(d2 != NULL) ? *d2 : 0);
+         else
+            gump_num_objs = 0;
          for (i = gump_num_objs; i < sizeof(gump_idlist)/sizeof(gump_idlist[0]); i++)
             gump_idlist[i] = OBJ_NULL;
          LAST_INPUT_ROW = 0xFF;
@@ -206,6 +209,7 @@ bool gump_pickup(byte row)
 
 //KLC   mouse_unconstrain();
    if (row < 0 || row >= gump_num_objs || gump_idlist[row] == OBJ_NULL) return FALSE;
+   if (!is_container(cont,&d1,&d2)) return FALSE;
    push_cursor_object(gump_idlist[row]);
    gump_idlist[row] = OBJ_NULL;
    if (row == gump_num_objs-1)
@@ -213,7 +217,6 @@ bool gump_pickup(byte row)
    LAST_INPUT_ROW = 0xFF;
    LAST_DOUBLE = FALSE;
    // Here's where we update the container object
-   is_container(cont,&d1,&d2);
    container_stuff(gump_idlist,gump_num_objs,d1,d2);
    
    if(*d1==0 && (d2==NULL || *d2==0))

@@ -131,8 +131,13 @@ typedef struct ObjSpecHeader {
 typedef struct ObjSpec {
 	union {
 		struct {
+#if PORT_BIG_ENDIAN
 			ushort tile : 1;					// look in tiled array?
 			ObjID id : 15;						// ID in master list
+#else
+			ObjID id : 15;
+			ushort tile : 1;
+#endif
 		} bits;	
 		ObjSpecID headused;
 	};

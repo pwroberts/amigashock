@@ -93,6 +93,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define OLD_MAP_VERSION_NUMBER ((int)10)
 
 // probably should kick it up to 16 bytes, expand one of the bitfields to three uchars instead
+#if PORT_BIG_ENDIAN
+#define PORT_FIRST_FLAG flag4
+#else
+#define PORT_FIRST_FLAG flag1
+#endif
 typedef struct _map_element {
 //   struct _bitfields
 //   {
@@ -125,10 +130,18 @@ typedef struct _map_element {
 //            uchar ceil;
 //         } cyber;
 //      } space;
-   uchar flag4;			// KLC swapped around
+   // As one ulong these are f4f3f2f1, whatever the byte order; me_flags needs that.
+#if PORT_BIG_ENDIAN
+   uchar flag4;
    uchar flag3;
    uchar flag2;
-   uchar flag1;      // rename these, perhaps
+   uchar flag1;
+#else
+   uchar flag1;
+   uchar flag2;
+   uchar flag3;
+   uchar flag4;
+#endif
 //   ulong flags;
    uchar sub_clip;
    uchar clearsolid;
@@ -250,11 +263,11 @@ typedef struct {
 #define _me_tmap_wall_x(me_ptr)          _me_normal_x(me_ptr,tmap_ccolor,MAP_TM_WALL)
 #define _me_tmap_wall(me_ptr)            _me_normal_n(me_ptr,tmap_ccolor,MAP_TM_WALL)
 #define _me_tmap(me_ptr,idx)             (((idx) == TMAP_FLR) ? me_tmap_flr(me_ptr) : (((idx) == TMAP_CEIL) ? me_tmap_ceil(me_ptr) : me_tmap_wall(me_ptr)))
-#define _me_cybcolor_flr(me_ptr)       (*((uchar *)(&((me_ptr)->tmap_ccolor))))
-#define _me_cybcolor_ceil(me_ptr)      (*((uchar *)(&((me_ptr)->tmap_ccolor))+1))
+#define _me_cybcolor_flr(me_ptr)       (((uchar *)&(me_ptr)->tmap_ccolor)[PORT_BIG_ENDIAN])
+#define _me_cybcolor_ceil(me_ptr)      (((uchar *)&(me_ptr)->tmap_ccolor)[!PORT_BIG_ENDIAN])
 
 // note this returns a long of form f4f3f2f1, so flag4 is most significant, as it were
-#define _me_flags(me_ptr)              (*((ulong *)(&((me_ptr)->flag4))))		// KLC changed
+#define _me_flags(me_ptr)              (*(ulong *)&(me_ptr)->PORT_FIRST_FLAG)
 #define _me_flag1(me_ptr)                ((me_ptr)->flag1)
 #define _me_flag2(me_ptr)                ((me_ptr)->flag2)
 #define _me_flag3(me_ptr)                ((me_ptr)->flag3)

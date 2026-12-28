@@ -33,7 +33,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 LGPoint tngZeroPt = {0,0};		// everybody needs a zero point sometime
 
 TNGStyle stdTNGStyle = {
-   0x25C, NULL, {6,6}, 0xff,
+   0x25C, 0, {6,6}, 0xff,
    0x01, 0x1d, 0,
    0x20,0x28,0x28,0x20};
 

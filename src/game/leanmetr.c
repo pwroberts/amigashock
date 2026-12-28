@@ -94,17 +94,8 @@ static ubyte discrete_eye_height[DISCRETE_EYE_POSITIONS] =
           10,
           18,
       };
-ubyte hires_eye_height[DISCRETE_EYE_POSITIONS] =
-      {   8,
-          26,
-          45,
-      };
-LGPoint shield_offsets[9] = 
-	{
-		{4,3}, {4,3}, {2,3}, {4,2}, {4,2}, {2,2}, {8,1}, {4,2}, {0,1}
-	};
 	
-void EDMS_lean_o_meter(physics_handle ph, fix& lean, fix& crouch);
+void EDMS_lean_o_meter(physics_handle ph, fix *lean, fix *crouch);
 
 
 // -------
@@ -292,7 +283,7 @@ void lean_icon(LGPoint* pos, grs_bitmap** icon, int* inum)
 		fix ln,crouch;
 		fix state = GET_STATE;
 		
-		EDMS_lean_o_meter(PLAYER_PHYSICS, ln, crouch);
+		EDMS_lean_o_meter(PLAYER_PHYSICS, &ln, &crouch);
 		
 		crouch = velocity_crouch_filter(crouch);
 		if (player_struct.game_time > player_struct.posture_slam_state)
@@ -323,30 +314,25 @@ void lean_icon(LGPoint* pos, grs_bitmap** icon, int* inum)
 		DebugStr("No lean resource bitmap!");
 
 	// Determine where to draw the bitmap.
-	pos->y = 53 - (*icon)->h;
-	pos->x = (46 - (*icon)->w+1) * abs(leanx)/200;
+	pos->y = LEANOMETER_H - (*icon)->h;
+	pos->x = (LEANOMETER_W - (*icon)->w+1) * abs(leanx)/200;
 	if (leanx < 0) pos->x = - pos->x;
-	pos->x += SCONV_X(LEANOMETER_X()) + (46+1)/2 - ((*icon)->w+1)/2;
+	pos->x += SCONV_X(LEANOMETER_X()) + (LEANOMETER_W+1)/2 - ((*icon)->w+1)/2;
 	pos->y += SCONV_Y(LEANOMETER_Y());
 }
 
 static void undraw_meter_area(LGRect* r)
 {
 	short a,b,c,d;
-	char	saveMode;
 	int	x,y;
 	
 	STORE_CLIP(a,b,c,d);
 	safe_set_cliprect(r->ul.x,r->ul.y,r->lr.x,r->lr.y);
 	x = SCONV_X(EYEMETER_X());
 	y = SCONV_Y(EYEMETER_Y());
-	
-	saveMode = convert_use_mode;
-	convert_use_mode = 0;
 	if (is_onscreen()) uiHideMouse(r);
 	gr_bitmap(meter_bkgnd(), x, y);
 	if (is_onscreen()) uiShowMouse(r);
-	convert_use_mode = saveMode;
 	
 	RESTORE_CLIP(a,b,c,d);
 }
@@ -495,7 +481,6 @@ void update_lean_meter(bool force)
 	bool				shield = WareActive(player_struct.hardwarez_status[CPTRIP(SHIELD_HARD_TRIPLE)]) != 0;
 //	int				shieldstr = SHIELD_SETTING(player_struct.hardwarez_status[CPTRIP(SHIELD_HARD_TRIPLE)]);
 	int				shieldstr;
-	char				saveMode;
 	bool				saveBio;
 	
 //	if(player_struct.hardwarez[CPTRIP(SHIELD_HARD_TRIPLE)]==SHIELD_VERSIONS)
@@ -525,16 +510,13 @@ void update_lean_meter(bool force)
 	if (force || last_lean_icon != -1)
 	{
 		r.ul = MakePoint(SCONV_X(LEANOMETER_X()), SCONV_Y(LEANOMETER_Y()));
-		r.lr = MakePoint(r.ul.x + 46, r.ul.y + 53);
+		r.lr = MakePoint(r.ul.x + LEANOMETER_W, r.ul.y + LEANOMETER_H);
 		undraw_meter_area(&r);
 	}
 	r.ul.x = pos.x;
 	r.ul.y = pos.y;
 	r.lr.x = r.ul.x + icon->w;
 	r.lr.y = r.ul.y + icon->h;
-	
-	saveMode = convert_use_mode;
-	convert_use_mode = 0;
 	if (is_onscreen()) uiHideMouse(&r);
 	gr_bitmap(icon, r.ul.x, r.ul.y);
 	
@@ -552,18 +534,17 @@ void update_lean_meter(bool force)
 			FrameDesc	*f = (FrameDesc *)(((uchar *)prt) + (prt->offset[inum]));
 			f->bm.bits = (uchar *)(f + 1);
 			sbm = &(f->bm);
+			offset = f->anchorArea.ul;
 		}
 		else
 			DebugStr("No shield resource bitmap!");
 		
-		offset = shield_offsets[inum];
-		gr_bitmap(sbm, r.ul.x - offset.x, r.ul.y - offset.y);
+				gr_bitmap(sbm, r.ul.x - offset.x, r.ul.y - offset.y);
 	}
 
    gBioInited = saveBio;
 
    if (is_onscreen()) uiShowMouse(&r);
-   convert_use_mode = saveMode;
    
    last_lean_pos = pos;
    last_lean_icon = MKREF(lean_bmap_res,inum);
@@ -576,30 +557,23 @@ void update_lean_meter(bool force)
 void draw_eye_bitmap(grs_bitmap *eye_bmap, LGPoint pos, int lasty)
 {
 	LGRect	r;
-	char		saveMode;
 	
 	current_meter_region = PICK_METER_REGION(full_game_3d);
 	pos.x += SCONV_X(EYEMETER_X());
 	pos.y += SCONV_X(EYEMETER_Y());
 	r.ul = pos;
 	r.lr.x = pos.x + eye_bmap->w;
-	r.ul.y = lasty;
-	r.lr.y = lasty + eye_bmap->h+1;
+	r.ul.y = EYEMETER_Y() + lasty;
+	r.lr.y = r.ul.y + eye_bmap->h+1;
 	undraw_meter_area(&r);
 	r.ul.y = pos.y;
 	r.lr.y = pos.y + eye_bmap->h;
-	
-	saveMode = convert_use_mode;
-	convert_use_mode = 0;
 	if (is_onscreen()) uiHideMouse(&r);
 	gr_bitmap(eye_bmap, r.ul.x, r.ul.y);
 	if (is_onscreen()) uiShowMouse(&r);
-	convert_use_mode = saveMode;
 }
 
 
-
-#define	HIRES_EYEMETER_H	53
 
 void update_eye_meter(bool force)
 {
@@ -617,13 +591,13 @@ void update_eye_meter(bool force)
    bool	saveBio;
 
    if (yang > FIXANG_PI) yang -= 2* FIXANG_PI;
-   y =  - (HIRES_EYEMETER_H * yang / (2*MAX_EYE_ANGLE) );
+   y =  - (EYEMETER_H * yang / (2*MAX_EYE_ANGLE) );
 
    // Hey, let's take gruesome advantange of the fact that 
    // booleans are zero or one.  
-   lefty = hires_eye_height[1 + (yang < 0) - (yang > 0)];
+   lefty = discrete_eye_height[1 + (yang < 0) - (yang > 0)];
    lefty -= (eye_lbmap->h)/2;
-   y +=  HIRES_EYEMETER_H/2 - 2 - (eye_rbmap->h/2)/2;
+   y +=  EYEMETER_H/2 - eye_rbmap->h/2;
 
    if (!force
       && y == last_y
@@ -637,12 +611,12 @@ void update_eye_meter(bool force)
 
    if (force)
    {
-      LGRect r = { {0,0}, {42,53} };
+      LGRect r = { {0,0}, {EYEMETER_W,EYEMETER_H} };
       RECT_MOVE(&r,MakePoint(SCONV_X(EYEMETER_X()), SCONV_Y(EYEMETER_Y())));
       undraw_meter_area(&r);
    }
-   draw_eye_bitmap(eye_lbmap,MakePoint(3,lefty),last_ly);
-   draw_eye_bitmap(eye_rbmap,MakePoint(38-eye_rbmap->w,y),last_y);
+   draw_eye_bitmap(eye_lbmap,MakePoint(EYE_LEFT_MARGIN,lefty),last_ly);
+   draw_eye_bitmap(eye_rbmap,MakePoint(EYEMETER_W-eye_rbmap->w,y),last_y);
    
    gBioInited = saveBio;
    
@@ -664,7 +638,6 @@ void update_meters(bool force)
 void zoom_to_lean_meter(void)
 {
    extern void zoom_rect(LGRect*,LGRect*);
-   extern Boolean DoubleSize;
 
    LGPoint pos;
    LGRect start = { { -5,-5}, {+5,+5}};

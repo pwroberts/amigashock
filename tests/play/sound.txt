@@ -1,0 +1,27 @@
+# Samples while shooting, a door, then a spoken log to its end or its text.
+rate 10
+run 5
+mouse 160 80 0
+run 2
+mouse 160 80 2
+run 1
+mouse 160 80 0
+run 10
+mouse 160 80 2
+run 1
+mouse 160 80 0
+run 10
+press 8
+run 4
+mouse 110 170 0
+run 2
+mouse 110 170 1
+run 1
+mouse 110 170 0
+run 20
+shot s1
+hear
+run 300
+shot s2
+where
+quit

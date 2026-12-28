@@ -79,3 +79,12 @@ void gr_font_string_nsize (grs_font *f, char *s, int n, short *w, short *h)
    *w = (w_lin>w_str) ? w_lin : w_str;
    *h = h_str;
 }
+
+
+short gr_font_string_nwidth (grs_font *f, char *s, int n)
+{
+   short w, h;
+
+   gr_font_string_nsize(f, s, n, &w, &h);
+   return w;
+}

@@ -27,7 +27,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <string.h>
 
-#include "shockbitmap.h"
 
 #include "audiolog.h"
 #include "criterr.h"
@@ -50,10 +49,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "cit2d.h"
 
 #include "gr2ss.h"
+#include "cybmem.h"
 #include "fullscrn.h" // for the full screen frame buffer canvas
 #include "frprotox.h"
 #include "frflags.h"
 #include "screen.h"
+#include "statics.h"
 
 // octant-wise, that is...
 #define NORTH 0
@@ -63,9 +64,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 // room for a message line on the bottom of the screen...
 
-#define AMAP_BUTTON_WIDTH	92
-#define AMAP_HEADER_HGT		11
-#define AMAP_BORDER				4
+#define AMAP_BUTTON_WIDTH	80
+#define AMAP_HEADER_HGT		9
+#define AMAP_BORDER				3
 #define AMAP_TOP(h)				(AMAP_HEADER_HGT+AMAP_BORDER)
 #define AMAP_LFT(w)				(AMAP_BORDER)
 #define AMAP_BOT(h)        			(h-1-AMAP_BORDER-AMAP_HEADER_HGT)
@@ -186,7 +187,6 @@ void fsmap_startup(void)
 	automap_init(player_struct.hardwarez[HARDWARE_AUTOMAP],MFD_FULLSCR_MAP);
 	f=oAMap(MFD_FULLSCR_MAP)->flags;
 	oAMap(MFD_FULLSCR_MAP)->flags = 0;
-	oAMap(MFD_FULLSCR_MAP)->zoom = 3;			//KLC - added for 640x480 Mac fullscreen map
 	for(i=0;i<NUM_MFDS;i++)
 	{
 		if(oAMap(i))
@@ -199,13 +199,13 @@ void fsmap_startup(void)
 		oAMap(MFD_FULLSCR_MAP)->flags = f;
 	
 	// Get the graphics system setup for fullscreen drawing.
-	full_map_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, gMainOffScreen.Address, 
+	full_map_context = fr_place_view(FR_NEWVIEW, FR_DEFCAM, frameBuffer, 
 														FR_DOUBLEB_MASK|FR_WINDOWD_MASK, 0, 0, 
-														0, 0, 640, 480);
+														0, 0, FULL_VIEW_WIDTH, FULL_VIEW_HEIGHT);
 	gr_set_canvas(FULLMAP_CANVAS);
-	gr_clear(0xff);
+	gr_clear(0);
 	amap_pixratio_set(FIX_UNIT);
-	fsmap_font=(grs_font *)ResLock(RES_largeTechFont);		// KLC - was RES_mfdFont
+	fsmap_font=(grs_font *)ResLock(RES_mfdFont);
 	gr_set_font(fsmap_font);
 	gr_init_sub_canvas(FULLMAP_CANVAS,&fsmap_actual,AMAP_LFT(grd_bm.w),AMAP_TOP(grd_bm.h),AMAP_WID(grd_bm.w),AMAP_HGT(grd_bm.h));
 	gr_init_sub_canvas(FULLMAP_CANVAS,&fsmap_bregion,AMAP_RGT(grd_bm.w)+AMAP_BORDER,AMAP_TOP(grd_bm.h),AMAP_BUTTON_WIDTH-2*AMAP_BORDER,AMAP_HGT(grd_bm.h));
@@ -240,7 +240,7 @@ void fsmap_free(void)
       oAMap(i)->flags=oAMap(MFD_FULLSCR_MAP)->flags;
       oAMap(i)->flags |= AMAP_TRACK_OBJ;
    }
-   ResUnlock(RES_largeTechFont);				//KLC - was RES_mfdFont
+   ResUnlock(RES_mfdFont);
    gr_set_canvas(grd_screen_canvas);
 }
 
@@ -271,9 +271,9 @@ void fsmap_button_redraw(void)
    for (cb=fsmap_buttons,i=0; i<NUM_SIDE_BUTTONS; i++,cb>>=2)
    {
       gr_set_fcolor(bcolor[0]);
-      ss_box(AMAP_BORDER,GET_BTN_TOP(i),grd_bm.w-AMAP_BORDER+3,GET_BTN_BOT(i));
+      ss_box(AMAP_BORDER,GET_BTN_TOP(i),grd_bm.w-AMAP_BORDER,GET_BTN_BOT(i));
       gr_set_fcolor(bcolor[cb&3]);
-      ss_string(get_string(AMAP_BUTTON_BASE + i, button_buf, BUTTON_BUF_SIZE),2*AMAP_BORDER,GET_BTN_TOP(i)+AMAP_BORDER+10);
+      ss_string(get_string(AMAP_BUTTON_BASE + i, button_buf, BUTTON_BUF_SIZE),2*AMAP_BORDER,GET_BTN_TOP(i)+AMAP_BORDER);
    }
 
    i=BOTTOM_BUTTONS_INDEX;
@@ -283,7 +283,7 @@ void fsmap_button_redraw(void)
    // draw the pan controller... or have mini map...
    cx=AMAP_BORDER+1;
    cy=GET_BTN_TOP(i);
-   bsx=grd_bm.w-AMAP_BORDER+3;
+   bsx=grd_bm.w-AMAP_BORDER;
    bsy=grd_bm.h-BTN_HGT_MUL-AMAP_BORDER;
 
    ss_box(cx,cy,bsx,bsy);
@@ -297,9 +297,9 @@ void fsmap_button_redraw(void)
    gr_string(get_temp_string(REF_STR_DirectionAbbrev+WEST),cx+(bsx>>3)-2+AMAP_BORDER, cy+(bsy>>1)-3);
 
    // done button
-   ss_box(AMAP_BORDER,grd_bm.h-BTN_HGT_MUL,grd_bm.w-AMAP_BORDER+3,grd_bm.h);
+   ss_box(AMAP_BORDER,grd_bm.h-BTN_HGT_MUL,grd_bm.w-AMAP_BORDER,grd_bm.h);
    gr_set_fcolor(bcolor[cb&3]);
-   ss_string(get_string(AMAP_BUTTON_BASE + i, button_buf, BUTTON_BUF_SIZE),2*AMAP_BORDER,(grd_bm.h)-BTN_HGT_MUL+AMAP_BORDER+12);
+   ss_string(get_string(AMAP_BUTTON_BASE + i, button_buf, BUTTON_BUF_SIZE),2*AMAP_BORDER,(grd_bm.h)-BTN_HGT_MUL+AMAP_BORDER);
 
    gr_pop_canvas();
    chg_unset_flg(AMAP_BUTTON_EV);
@@ -344,7 +344,7 @@ void fsmap_message_redraw(void)
    short x,y,w,dummy;
 
    gr_set_font(fsmap_actual.gc.font);  	// so we dont need this as another global, ick
-   gr_set_fcolor(0xFF);                   		// and someone keeps secretly reseting the font to ickiness
+   gr_set_fcolor(0);                   		// and someone keeps secretly reseting the font to ickiness
    ss_rect(AMAP_LFT(grd_bm.w),AMAP_BOT(grd_bm.h)+1+2,grd_bm.w-2,grd_bm.h-2);     // -2 to miss the border
    x=AMAP_LFT(grd_bm.w);
    y=AMAP_BOT(grd_bm.h)+1+2;
@@ -377,23 +377,15 @@ void fsmap_message_redraw(void)
 
 void fsmap_draw_map(void)
 {
-	FrameDesc	*f;
+   short w = res_bm_width(REF_IMG_bmTriLogoBack), h = res_bm_height(REF_IMG_bmTriLogoBack);
 //   short w,h;
 
 //   w=res_bm_width(REF_IMG_bmTriLogoBack);
 //   h=res_bm_height(REF_IMG_bmTriLogoBack);
    gr_push_canvas(&fsmap_actual);
-   gr_clear(0xff);
+   gr_clear(0);
 
-//KLC - changed to draw the background logo double size
-//   draw_res_bm(REF_IMG_bmTriLogoBack,(grd_bm.w-w)/2,(grd_bm.h-h)/2);
-   f = (FrameDesc *)RefLock(REF_IMG_bmTriLogoBack);
-   if (f == NULL)
-      critical_error(CRITERR_MEM|9);
-   f->bm.bits = (uchar *)(f+1);
-   gr_scale_bitmap(&f->bm, (grd_bm.w - (f->bm.w*2))/2, (grd_bm.h - (f->bm.h*2))/2,
-   							f->bm.w*2, f->bm.h*2);
-   RefUnlock(REF_IMG_bmTriLogoBack);
+   draw_res_bm(REF_IMG_bmTriLogoBack,(grd_bm.w-w)/2,(grd_bm.h-h)/2);
 
    amap_draw(oAMap(MFD_FULLSCR_MAP),0);
    gr_pop_canvas();
@@ -498,10 +490,10 @@ bool pend_check(void)
 
 #define hack_kb_callback(am,k) amap_kb_callback(am,k|KB_FLAG_DOWN)
 
-#define UP_ARROW_CODE  0xc8
-#define DOWN_ARROW_CODE  0xd0
-#define LEFT_ARROW_CODE  0xcb
-#define RIGHT_ARROW_CODE  0xcd
+#define UP_ARROW_CODE  0x7e
+#define DOWN_ARROW_CODE  0x7d
+#define LEFT_ARROW_CODE  0x7b
+#define RIGHT_ARROW_CODE  0x7c
 
 bool amap_scroll_handler(uiEvent* ev, LGRegion *, void* )
 {
@@ -515,10 +507,10 @@ bool amap_scroll_handler(uiEvent* ev, LGRegion *, void* )
       map_scroll_code=0;
       code=((uiRawKeyEvent*)ev)->scancode;
       switch(code) {
-         case UP_ARROW_CODE: map_scroll_code=AMAP_PAN_N; break;
-         case DOWN_ARROW_CODE: map_scroll_code=AMAP_PAN_S; break;
-         case LEFT_ARROW_CODE: map_scroll_code=AMAP_PAN_W; break;
-         case RIGHT_ARROW_CODE: map_scroll_code=AMAP_PAN_E; break;
+         case UP_ARROW_CODE: case 0x22: map_scroll_code=AMAP_PAN_N; break;
+         case DOWN_ARROW_CODE: case 0x28: map_scroll_code=AMAP_PAN_S; break;
+         case LEFT_ARROW_CODE: case 0x26: map_scroll_code=AMAP_PAN_W; break;
+         case RIGHT_ARROW_CODE: case 0x25: map_scroll_code=AMAP_PAN_E; break;
       }
       if(map_scroll_code==0) return FALSE;
    }
@@ -761,17 +753,8 @@ bool amap_kb_callback(curAMap *amptr, int code)
 //   char codewas;
    int exp=0xff; // will get zeroed in case default for codes we ignore
 
-/*KLC - we're just forgetting most of the key equivalents for now
+   pend_check();
 
-   if (code & KB_FLAG_DOWN)					//KLC - we'll process on key down.
-   {
-      codewas=map_scroll_code;
-      map_scroll_code=0;
-      if(pend_check()) return TRUE;
-      if(!(codewas==0)) return TRUE;
-   }
-*/
-   
    // If we're currently editing a message...
    
    if (cur_mapnote_ptr!=NULL)
@@ -828,17 +811,17 @@ bool amap_kb_callback(curAMap *amptr, int code)
    
    else
    {
-      char btn=-1, todo=AMAP_TOGGLE;
+      signed char btn=-1;
+      int todo=AMAP_TOGGLE;
       map_scroll_code=0;
       switch (code&(~KB_FLAG_DOWN))
       {
-//KLC      case KEY_PGUP:   case '[': if (!zoom_deal(amptr,BTN_ZOOMOUT)) exp=0; break;
-//KLC      case KEY_PGDN:   case ']': if (!zoom_deal(amptr,BTN_ZOOMIN))  exp=0; break;
-//KLC maybe put keyboard scrolling in later
-//KLC      case KEY_RIGHT:  case 'l': map_scroll_code=AMAP_PAN_E; break;
-//KLC      case KEY_LEFT:   case 'j': map_scroll_code=AMAP_PAN_W; break;
-//KLC      case KEY_UP:     case 'i': map_scroll_code=AMAP_PAN_N; break;
-//KLC      case KEY_DOWN:   case 'k': map_scroll_code=AMAP_PAN_S; break;
+      case KEY_PGUP:   case '[': if (!zoom_deal(amptr,BTN_ZOOMOUT)) exp=0; break;
+      case KEY_PGDN:   case ']': if (!zoom_deal(amptr,BTN_ZOOMIN))  exp=0; break;
+      case KEY_RIGHT:  case 'l': map_scroll_code=AMAP_PAN_E; break;
+      case KEY_LEFT:   case 'j': map_scroll_code=AMAP_PAN_W; break;
+      case KEY_UP:     case 'i': map_scroll_code=AMAP_PAN_N; break;
+      case KEY_DOWN:   case 'k': map_scroll_code=AMAP_PAN_S; break;
       case KEY_ESC:    case 'q': _new_mode=_last_mode; chg_set_flg(GL_CHG_LOOP); break;
 //KLC      case KEY_BS:      edit_mapnote(amptr); break;
       case KEY_BS:
@@ -848,21 +831,19 @@ bool amap_kb_callback(curAMap *amptr, int code)
             last_msg_ok=TRUE;
             chg_set_flg(AMAP_MESSAGE_EV|AMAP_MAP_EV);
             break;
-//KLC      case DO_FULLMSG:           btn=BTN_FULLMSG; break;  
-//KLC      case DO_RECENTER:          btn=BTN_RECENTER; todo=AMAP_UNSET; break;
-//KLC      case DO_SCAN:              btn=BTN_SCAN; break;
-//KLC      case DO_CRITTER:           btn=BTN_CRITTER; break;
-//KLC      case DO_SECUR:             btn=BTN_SECURE; break;
+      case DO_FULLMSG:           btn=BTN_FULLMSG; break;  
+      case DO_RECENTER:          btn=BTN_RECENTER; todo=AMAP_UNSET; break;
+      case DO_SCAN:              btn=BTN_SCAN; break;
+      case DO_CRITTER:           btn=BTN_CRITTER; break;
+      case DO_SECUR:             btn=BTN_SECURE; break;
       default:                   exp=0; break;
       }
-/* KLC - not used any more
       if (btn!=-1)
          if (!flags_deal(amptr,btn,todo)) exp=0;
       if(map_scroll_code!=0) {
          map_scrolltime=*tmd_ticks;
          s_bf(BTN_RECENTER,AMAP_SET);
       }
-*/
       if (exp)
       {
          chg_set_flg(AMAP_MAP_EV);

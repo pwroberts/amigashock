@@ -27,7 +27,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // Memory management and manipulation functions
 // for Cyberia
 #define __CYBMEM_SRC
-#include "shockdialogs.h"
 
 #include "cybmem.h"
 #include "tools.h"
@@ -37,9 +36,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "textmaps.h"
 #include "objcrit.h"
 #include "dynmem.h"
-#include "shock.h"
 #include "sideicon.h"
 #include "criterr.h"
+#include "preload.h"
 
 /*
 #include <memstat.h>
@@ -87,6 +86,10 @@ errtype free_dynamic_memory(int mask)
       side_icon_free_bitmaps();
    }
 
+   /* With plenty of memory, the pictures of creatures that are loaded stay for the next level. */
+   if (preload_everything())
+      mask &= ~(DYNMEM_FHANDLE_1 | DYNMEM_FHANDLE_3 | DYNMEM_FHANDLE_4);
+
    if (loadcount & mask & DYNMEM_FHANDLE_1)
    {
  	 ResCloseFile(hand_fnum);
@@ -109,15 +112,13 @@ errtype free_dynamic_memory(int mask)
 
 errtype load_dynamic_memory(int mask)
 {
-   FSSpec	fSpec;
-   extern short _new_mode;
+    extern short _new_mode;
 	
-  FSMakeFSSpec(gDataVref, gDataDirID, "texture.rsrc", &fSpec);
    if (_new_mode != -1)
    {
       if ((~loadcount) & mask & DYNMEM_TEXTURES)
       {
-         texture_fnum = ResOpenFile(&fSpec);
+         texture_fnum = ResOpenFile("texture.res");
          load_textures();
 
          if (texture_fnum < 0)
@@ -131,8 +132,7 @@ errtype load_dynamic_memory(int mask)
       
       if ((~loadcount) & mask & DYNMEM_FHANDLE_1)
       {
-  		FSMakeFSSpec(gDataVref, gDataDirID, "handart.rsrc", &fSpec);
-		hand_fnum = ResOpenFile(&fSpec);
+		hand_fnum = ResOpenFile("handart.res");
 		if (hand_fnum < 0)
 			critical_error(CRITERR_RES|3);
       }
@@ -141,8 +141,7 @@ errtype load_dynamic_memory(int mask)
       // digifx used to be FHANDLE_2
       if ((~loadcount) & mask & DYNMEM_FHANDLE_3)
       {
-  		FSMakeFSSpec(gDataVref, gDataDirID, "objart2.rsrc", &fSpec);
-		critter_fnum = ResOpenFile(&fSpec);
+		critter_fnum = ResOpenFile("objart2.res");
 		if (critter_fnum < 0)
 			critical_error(CRITERR_RES|8);
       }
@@ -150,8 +149,7 @@ errtype load_dynamic_memory(int mask)
       
       if ((~loadcount) & mask & DYNMEM_FHANDLE_4)
       {
-  		FSMakeFSSpec(gDataVref, gDataDirID, "objart3.rsrc", &fSpec);
-		critter_fnum2 = ResOpenFile(&fSpec);
+		critter_fnum2 = ResOpenFile("objart3.res");
 		if (critter_fnum2 < 0)
 			critical_error(CRITERR_RES|8);
       }

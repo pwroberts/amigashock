@@ -77,7 +77,7 @@ static Q       old_state[7],
 
 //	We need to link to c...
 //	=======================
-//extern "C" {
+extern "C" {
 // KLC no we don't
 
 
@@ -406,4 +406,4 @@ Q	x = X,
  
 
 
-//}       //End of Extern "C"...
+}       //End of Extern "C"...

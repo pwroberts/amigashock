@@ -200,7 +200,7 @@ void do_secret_fx(void)
          {
             secret_render_fx=REBORN_REND_SFX;
 		      fr_global_mod_flag(FR_SOLIDFR_SLDKEEP, FR_SOLIDFR_MASK|FR_SFX_MASK);
-            fr_solidfr_color=0xff;
+            fr_solidfr_color=0;
             dmg_percentage=0;
             regenerate_player();
          }
@@ -342,7 +342,6 @@ extern short mouse_attack_y;
 extern ulong next_fire_time;
 extern bool overload_beam;
 extern bool saveload_static;
-extern Boolean DoubleSize;
 
 byte beam_offset[NUM_BEAM_GUN]={-12,-8,-4};
 #define DRAW_BEAM_LINE(c1,c2,c3,c4) { \
@@ -483,19 +482,13 @@ void gamesys_render_effects(void)
    // draw the gamescreen border
    if (!full_game_3d)
    {
-      draw_hires_resource_bm(REF_IMG_bm3dBackground1,0,-2);
-      draw_hires_resource_bm(REF_IMG_bm3dBackground2,226,-1);
-      draw_hires_resource_bm(REF_IMG_bm3dBackground2,270,-1);
-      draw_hires_resource_bm(REF_IMG_bm3dBackground3,522,-2);
-      draw_hires_resource_bm(REF_IMG_bm3dBackground4,0,197);
-
-      // whoop whoop whoop!
-      // hack alert!  hack alert!
-      if (convert_use_mode == 3)
-      {
-         draw_hires_resource_bm(REF_IMG_bm3dBackground5,27,257);
-         draw_hires_resource_bm(REF_IMG_bm3dBackground6,415,257);
-      }
+      draw_hires_resource_bm(REF_IMG_bm3dBackground1,0,-1);
+      draw_hires_resource_bm(REF_IMG_bm3dBackground2,111,0);
+      draw_hires_resource_bm(REF_IMG_bm3dBackground2,133,0);
+      draw_hires_resource_bm(REF_IMG_bm3dBackground3,261,-1);
+      draw_hires_resource_bm(REF_IMG_bm3dBackground4,0,83);
+      draw_hires_resource_bm(REF_IMG_bm3dBackground5,15,107);
+      draw_hires_resource_bm(REF_IMG_bm3dBackground6,207,107);
    }
    else
       fullscreen_overlay();
@@ -529,7 +522,7 @@ void draw_single_static_line(uchar *line_base, int lx, int rx, int c_base)
          *cur_pix=0;
 #else
       if (our_seed&0x300)
-       { *cur_pix=c_base+(our_seed&0x7); our_seed+=(long)cur_pix; c_ror_by_5(our_seed); }
+       { *cur_pix=c_base+(our_seed&0x7); our_seed+=lx+0x10000; c_ror_by_5(our_seed); }
       else
        { *cur_pix=0; our_seed+=(our_seed * LC16_MULT) + LC16_ADD; }
 //       { *cur_pix=0; our_seed+=rand(); }
@@ -577,7 +570,7 @@ short vhold_shift = 0;
 // returns whether to send the bitmap out in the render
 bool gamesys_draw_func(void *fake_dest_canvas, void *fake_dest_bm, int x, int y, int flags)
 { 
-   extern hud_do_objs(short xtop, short ytop, short xwid, short ywid, bool rev);
+   extern void hud_do_objs(short xtop, short ytop, short xwid, short ywid, bool rev);
    grs_canvas *dest_canvas = (grs_canvas *)fake_dest_canvas;
    grs_bitmap *dest_bm = (grs_bitmap *)fake_dest_bm;
    uchar *orig_bits;
@@ -615,6 +608,8 @@ bool gamesys_draw_func(void *fake_dest_canvas, void *fake_dest_bm, int x, int y,
 					short vhs = vhold_shift;
 					if (convert_use_mode)
 						vhs = SCONV_Y(vhold_shift);
+					if (vhs > orig_h)		// this view can be lower than the one before
+						vhs = vhold_shift = 0;
 
 					// Draw top bitmap
 					dest_bm->bits += dest_bm->row * (orig_h - vhs);

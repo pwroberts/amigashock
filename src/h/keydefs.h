@@ -16,7 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
  
 */
-#define KEY_DEL		0x08
+#define KEY_DEL		0x7f
 #define KEY_BS			0x08
 #define KEY_TAB		0x09
 #define KEY_ENTER	0x0d
@@ -32,18 +32,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define KEY_PAUSE	0x1b
 #define KEY_SPACE	0x20
 
-#define KEY_F1			0x10			// •••Find out what these are
-#define KEY_F2			0x10
-#define KEY_F3			0x10
-#define KEY_F4			0x10
-#define KEY_F5			0x10
-#define KEY_F6			0x10
-#define KEY_F7			0x10
-#define KEY_F8			0x10
-#define KEY_F9			0x10
-#define KEY_F10		0x10
-#define KEY_F11		0x10
-#define KEY_F12		0x10
-#define KEY_F13		0x10
-#define KEY_F14		0x10
-#define KEY_F15		0x10
+/* Not characters; these only have to differ from everything else. */
+#define KEY_F1		0x81
+#define KEY_F2		0x82
+#define KEY_F3		0x83
+#define KEY_F4		0x84
+#define KEY_F5		0x85
+#define KEY_F6		0x86
+#define KEY_F7		0x87
+#define KEY_F8		0x88
+#define KEY_F9		0x89
+#define KEY_F10		0x8a
+#define KEY_F11		0x8b
+#define KEY_F12		0x8c

@@ -28,7 +28,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
 
 #include "ai.h"
 #include "combat.h"
@@ -440,6 +439,8 @@ void state_to_objloc(State *s, ObjLoc *l)
 ubyte old_head=0, old_pitch=0;
 short last_deltap=0, last_deltah=0;
                                  
+extern uchar mouse_jump;      // input.c
+
 errtype physics_run(void)
 {
    int i;
@@ -483,6 +484,12 @@ errtype physics_run(void)
          relax_axis(i);
       }
       player_struct.controls[i] = control;
+   }
+   if (physics_running && time_passes)
+   {
+      if (mouse_jump == 2)
+         physics_set_one_control(MOUSE_CONTROL_BANK,CONTROL_ZVEL,0);
+      mouse_jump = 0;
    }
    update=some_move;    // well, set one of them only once
    if (physics_running && time_passes)
@@ -1255,16 +1262,6 @@ typedef fix pt3d[3];
 #endif
 
 
-#pragma disable_message(202)
-bool FF_terrain( fix X, fix Y, fix Z, bool fast, void* TFF )  { return(TRUE); }
-bool FF_raycast (fix x, fix y, fix z, fix vec[3], fix range, fix where_hit[3], terrain_ff *tff) { return (TRUE);}
-#pragma disable_message(202)
-
-// ?????
-void Terrain(fix fix_x, fix fix_y, fix fix_z, fix rad)
-{
-}
-
 #ifdef OLD_TERR_FUNC
 extern fix tfunc_rad, tfunc_pt[3];
 extern fix tfunc_sum[3];
@@ -1303,6 +1300,16 @@ void full_3d_facelet_action(fix (*fleto)[3], int which) // fix (*norm)[3], int *
 
 ubyte param_matters[MAP_TYPES] = { 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, } ;
 #endif  // NOT_YET•••
+
+bool FF_terrain( fix X, fix Y, fix Z, bool fast, void* TFF )  { return(TRUE); }
+bool FF_raycast (fix x, fix y, fix z, fix vec[3], fix range, fix where_hit[3], terrain_ff *tff) { return (TRUE);}
+
+// Only for models that Shock doesn't use
+fix Terrain(fix fix_x, fix fix_y, int deriv)
+{
+   return(0);
+}
+
 
 errtype physics_init()
 {
@@ -1724,7 +1731,10 @@ void cit_awol_callback(physics_handle caller)
    if ((fix_int(s.X) > global_fullmap->x_size) || (s.X < 0) ||
        (fix_int(s.Y) > global_fullmap->y_size) || (s.Y < 0))
    {
-      if (caller != -1)
+      // Not the player: arriving on a level, they first come down where they were on the
+      // last one, which can be in the rock here, and get thrown off the map before being
+      // moved to the right place.
+      if (caller != -1 && physics_handle_to_id(caller) != PLAYER_OBJ)
       {
          ADD_DESTROYED_OBJECT(physics_handle_to_id(caller));
       }

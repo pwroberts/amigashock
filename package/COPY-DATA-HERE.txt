@@ -1,0 +1,7 @@
+Copy the data files of your own System Shock CD (PC version) into this drawer:
+
+1. all files of the CD's HD\DATA
+2. all files of the CD's CDROM\DATA, also over those that are there already
+
+The files FRN*, GER*, LO* and SV* of CDROM\DATA can stay out. So can CITALOG.RES and
+CITBARK.RES (62 MB), but then logs and messages show their text instead of being spoken.

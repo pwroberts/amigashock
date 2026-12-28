@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define __PLAYER_SRC
 #include <string.h>
 
+#include "loops.h"
 #include "objprop.h"
 #include "objwpn.h"
 #include "player.h"
@@ -216,39 +217,24 @@ pplr->weapons[6].subtype = 0;
    return OK;
 }
 
-/*
 // ---------------------------------------------------------
 // player_dead()
 //
 // called if game is over and you don't run a cutscene!!!
 //
 
-#define FADE_DOWN_TIME   300
 void player_dead(void)
 {
+   extern bool change_mode_func(ushort keycode, ulong context, void* data);
+   extern char secret_pending_hack;
    extern void mouse_unconstrain(void);
 
-//   ulong  dead_time = *tmd_ticks;
-//   extern void object_data_flush(void);
-
-//   palfx_fade_down();
-//   while (*tmd_ticks < (dead_time+FADE_DOWN_TIME)) ;
-//   gr_clear(0);
-
-#ifdef AUDIOLOGS
-   {
-      extern char secret_pending_hack;
-      secret_pending_hack = 0;
-   }
-#endif
-
+   secret_pending_hack = 0;
    mouse_unconstrain();
-
    change_mode_func(0,0,(void *)SETUP_LOOP);
-
-//   palfx_fade_up(FALSE);
 }
 
+/*
 errtype player_tele_to(int x, int y)
 {
    ObjLoc newloc;

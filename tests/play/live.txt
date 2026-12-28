@@ -1,0 +1,21 @@
+# For tools/live.py: walks, moves the mouse, and quits with Alt-X and Y.
+wait 6000
+shot l1
+down 4c
+wait 1500
+up 4c
+shot l2
+move 60 30
+wait 300
+shot l3
+right 200
+wait 300
+shot l4
+down 64
+key 32
+up 64
+wait 700
+shot l5
+key 15
+end
+memory

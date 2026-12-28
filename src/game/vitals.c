@@ -23,8 +23,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  * $Date: 1994/11/04 13:10:16 $
  *
  */
-
-#include <math.h>
  
 #include "player.h"
 #include "status.h"
@@ -72,8 +70,8 @@ void status_vitals_init()
    // Draw the innards
 //KLC - chg for new art   draw_res_bm(STATUS_RES_HEALTH_ID, STATUS_VITALS_X_BASE, STATUS_VITALS_Y_TOP);
 //KLC - chg for new art   draw_res_bm(STATUS_RES_ENERGY_ID, STATUS_VITALS_X_BASE, STATUS_VITALS_Y_BOTTOM);
-   draw_hires_resource_bm(STATUS_RES_HEALTH_ID, 372, 3);
-   draw_hires_resource_bm(STATUS_RES_ENERGY_ID, 372, 27);
+   draw_hires_resource_bm(STATUS_RES_HEALTH_ID, 186, 1);
+   draw_hires_resource_bm(STATUS_RES_ENERGY_ID, 186, 11);
    return;
 }
 

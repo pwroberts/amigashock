@@ -2502,7 +2502,6 @@ char *level_to_floor(int lev_num, char *buf)
    return(buf);
 }
 
-#define NUMBER_BUFSZ 3
 
 
 
@@ -2531,7 +2530,7 @@ ObjID panel_ref_unexpose(int mfdid, int func)
 void mfd_elevator_expose(MFD* mfd, ubyte control)
 {
    elev_data_type* elev_data = (elev_data_type*)&player_struct.mfd_func_data[MFD_ELEV_FUNC][0];
-   char buf[NUMBER_BUFSZ];
+   char buf[12];
    bool full = control & MFD_EXPOSE_FULL;
    if (control == 0) 
    {
@@ -2812,12 +2811,11 @@ void mfd_setup_keypad(char special)
    mfd_notify_func(MFD_KEYPAD_FUNC, MFD_INFO_SLOT, TRUE, MFD_ACTIVE, TRUE);
 }
 
-#define NUMBER_BUFSZ 3
 
 void mfd_keypad_expose(MFD* mfd, ubyte control)
 {
    keypad_data_type* keypad_data = (keypad_data_type*)&player_struct.mfd_func_data[MFD_KEYPAD_FUNC][0];
-   char buf[NUMBER_BUFSZ];
+   char buf[MAX_KEYPAD_DIGITS*2+1];
    bool full = control & MFD_EXPOSE_FULL;
    if (control == 0) 
    {

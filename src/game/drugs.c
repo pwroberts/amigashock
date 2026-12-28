@@ -33,6 +33,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "miscqvar.h"
 #include "prefs.h"
 
 #include "player.h"
@@ -378,8 +379,7 @@ void drug_lsd_wearoff()
 {
    // Return from palette shift
    gr_set_pal(0,256,ppall);
-//KLC   gamma_dealfunc(QUESTVAR_GET(GAMMACOR_QVAR));
-   gamma_dealfunc(gShockPrefs.doGamma);
+   gamma_dealfunc(QUESTVAR_GET(GAMMACOR_QVAR));
 
    return;
 }
@@ -792,7 +792,7 @@ DRUG Drugs[NUM_DRUGZ] = {
       },
    {
        10,
-       NULL,
+       0,
        &drug_medic_use,
        &drug_medic_effect,
        &drug_medic_wearoff},
@@ -808,14 +808,14 @@ DRUG Drugs[NUM_DRUGZ] = {
 
    {
        DRUG_DEFAULT_TIME/2,
-       NULL,
+       0,
        &drug_genius_use,
        &drug_genius_effect,
        &drug_genius_wearoff},
 
    {
        DRUG_DEFAULT_TIME,
-       NULL,
+       0,
        &drug_detox_use,
        &drug_detox_effect,
        &drug_detox_wearoff,

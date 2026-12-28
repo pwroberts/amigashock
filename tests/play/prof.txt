@@ -1,0 +1,10 @@
+# Where the time goes while turning in the full screen, for tools/profile.py.
+run 4
+down right
+run 2
+profile start
+time
+run 14
+time
+profile s
+quit

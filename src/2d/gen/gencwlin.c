@@ -33,7 +33,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "grlin.h"
 #include "plytyp.h"
 
-int gri_wire_poly_cline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+int gri_wire_poly_cline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
    int r;
    grs_vertex u0, u1;
@@ -50,7 +50,7 @@ int gri_wire_poly_cline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex
    return r;
 }
 
-int gri_wire_poly_line_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+int gri_wire_poly_line_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
    int r;
    grs_vertex u0, u1;

@@ -16,242 +16,119 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
  
 */
-//		ResLoad.c	Load resource from resfile
-//		Rex E. Bradford
-/*
-* $Header: n:/project/lib/src/res/rcs/resload.c 1.5 1994/06/16 11:07:44 rex Exp $
-* $Log: resload.c $
- * Revision 1.5  1994/06/16  11:07:44  rex
- * Took LRU list adding out of ResLoadResource()
- * 
- * Revision 1.4  1994/05/26  13:52:32  rex
- * Surrounded Malloc() for loading resource with setting of idBeingLoaded,
- * so installable pager can make use of this.
- * 
- * Revision 1.3  1994/04/19  16:40:28  rex
- * Added check for 0-size resource
- * 
- * Revision 1.2  1994/03/14  16:10:47  rex
- * Added id to spew in ResLoadResource()
- * 
- * Revision 1.1  1994/02/17  11:23:39  rex
- * Initial revision
- * 
-*/
-
-//#include <io.h>
+//		ResLoad.c	Load resource from resource file
+//		After the PC version by Rex E. Bradford (REX)
 
 #include "res.h"
 #include "res_.h"
 #include "lzw.h"
-//#include <_res.h>
-
-
-//-------------------------------
-//  Private Prototypes
-//-------------------------------
-void LoadCompressedResource(ResDesc *prd, Id id);
-
 
 //	-----------------------------------------------------------
 //
-//	ResLoadResource() loads a resource object, decompressing it if it is
-//		compressed.
+//	ResLoadResource() loads a resource, decompressing it if it is compressed.
+//	The caller must put it in the LRU chain or lock it.
 //
-//		id = resource id
-//	-----------------------------------------------------------
-//  For Mac version:  Call Resource Mgr call LoadResource.
+//	Returns: ptr to resource, or NULL if problem
 
 void *ResLoadResource(Id id)
 {
 	ResDesc *prd = RESDESC(id);
+	void *p;
 
-	//	If doesn't exit, forget it
+	if (prd->ptr != NULL)
+		return(prd->ptr);
 
-//	DBG(DSRC_RES_ChkIdRef, {if (!ResInUse(id)) return NULL;});
-//	DBG(DSRC_RES_ChkIdRef, {if (!ResCheckId(id)) return NULL;});
-
-//	Spew(DSRC_RES_Read, ("ResLoadResource: loading $%x\n", id));
-
-	//	Allocate memory, setting magic id so pager can tell who it is if need be.
-
-//	idBeingLoaded = id;
-//	prd->ptr = Malloc(prd->size);
-//	idBeingLoaded = ID_NULL;
-//	if (prd->ptr == NULL)
-//		return(NULL);
-
-	//	Tally memory allocated to resources
-
-//	DBG(DSRC_RES_Stat, {resStat.totMemAlloc += prd->size;});
-//	Spew(DSRC_RES_Stat, ("ResLoadResource: loading id: $%x, alloc %d, total now %d bytes\n",
-//		id, prd->size, resStat.totMemAlloc));
-
-	//	Add to cumulative stats
-
-//	CUMSTATS(id,numLoads);
-
-	//	Load from disk
-
-	if (prd->flags & RDF_LZW)
-	{
-		LoadCompressedResource(prd, id);
-	}
-	else
-	{
-		if (prd->hdl == nil)
-			prd->hdl = GetResource(resMacTypes[prd->type], id);
-		else if (*prd->hdl == nil)
-			LoadResource(prd->hdl);
-	}
-//	ResRetrieve(id, nil);
-
-	//	Tally stats
-
-//	DBG(DSRC_RES_Stat, {resStat.numLoaded++;});
-
-	//	Return handle
-
-	return(prd->hdl);
+	p = ResMalloc(ResSize(id));
+	if (p == NULL)
+		{
+		DebugStr("ResLoadResource: out of memory");
+		return(NULL);
+		}
+	if (!ResRetrieve(id, p))
+		{
+		DisposePtr((Ptr)p);
+		return(NULL);
+		}
+	prd->ptr = p;
+	return(p);
 }
 
 //	---------------------------------------------------------
-//  Load a compressed resource.  It's different enough for the Mac version to
-//  warrant its own function.
 //
-//  In order to keep prd->hdl as the resource handle (that is, the handle associated
-//  with the resource map), we have to be a little non-obvious.  First, we'll get
-//  the compressed data from the resource file.  Next we copy the compressed data
-//  into another handle of the same size.  Then we determine how large the expanded
-//  data will be, and set prd->hdl to that size.  Finally, we expand the data into
-//  prd->hdl.
-//	---------------------------------------------------------
-void LoadCompressedResource(ResDesc *prd, Id id)
-{
-	Handle		mirrorHdl;
-	Ptr			resPtr, expPtr;
-	long			exlen;
-	long			tableSize = 0;
-	ushort		numRefs;
-	
-	if (prd->hdl != NULL && *prd->hdl != NULL)	// If everything's still in
-		return;														// memory, there's no need to load.
-			
-	// Get the compressed resource from disk.
-	prd->hdl = GetResource(resMacTypes[prd->type], id);
-	if (prd->hdl == NULL)
-	{
-		DebugStr("LoadCompressedResource: Can't get compressed resource.\n");
-		return;
-	}
-	
-	// Copy the compressed info into the mirror handle.
-	exlen = GetHandleSize(prd->hdl);
-	mirrorHdl = NewHandle(exlen);
-	if (mirrorHdl == NULL)
-	{
-		DebugStr("LoadCompressedResource: Can't allocate mirror handle.\n");
-		return;
-	}
-	BlockMoveData(*prd->hdl, *mirrorHdl, exlen);
-
-	// Point to the beginning of the compressed data in the mirror handle.
-	HLock(mirrorHdl);
-	resPtr = *mirrorHdl;
-	
-	// Determine the expanded buffer size.
-	if (prd->flags & RDF_COMPOUND)
-	{
-		numRefs = *(short *)resPtr;
-		tableSize = REFTABLESIZE(numRefs);
-		resPtr += tableSize;
-	}
-	exlen = LzwExpandBuff2Null(resPtr, 0, 0);
-
-	// Set prd->hdl to the expanded buffer size.
-	SetHandleSize(prd->hdl, exlen + tableSize);
-	if (MemError())
-	{
-		DebugStr("LoadCompressedResource: Can't resize resource handle for expansion.\n");
-		return;
-	}
-	
-	// Point to the beginning of the expanded data handle.
-	HLock(prd->hdl);
-	expPtr = *(prd->hdl);
-	
-	// Expand-o-rama!  If a compound resource, copy the uncompressed refTable
-	// over first.
-	if (prd->flags & RDF_COMPOUND)
-	{
-		BlockMoveData(resPtr-tableSize, expPtr, tableSize);
-		expPtr += tableSize;
-	}
-	exlen = LzwExpandBuff2Buff(resPtr, expPtr, 0, 0);
-	if (exlen < 0)
-	{
-		DebugStr("LoadCompressedResource: Can't expand resource.\n");
-		return;
-	}
-	
-	HUnlock(prd->hdl);								// Unlock the buffers.
-	HUnlock(mirrorHdl);
-	DisposeHandle(mirrorHdl);						// Free the mirror buffer.
-}
-
-/*
-//	---------------------------------------------------------
-//
-//	ResRetrieve() retrieves a resource from disk.
-//
-//		id     = id of resource
-//		buffer = ptr to buffer to load into (must be big enough)
+//	ResRetrieve() reads a resource from disk into a buffer of ResSize() bytes.
 //
 //	Returns: TRUE if retrieved, FALSE if problem
 
 bool ResRetrieve(Id id, void *buffer)
 {
-	ResDesc *prd;
-//	int fd;
-//	uchar *p;
-//	long size;
-//	RefIndex numRefs;
+	ResDesc *prd = RESDESC(id);
+	const ResConverter *conv = ResGetConverter(prd->type);
+	RefTable *prt;
+	uchar *raw;
+	long tableSize = 0, fileOffset, i;
+	int fd = resFile[prd->filenum].fd;
+	bool ok = FALSE;
 
-	//	Check id and file number
+	if (fd < 0 || prd->offset <= RES_OFFSET_PENDING)
+		return FALSE;
 
-//	DBG(DSRC_RES_ChkIdRef, {if (!ResCheckId(id)) return FALSE;});
-	prd = RESDESC(id);
-//	fd = resFile[prd->filenum].fd;
-//	DBG(DSRC_RES_ChkIdRef, {if (fd < 0) { \
-//		Warning(("ResRetrieve: id $%x doesn't exist\n", id)); \
-//		return FALSE; \
-//		}});
-	
-	//	Seek to data, set up
+//	Items that get bigger can't be converted in place
 
-	lseek(fd, RES_OFFSET_DESC2REAL(prd->offset), SEEK_SET);
-	p = buffer;
-	size = prd->size;
+	raw = conv->extra ? (uchar *)ResMalloc(prd->size) : (uchar *)buffer;
+	if (raw == NULL)
+		return FALSE;
 
-	//	If compound, read in ref table
+//	If compound, read in ref table
 
 	if (prd->flags & RDF_COMPOUND)
 		{
-		read(fd, p, sizeof(short));
-		numRefs = *(short *)p;
-		p += sizeof(short);
-		read(fd, p, sizeof(long) * (numRefs + 1));
-		p += sizeof(long) * (numRefs + 1);
-      size -= REFTABLESIZE(numRefs);
+		if (!ResReadAt(fd, prd->offset, raw, sizeof(RefIndex)))
+			goto DONE;
+		tableSize = REFTABLESIZE(port_le16(raw));
+		if (tableSize > prd->size || !ResReadAt(fd, prd->offset, raw, tableSize))
+			goto DONE;
 		}
 
-	//	Read in data
+//	Read in data
 
 	if (prd->flags & RDF_LZW)
-		LzwExpandFd2Buff(fd, p, 0, 0);
-	else
-		read(fd, p, size);
+		{
+		if (lseek(fd, prd->offset + tableSize, SEEK_SET) < 0 ||
+			(prd->size > tableSize &&
+			LzwExpandFd2Buff(fd, raw + tableSize, 0, prd->size - tableSize) < prd->size - tableSize))
+			goto DONE;
+		}
+	else if (!ResReadAt(fd, prd->offset + tableSize, raw + tableSize, prd->size - tableSize))
+		goto DONE;
 
-	return TRUE;
+//	Convert it
+
+	if (!(prd->flags & RDF_COMPOUND))
+		{
+		if (conv->func)
+			conv->func((uchar *)buffer, raw, prd->size, conv->extra);
+		}
+	else
+		{
+		prt = (RefTable *)buffer;
+		if (raw != (uchar *)buffer)
+			LG_memcpy(buffer, raw, tableSize);
+		ResConvertRefTable(prt, conv->extra);
+		if (conv->func)
+			for (i = 0; i < prt->numRefs; i++)
+				{
+				fileOffset = prt->offset[i] - i * conv->extra;
+				if (RefSize(prt, i) > conv->extra)
+					conv->func(REFPTR(prt, i), raw + fileOffset, RefSize(prt, i) - conv->extra,
+						(i + 1) * conv->extra);
+				}
+		}
+	ok = TRUE;
+
+DONE:
+	if (!ok)
+		DebugStr("ResRetrieve: error reading resource");
+	if (raw != (uchar *)buffer)
+		DisposePtr((Ptr)raw);
+	return ok;
 }
-*/

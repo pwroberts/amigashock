@@ -47,22 +47,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 extern Q	*utility_pointer[MAX_OBJ];
 
 
-//	Pelvis...
-//	---------
-typedef struct {
-
-fix	mass,
-	size,
-	hardness,
-	pep,
-	gravity,
-	height;
-
-int     cyber_space;
-
-} Pelvis;
-
-
 //	Here we go...
 //	=============
 #define HARD_FAC 6
@@ -194,7 +178,7 @@ Q	FF,			//Silly, no?
 
         int on = physics_handle_to_object_number( ph );
 
-        if( I[on][30] == PELVIS ) pelvis_set_control( on, FF, TT, SS, LL, JJ, C );
+        if( on > -1 && I[on][30] == PELVIS ) pelvis_set_control( on, FF, TT, SS, LL, JJ, C );
 
 }
 

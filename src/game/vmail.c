@@ -24,8 +24,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  */
 
-#include "shock.h"
-#include "movieplay.h"
 
 //KLC #include <screen.h>
 #include "vmail.h"
@@ -80,36 +78,8 @@ errtype play_vmail(byte vmail_no)
 	time_passes = FALSE;
 	game_paused = TRUE;
 	
-	// Play the appropriate V-Mail.
-	{
-		uchar savep[768];
-		FSSpec	fSpec;
-		
-   		gr_get_pal(0, 256, savep);
-		switch (vmail_no)
-		{
-			case 0:		// shield
-				FSMakeFSSpec(gCDDataVref, gCDDataDirID, "Shields On", &fSpec);
-				break;
-			case 1:		// grove
-				FSMakeFSSpec(gCDDataVref, gCDDataDirID, "Jettison Pod", &fSpec);
-				break;
-			case 2:		// bridge
-				FSMakeFSSpec(gCDDataVref, gCDDataDirID, "Detach", &fSpec);
-				break;
-			case 3:		// laser1
-				FSMakeFSSpec(gCDDataVref, gCDDataDirID, "Laser Malfunction", &fSpec);
-				break;
-			case 4:		// status
-				FSMakeFSSpec(gCDDataVref, gCDDataDirID, "Citadel Status", &fSpec);
-				break;
-			case 5:		// explode1
-				FSMakeFSSpec(gCDDataVref, gCDDataDirID, "Auto-destruct", &fSpec);
-				break;
-		}
-		PlayVMail(&fSpec, 120, 90);
-   		gr_set_pal(0, 256, savep);
-	}
+	/* Playing the video from vidmail.res needs the PC's animation library, which isn't
+	   in the source. The message goes on without it. */
 	
 	uiFlush();
 	

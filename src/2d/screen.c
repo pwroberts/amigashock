@@ -68,7 +68,7 @@ grs_screen *gr_alloc_screen (short w, short h)
         and video ram for the screen itself. */
   if ((p=(uchar *)NewPtr (sizeof (*s)+2*sizeof (*c))) == NULL)	// was gr_malloc
      goto bailout2;
-  if ((b = valloc (w, h)) == (uchar *)-1)      
+  if ((b = gr_valloc (w, h)) == (uchar *)-1)      
   	goto bailout1;
 
   /* set up bitmap. */
@@ -95,7 +95,7 @@ bailout2:
 /* free memory for screen and its related data structures. */
 void gr_free_screen (grs_screen *s)
 {
-	vfree (s->bm.bits);
+	gr_vfree (s->bm.bits);
 	if (s->c->ytab)
   	DisposePtr ((Ptr) s->c->ytab);	// was gr_free
   if ((s->c+1)->ytab)

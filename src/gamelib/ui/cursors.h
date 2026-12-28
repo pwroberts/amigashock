@@ -68,9 +68,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "mouse.h" 
 #include "error.h"
 
+struct _ui_slab;
+
 // Defines
 
 
+struct _cursor;
 typedef void (*CursorDrawFunc)(int cmd, LGRegion* r, struct _cursor* c, LGPoint pos);
 //  A cursor drawfunc executes the command specified by cmd to draw and undraw cursor
 //  c at point pos.  R is the region in which c was found. 

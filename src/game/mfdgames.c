@@ -93,8 +93,6 @@ extern bool full_game_3d;
 
 static int games_time_diff;
 
-void Rect_gr_box(LGRect *r);
-void Rect_gr_rect(LGRect *r);
 
 #define STRING(x) get_temp_string(REF_STR_ ## x)
 
@@ -1157,7 +1155,6 @@ void games_expose_bots(MFD *m, uchar)
    uiEvent fake_event;
    int i,j;
 #ifdef SVGA_SUPPORT
-   extern char convert_use_mode;
 #endif
       
    for(; games_time_diff>=PONG_CYCLE; games_time_diff-=PONG_CYCLE) {

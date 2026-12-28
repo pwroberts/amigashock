@@ -60,10 +60,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define GL_CHG_3       (ML_CHG_BASE<<2)
 #define GL_CHG_LOOP    (ML_CHG_BASE<<3)
 
-void mainloop(int argc, char *argv[]);
+void mainloop_once(void);
 void loopmode_switch(short *cmode);
 errtype static_change_copy();
 void loopmode_exit(short loopmode);
+void loopmode_enter(short loopmode);
 
 #ifdef __MAINLOOP_SRC
 frc *_current_fr_context;

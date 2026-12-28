@@ -316,13 +316,13 @@ typedef struct g3s_point {
 extern fix scrw,scrh;
 extern fix biasx,biasy;
 
-extern ubyte   g3d_light_type;
-extern fix     g3d_amb_light,g3d_diff_light,g3d_spec_light;
-extern fix     g3d_ldotv,g3d_sdotl,g3d_sdotv,g3d_flash;
-extern ubyte   *g3d_light_tab;
-extern g3s_vector g3d_light_src,g3d_light_trans;
-extern g3s_vector g3d_light_src,g3d_light_trans;
-extern g3s_vector g3d_view_vec,g3d_light_vec;
+// the variables of the 3d library have a leading underscore in globalv.c
+extern char    _g3d_light_type;
+extern fix     _g3d_amb_light,_g3d_diff_light,_g3d_spec_light;
+extern fix     _g3d_ldotv,_g3d_sdotl,_g3d_sdotv,_g3d_flash;
+extern longptr _g3d_light_tab;
+extern g3s_vector _g3d_light_src,_g3d_light_trans;
+extern g3s_vector _g3d_view_vec,_g3d_light_vec;
 
 
 typedef struct g3s_codes {byte or,and;} g3s_codes;
@@ -723,6 +723,9 @@ int g3_light_lmap_tile(g3s_phandle upperleft,g3s_vector *u_vec,g3s_vector *v_vec
 // MLA #pragma aux g3_light_lmap_tile "*" parm [eax] [ebx] [ecx] [edx] [esi] [edi] value [eax] modify [eax ebx ecx edx esi edi];
 
 void g3_interpret_object(ubyte *object_ptr,...);
+
+// turn an object from a PC resource into this machine's byte order. the resource system does this on loading.
+bool g3_convert_object(uchar *object, long size);
 extern void g3_set_tmaps_linear(void);
 extern void g3_reset_tmaps(void);
 

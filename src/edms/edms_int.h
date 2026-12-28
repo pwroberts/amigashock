@@ -44,9 +44,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "fixpp.h"
 
 
-// Physics handle typedef
+// The game is C, so everything here has C names. This has the functions and structs
+// that the game sees too.
 // ======================
-#include "physhand.h"
+#include "edms.h"
+
+extern "C" {
 
 
 //	Actual object types...
@@ -67,7 +70,6 @@ extern Q	END;
 
 //	Max and Minima...
 //	=================
-#define MAX_OBJ 96
 //#define DOF_MAX 96
 #define DOF_MAX 40
 #define EDMS_DATA_SIZE 100
@@ -106,98 +108,23 @@ typedef Q (*EDMS_Argblock_Pointer)[DOF][DOF_DERIVS];
 
 //	General functions...
 //	--------------------
-typedef struct
-{
-   fix		playfield_size;
-   int		min_physics_handle;
-   void	( *collision_callback )( physics_handle caller, physics_handle victim, int badness,
-                                  					long DATA1, long DATA2, fix location[3] ),
-			( *autodestruct_callback )( physics_handle caller ),
-			( *awol_callback )( physics_handle caller ),
-			( *snooz_callback )( physics_handle caller );
-
-   void	*argblock_pointer;
-
-} EDMS_data;
-
-//	Structs...
-//	==========
-typedef struct
-{
-	fix X, Y, Z, alpha, beta, gamma;
-	fix X_dot, Y_dot, Z_dot, alpha_dot, beta_dot, gamma_dot;
-} State;
-
-
-//	Stuff that used to be in physhand.h....
-//	=======================================
-typedef int object_number;
-
-#define physics_handle_to_object_number(ph) (ph2on[ph])
-#define object_number_to_physics_handle(on) (on2ph[on])
-
-//#ifdef __cplusplus
-//extern "C"
-//{
-//#endif
-void           EDMS_init_handles( void );
-physics_handle EDMS_bind_object_number( object_number on );
-void           EDMS_remap_object_number( object_number old, object_number nu );
-physics_handle EDMS_get_free_ph( void );
-void           EDMS_release_object( physics_handle ph );
-//#ifdef __cplusplus
-//}
-//#endif
-
-
-
 //	Terrain
 //	=======
 Q	terrain( Q X, Q Y, int deriv );			               	//This calls Terrain()
 void	indoor_terrain( Q X, Q Y, Q Z, Q R, physics_handle ph );     //Indoor for Citadel, FBO, etc...
 
-//extern "C" {
+extern "C" {
 
 fix	Terrain( fix X, fix Y, int deriv );			        						//This is provided by the user...
 void	Indoor_Terrain( fix X, fix Y, fix Z, fix R, physics_handle ph ); 	//As is this...
 
-//	Here's the actual indoor guy we ask for...
-//	------------------------------------------
-typedef struct {		         				//Filled by user when
-fix	cx,cy,cz;					         	//Indoor_Terrain is
-fix	fx,fy,fz;						         //called...
-fix	wx,wy,wz;
-} TerrainData;
 extern TerrainData terrain_info;		 		//Struct name EDMS expects...
 
 
-// Freefall terrain data structures...
-// -----------------------------------
-typedef struct
-{
-	fix   g_height,								//The ground...
-		    g_dx,
-		    g_dy,
-		    g_dz,
-		
-		    w_x,									//Any walls...
-		    w_y,
-		    w_z;
-	
-	fix	terrain_information;			//Squishiness, friction, et cetera...
-	
-	long	DATA1,								//For terrain return information...
-			DATA2;
-	
-	fix   my_size;                   				//Only needed for "fast" terrain calls
-	
-	physics_handle	caller;				//Who's responsible...
-	
-} terrain_ff;
 bool FF_terrain( fix X, fix Y, fix Z, bool fast, terrain_ff* TFF );   //From Freefall...
 bool FF_raycast (fix x, fix y, fix z, fix vec[3], fix range, fix where_hit[3], terrain_ff *tff);
 
-//}
+}
 bool ff_terrain( Q X, Q Y, Q Z, bool fast, terrain_ff* TFF );         //For the refined...
 bool ff_raycast (Q x, Q y, Q z, Q vec[3], Q range, Q where_hit[3], terrain_ff* FFT);
 
@@ -272,4 +199,6 @@ void		field_point_X( int ),
 //	=======
 
 #include "externs.h"
+}
+
 #endif // __EDMS_INT_H

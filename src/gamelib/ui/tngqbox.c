@@ -19,7 +19,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //#include <fcntl.h>
 //#include <io.h>
 #include <ctype.h>
-#include <math.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -223,6 +222,15 @@ bool quickbox_fix_text_changed(QuickboxSlot *qbs)
    return TRUE;
 }
 
+static int int_pow(int base, int n)
+{
+   int p = 1;
+
+   for (; n > 0; n--)
+      p *= base;
+   return p;
+}
+
 bool quickbox_uint_text_changed(QuickboxSlot *qbs)
 {
    char *convstring;
@@ -265,14 +273,14 @@ bool quickbox_uint_text_changed(QuickboxSlot *qbs)
          //Spew(DSRC_UI_Quickbox, ("i = %d  convstring[i] = %c(%d)\n",i,convstring[i],convstring[i]));
          if ((convstring[i] - '0') < cap)
          {
-            newval = pow(base,strlen(convstring)-1-i) * (convstring[i] - '0');
+            newval = int_pow(base,strlen(convstring)-1-i) * (convstring[i] - '0');
             atoival += newval;
             //Spew(DSRC_UI_Quickbox, ("%d^%d * (%d) = %d * %d = %d\n",
             //   base,strlen(convstring)-1-i,convstring[i]-'0',pow(base,strlen(convstring) - 1 - i),convstring[i]-'0',newval));
          }
          else if ((base == 16) && (convstring[i] >= 'A'))
          {
-            newval = pow(16,strlen(convstring)-1-i) * (convstring[i] - 'A' + 10);
+            newval = int_pow(16,strlen(convstring)-1-i) * (convstring[i] - 'A' + 10);
             atoival += newval;
             //Spew(DSRC_UI_Quickbox, ("hex: 16^%d * (%d) = %d * %d = %d\n",
             //   strlen(convstring)-1-i,convstring[i]-'A'+10,pow(16,strlen(convstring)-1-i),convstring[i]-'A'+10,newval));
@@ -353,14 +361,14 @@ bool tng_quickbox_text_changed(void *ui_data, void *user_data)
                //Spew(DSRC_UI_Quickbox, ("i = %d  convstring[i] = %c(%d)\n",i,convstring[i],convstring[i]));
                if ((convstring[i] - '0') < cap)
                {
-                  newval = pow(base,strlen(convstring)-1-i) * (convstring[i] - '0');
+                  newval = int_pow(base,strlen(convstring)-1-i) * (convstring[i] - '0');
                   atoival += newval;
                   //Spew(DSRC_UI_Quickbox, ("%d^%d * (%d) = %d * %d = %d\n",
                   //   base,strlen(convstring)-1-i,convstring[i]-'0',pow(base,strlen(convstring) - 1 - i),convstring[i]-'0',newval));
                }
                else if ((base == 16) && (convstring[i] >= 'A'))
                {
-                  newval = pow(16,strlen(convstring)-1-i) * (convstring[i] - 'A' + 10);
+                  newval = int_pow(16,strlen(convstring)-1-i) * (convstring[i] - 'A' + 10);
                   atoival += newval;
                   //Spew(DSRC_UI_Quickbox, ("hex: 16^%d * (%d) = %d * %d = %d\n",
                   //   strlen(convstring)-1-i,convstring[i]-'A'+10,pow(16,strlen(convstring)-1-i),convstring[i]-'A'+10,newval));

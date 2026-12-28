@@ -27,7 +27,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //	========================
 
 
-#include <iostream.h>
 //#include <conio.h>
 #include "edms_int.h"				//This is the object type library. It is universal.
 #include "edms_vt.h"
@@ -126,7 +125,6 @@ Q       head_delta[3],
 Q	bob_arg = 0;
 
 
-#pragma require_prototypes off
 
 
 //	Here are the internal degrees of freedom:
@@ -464,7 +462,7 @@ Q   Head_tau_beta =  -.1*i_object[0]*sin_beta*(  head_kappa[2] - head_delta[2] )
 		i_object[8] = i_object[9] = 0;
 	 }
 
-	object17 = i_object[28]*( 1 + 1.2*(i_object[16] == 0) );		// 3 is 2
+	object17 = i_object[28]*( 1 + (i_object[16] == 0 ? Q(1.2) : Q(0)) );		// 3 is 2
 
 //	Angular play (citadel) ...
 //	==========================
@@ -780,7 +778,11 @@ const Q         pi_by_two = 1.5707;                                             
                                                              
 //		Crouching (overpowers jumping )...
 //		----------------------------------
-		if ( crouch > 0 ) I[pelvis][7] = .20*crouch*I[pelvis][1];
+		if ( crouch > 0 ) {
+Q		bend;
+			bend.val = fix_make(crouch,0) / 5;			//.20*crouch
+			I[pelvis][7] = bend*I[pelvis][1];
+		}
 
 //	Wake up...
 //	==========
@@ -920,7 +922,11 @@ extern void	null_function( int );
 //      -----------
 //extern "C" {
 
-void    EDMS_lean_o_meter( physics_handle ph, fix& lean, fix& crouch ) {
+extern "C" void EDMS_lean_o_meter( physics_handle ph, fix *lean_out, fix *crouch_out ) {
+
+fix&    lean = *lean_out;
+fix&    crouch = *crouch_out;
+
 
         
         lean = crouch = 0;
@@ -933,7 +939,7 @@ int             on = ph2on[ph];
 
 //              Are you a pelvis...
 //              -------------------
-                if ( I[on][30] == PELVIS ) {
+                if ( on > -1 && I[on][30] == PELVIS ) {
 
                         lean = S[on][5][0].to_fix();
                         crouch = I[on][0].to_fix() - 3*V_floor[2].to_fix();
@@ -944,7 +950,6 @@ int             on = ph2on[ph];
 
 }
 
-#pragma require_prototypes on
 
 
 //}

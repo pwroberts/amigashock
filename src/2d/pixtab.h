@@ -36,9 +36,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 /* fill type functions living in the table -- wrappers around gr_set_upixel */
 
-extern void gri_pixel_ns (long color, long fill_parm, int x, int y);
-extern void gri_pixel_clut (long color, long fill_parm, int x, int y);
-extern void gri_pixel_xor (long color, long fill_parm, int x, int y);
-extern void gri_pixel_blend (long color, long fill_parm, int x, int y);
+extern void gri_pixel_ns (long color, longptr fill_parm, int x, int y);
+extern void gri_pixel_clut (long color, longptr fill_parm, int x, int y);
+extern void gri_pixel_xor (long color, longptr fill_parm, int x, int y);
+extern void gri_pixel_blend (long color, longptr fill_parm, int x, int y);
 
 #endif

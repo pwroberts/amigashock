@@ -93,11 +93,7 @@ typedef struct _hotkey_link
    int next;
 } hotkey_link;
 
-#ifdef __HOTKEY_SRC
-Hashtable hotkey_table;
-#else
 extern Hashtable hotkey_table;
-#endif
 
 // Prototypes
 

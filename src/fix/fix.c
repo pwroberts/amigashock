@@ -90,7 +90,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #include <stdlib.h>
-#include <fixmath.h>
 //#include <stdio.h>
 //#include <lg.h>
 #include "fix.h"
@@ -427,6 +426,12 @@ fixang fix_asin (fix x)
 	// lookup with the high byte, interpolate with the low
 	// We shift basex around to make it continuous; see trigtab.h
 
+	// The numbers from fix_atan2 can be out of range, as fix_pyth_dist isn't exact.
+	if (x > FIX_UNIT)
+		x = FIX_UNIT;
+	else if (x < -FIX_UNIT)
+		x = -FIX_UNIT;
+
 	basex = ((x >> 2) >> 8) + 0x40;
 	fracx = (x >> 2) & 0xff;
 
@@ -450,6 +455,12 @@ fixang fix_acos (fix x)
 	fixang asin_answer;
 
 	// acos(x) = PI/2 - asin(x)
+
+	// The numbers from fix_atan2 can be out of range, as fix_pyth_dist isn't exact.
+	if (x > FIX_UNIT)
+		x = FIX_UNIT;
+	else if (x < -FIX_UNIT)
+		x = -FIX_UNIT;
 
 	basex = ((x >> 2) >> 8) + 0x40;
 	fracx = (x >> 2) & 0xff;

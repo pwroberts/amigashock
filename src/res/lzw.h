@@ -70,7 +70,7 @@ void LzwFreeBuffer();								// free alloced buffer if any
   #define LZW_TABLE_SIZE 5021
 #endif
 
-#define LZW_FD_READ_BUFF_SIZE 512
+#define LZW_FD_READ_BUFF_SIZE 4096
 #define LZW_FD_WRITE_BUFF_SIZE 512
 #define LZW_DECODE_STACK_SIZE 4000
 
@@ -89,25 +89,25 @@ typedef enum {BEGIN,END} LzwCtrl;	// LzwCtrl's used to start/stop lzw
 //	The Ginzo compression knife
 
 long LzwCompress(
-	void (*f_SrcCtrl)(long srcLoc, LzwCtrl ctrl),	// func to control source
+	void (*f_SrcCtrl)(longptr srcLoc, LzwCtrl ctrl),	// func to control source
 	uchar (*f_SrcGet)(),						// func to get bytes from source
-	long srcLoc,								// source "location" (ptr, FILE *, etc.)
+	longptr srcLoc,								// source "location" (ptr, FILE *, etc.)
 	long srcSize,								// size of source in bytes
-	void (*f_DestCtrl)(long destLoc, LzwCtrl ctrl),	// func to control dest
+	void (*f_DestCtrl)(longptr destLoc, LzwCtrl ctrl),	// func to control dest
 	void (*f_DestPut)(uchar byte),		// func to put bytes to dest
-	long destLoc,								// dest "location" (ptr, FILE *, etc.)
+	longptr destLoc,								// dest "location" (ptr, FILE *, etc.)
 	long destSizeMax							// max size of dest (or LZW_MAXSIZE)
 	);
 
 //	And its expansion counterpart, both for $19.95 while supplies last
 
 long LzwExpand(
-	void (*f_SrcCtrl)(long srcLoc, LzwCtrl ctrl),	// func to control source
+	void (*f_SrcCtrl)(longptr srcLoc, LzwCtrl ctrl),	// func to control source
 	uchar (*f_SrcGet)(),						// func to get bytes from source
-	long srcLoc,								// source "location" (ptr, FILE *, etc.)
-	void (*f_DestCtrl)(long destLoc, LzwCtrl ctrl),	// func to control dest
+	longptr srcLoc,								// source "location" (ptr, FILE *, etc.)
+	void (*f_DestCtrl)(longptr destLoc, LzwCtrl ctrl),	// func to control dest
 	void (*f_DestPut)(uchar byte),		// func to put bytes to dest
-	long destLoc,								// dest "location" (ptr, FILE *, etc.)
+	longptr destLoc,								// dest "location" (ptr, FILE *, etc.)
 	long destSkip,								// # dest bytes to skip over (or 0)
 	long destSize								// # dest bytes to capture (if 0, all)
 	);
@@ -206,14 +206,14 @@ long LzwExpand(
 
 //	These macros are used to help implement the compression macros
 
-#define LzwBuffSrcC(psrc,srcSize) LzwBuffSrcCtrl, LzwBuffSrcGet, (long) psrc, srcSize
-#define LzwFdSrcC(fdSrc,srcSize) LzwFdSrcCtrl, LzwFdSrcGet, (long) fdSrc, srcSize
-#define LzwFpSrcC(fpSrc,srcSize) LzwFpSrcCtrl, LzwFpSrcGet, (long) fpSrc, srcSize
+#define LzwBuffSrcC(psrc,srcSize) LzwBuffSrcCtrl, LzwBuffSrcGet, (longptr) (psrc), srcSize
+#define LzwFdSrcC(fdSrc,srcSize) LzwFdSrcCtrl, LzwFdSrcGet, (longptr) (fdSrc), srcSize
+#define LzwFpSrcC(fpSrc,srcSize) LzwFpSrcCtrl, LzwFpSrcGet, (longptr) (fpSrc), srcSize
 
-#define LzwBuffDestC(pdest,destSizeMax) LzwBuffDestCtrl, LzwBuffDestPut, (long) pdest, destSizeMax
-#define LzwFdDestC(fdDest) LzwFdDestCtrl, LzwFdDestPut, (long) fdDest, LZW_MAXSIZE
-#define LzwFpDestC(fpDest) LzwFpDestCtrl, LzwFpDestPut, (long) fpDest, LZW_MAXSIZE
-#define LzwNullDestC() LzwNullDestCtrl, LzwNullDestPut, NULL, LZW_MAXSIZE
+#define LzwBuffDestC(pdest,destSizeMax) LzwBuffDestCtrl, LzwBuffDestPut, (longptr) (pdest), destSizeMax
+#define LzwFdDestC(fdDest) LzwFdDestCtrl, LzwFdDestPut, (longptr) (fdDest), LZW_MAXSIZE
+#define LzwFpDestC(fpDest) LzwFpDestCtrl, LzwFpDestPut, (longptr) (fpDest), LZW_MAXSIZE
+#define LzwNullDestC() LzwNullDestCtrl, LzwNullDestPut, 0, LZW_MAXSIZE
 
 
 //	Macros which implement all the varied expansionn forms, using the
@@ -306,37 +306,37 @@ long LzwExpand(
 
 //	These macros are used to help implement the expansion macros
 
-#define LzwBuffSrcE(psrc) LzwBuffSrcCtrl, LzwBuffSrcGet, (long) psrc
-#define LzwFdSrcE(fdSrc) LzwFdSrcCtrl, LzwFdSrcGet, (long) fdSrc
-#define LzwFpSrcE(fpSrc) LzwFpSrcCtrl, LzwFpSrcGet, (long) fpSrc
+#define LzwBuffSrcE(psrc) LzwBuffSrcCtrl, LzwBuffSrcGet, (longptr) (psrc)
+#define LzwFdSrcE(fdSrc) LzwFdSrcCtrl, LzwFdSrcGet, (longptr) (fdSrc)
+#define LzwFpSrcE(fpSrc) LzwFpSrcCtrl, LzwFpSrcGet, (longptr) (fpSrc)
 
 #define LzwBuffDestE(pdest, destSkip, destSize) \
-	LzwBuffDestCtrl, LzwBuffDestPut, (long) pdest, destSkip, destSize
+	LzwBuffDestCtrl, LzwBuffDestPut, (longptr) (pdest), destSkip, destSize
 #define LzwFdDestE(fdDest, destSkip, destSize) \
-	LzwFdDestCtrl, LzwFdDestPut, (long) fdDest, destSkip, destSize
+	LzwFdDestCtrl, LzwFdDestPut, (longptr) (fdDest), destSkip, destSize
 #define LzwFpDestE(fpDest, destSkip, destSize) \
-	LzwFpDestCtrl, LzwFpDestPut, (long) fpDest, destSkip, destSize
+	LzwFpDestCtrl, LzwFpDestPut, (longptr) (fpDest), destSkip, destSize
 #define LzwNullDestE(destSkip, destSize) \
-	LzwNullDestCtrl, LzwNullDestPut, NULL, destSkip, destSize
+	LzwNullDestCtrl, LzwNullDestPut, 0, destSkip, destSize
 
 //	Prototypes of standard sources
 
-void LzwBuffSrcCtrl(long srcLoc, LzwCtrl ctrl);
+void LzwBuffSrcCtrl(longptr srcLoc, LzwCtrl ctrl);
 uchar LzwBuffSrcGet();
-void LzwFdSrcCtrl(long srcLoc, LzwCtrl ctrl);
+void LzwFdSrcCtrl(longptr srcLoc, LzwCtrl ctrl);
 uchar LzwFdSrcGet();
-void LzwFpSrcCtrl(long srcLoc, LzwCtrl ctrl);
+void LzwFpSrcCtrl(longptr srcLoc, LzwCtrl ctrl);
 uchar LzwFpSrcGet();
 
 //	Prototypes of standard destinations
 
-void LzwBuffDestCtrl(long destLoc, LzwCtrl ctrl);
+void LzwBuffDestCtrl(longptr destLoc, LzwCtrl ctrl);
 void LzwBuffDestPut(uchar byte);
-void LzwFdDestCtrl(long destLoc, LzwCtrl ctrl);
+void LzwFdDestCtrl(longptr destLoc, LzwCtrl ctrl);
 void LzwFdDestPut(uchar byte);
-void LzwFpDestCtrl(long destLoc, LzwCtrl ctrl);
+void LzwFpDestCtrl(longptr destLoc, LzwCtrl ctrl);
 void LzwFpDestPut(uchar byte);
-void LzwNullDestCtrl(long destLoc, LzwCtrl ctrl);
+void LzwNullDestCtrl(longptr destLoc, LzwCtrl ctrl);
 void LzwNullDestPut(uchar byte);
 
 #endif

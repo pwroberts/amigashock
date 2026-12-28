@@ -28,12 +28,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 #include <stdio.h>
 
-#include "shock.h"
-#include "initmac.h"
-#include "shockdialogs.h"
-#include "shockbitmap.h"
-#include "movieplay.h"
 
+#include "setup.h"
 #include "criterr.h"
 #include "cybmem.h"
 #include "cybrnd.h"
@@ -71,260 +67,147 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "frcamera.h"
 #include "faketime.h"
 #include "dynmem.h"
+#include "splash.h"
+#include "colors.h"
+#include "pcdata.h"
+#include "prefs.h"
+#include "shock.h"
+#include "memdev.h"
+#include "vox.h"
+#include "splshpal.h"
 
-/*•••
-#define AIL_SOUND
-#include "tminit.h"
-#include "mlimbs.h"
-#include "fault.h"
-#include "dbg.h"
-#include "config.h"
-#include "memstat.h"
-#include "lgprntf.h"
+#define RSD_CACHE_SIZE      (128 * 1024L)		// for sprites that have been unpacked
+#define RSD_CACHE_THRESHOLD (5 * 1024 * 1024L)
 
-#include "anim.h"
-#include "dpaths.h"
-#include "setup.h"
-#include "cutscene.h"
-#include "bugtrak.h"
-#include "btfunc.h"
-#include "ai.h"
+#define SPLASH_RES_FILE "splash.res"
+#define SPLASH_PAL_FILE "splshpal.res"
+#define SPLASH_TIME     (CIT_CYCLE * 3)
+#define MIN_SPLASH_TIME CIT_CYCLE
 
-// TOTALLY TEMPORARY
-#include "textmaps.h"
-
-#include "obj3d.h"   // for 3d base
-#include "citmat.h"  // for materials base
-#include "version.h"	// for system shock version number
-
-#ifdef STARTUP_MEMSTATS
-#include "mprintf.h"
-#endif
-
-#include "wsample.h"
-
-#define CFG_LEVEL_VAR "LEVEL"
-#define CFG_DEBUG_VAR "mono_debug"
-#define CFG_NOFAULT_VAR "fault_off"
-#define CFG_MEMCHECK_VAR  "mem_check"
-#define CFG_BUGTRAK_VAR	"bugtrak"
-#define CFG_BUGTRAK_RECORD_VAR "bugtrak_record"
-#define CFG_ARCHIVE_VAR "archive"
-#define CFG_SELFRUN_VAR "selfrun"
-#define CFG_NORUN_VAR  "norun"
-#define CFG_HEAPCHECK_VAR "heap_checking"
-#define CFG_EDMS_SANITY_VAR "edms_sanity"
-#define CFG_OPTION_CURSOR_VAR "option_cursor_check"
-#define CFG_SERIAL_SECRET "serial_mprint"
-*/
-#define ORIGIN_DISPLAY_TIME  (60*3)
-#define LG_DISPLAY_TIME      (60*3)
-#define TITLE_DISPLAY_TIME   (60*3)
-#define MIN_WAIT_TIME        (60)
-
-void DrawSplashScreen(short id, Boolean fadeIn);
-void PreloadGameResources(void);
 errtype init_gamesys();
 errtype free_gamesys(void);
 errtype init_load_resources();
 errtype init_3d_objects();
 errtype obj_3d_shutdown();
-void init_popups();
-bool pause_for_input(ulong wait_time);
-Handle shock_alloc_ipal();		// KLC - Mac style
-
-extern void rendedit_process_tilemap(FullMap* fmap, LGRect* r, bool newMap);
-extern void mac_get_pal (int start, int n, uchar *pal_data);
-
 errtype init_pal_fx();
-/*•••
-errtype init_kb();
-errtype init_debug();
-void byebyemessage(void);
-
-extern void load_weapons_data(void);
-extern errtype setup_init(void);
-extern bool toggle_heap_check(short keycode, ulong context, void *data);
-*/
-
-extern errtype sanity_check_obj_props();
-errtype amap_init(void);
-//•••extern long old_ticks;
-
+errtype load_da_palette();
 errtype object_data_load(void);
-/*••
-int   global_timer_id;
+void PreloadGameResources(void);
+void shock_alloc_ipal(void);
+void shock_free_ipal(void);
+
+extern void init_popups();
+extern void init_animlist();
+extern void view360_init(void);
+extern void status_vitals_start(void);
+extern void rendedit_process_tilemap(FullMap* fmap, LGRect* r, bool newMap);
+extern errtype amap_init(void);
+extern errtype load_da_palette();
+extern void finish_pal_effect(byte id);
+extern byte palfx_start_fade_up(uchar *new_pal);
 extern int mlimbs_peril;
-*/
+extern char which_lang;
+
 bool init_done = FALSE;
 bool clear_player_data = TRUE;
 bool objdata_loaded = FALSE;
 grs_screen  *cit_screen;
-/*
-extern void (*enter_modes[])(void);
 
-extern int KeyGetch(void);
-extern void start_intro_sound(void);
-extern void start_setup_sound(void);
-extern void end_intro_sound(void);
-extern void end_setup_sound(void);
-
-extern void init_watchpoints(void);
-*/
-extern void status_vitals_start(void);
-extern void status_vitals_end(void);
-
-uchar real_archive_fn[64];
-/*
-#define SPLASH_RES_FILE "splash.rsrc"
-#ifndef EDITOR
-#define MIN_SPLASH_TIME  1000
-#else
-#define MIN_SPLASH_TIME  0
-#endif
-*/
-MemStack temp_memstack;
-#define TEMP_STACK_SIZE (16 * 1024)
-
-bool pause_for_input(ulong wait_time)
-{
-	Boolean	gotInput = FALSE;
-	while (!gotInput && ((ulong)TickCount() < wait_time))
-	{
-		long		theKeys[4];
-#ifdef __MWERKS__
-		GetKeys((UInt32 *)theKeys);
-#else
-		GetKeys(theKeys);
-#endif
-		for (int i = 0; i < 4; i++)
-			if (theKeys[i] != 0)
-				gotInput = TRUE;
-		
-		if (Button())
-			gotInput = TRUE;
-	}
-	
-	// return if we got input
-	return(gotInput);
-}
-
-extern char which_lang;
 int mfdart_res_file;
-//#ifdef DEMO
-//uchar *mfdart_files[] = { "mfdart.rsrc", "mfdart.rsrc", "mfdart.rsrc" };
-//#else
-//uchar *mfdart_files[] = { "mfdart.rsrc", "mfdfrn.rsrc", "mfdger.rsrc" };
-//#endif
-
-/* MLA - don't need these
-extern void *CitMalloc(int n);
-extern void CitFree(void *p);
-*/
+const char *const mfdart_files[] = { "mfdart.res", "mfdfrn.res", "mfdger.res" };
 
 #define PALETTE_SIZE 768
 uchar ppall[PALETTE_SIZE];
 
-//•••
-#define DO_FADES
-//•••
+static int splash_file;
 
-//-------------------------------------------------
+//  Wait this long, or for a key or a button.  Returns whether there was one.
+static bool pause_for_input(long until)
+{
+	bool got_input = FALSE;
+	mouse_event me;
+
+	while (!got_input && *tmd_ticks < until)
+	{
+		if (kb_next().code != KBC_NONE)
+			got_input = TRUE;
+		if (mouse_next(&me) == OK && (me.type & (MOUSE_LDOWN|MOUSE_RDOWN)))
+			got_input = TRUE;
+	}
+	return(got_input);
+}
+
+//  Draw a splash screen in its own palette.
+static void DrawSplashScreen(Ref ref)
+{
+	uchar pal[PALETTE_SIZE];
+	FrameDesc *f;
+	int file;
+
+	if (splash_file < 0)
+		return;
+	memset(pal, 0, sizeof(pal));
+	gr_set_pal(0, 256, pal);
+	gr_clear(0);
+	draw_raw_res_bm_extract(ref, 0, 0);
+	// The PC's pictures come with a palette each; the one in its own file is Origin's.
+	f = (FrameDesc *)RefLock(ref);
+	if (f != NULL && f->pallOff != 0)
+	{
+		memcpy(pal, (uchar *)ResGet(REFID(ref)) + f->pallOff + 4, sizeof(pal));
+		RefUnlock(ref);
+	}
+	else
+	{
+		if (f != NULL)
+			RefUnlock(ref);
+		file = ResOpenFile(SPLASH_PAL_FILE);
+		if (file < 0)
+			return;
+		ResExtract(RES_splashPalette, pal);
+		ResCloseFile(file);
+	}
+	if (pal_fx_on)
+		finish_pal_effect(palfx_start_fade_up(pal));
+	else
+		gr_set_pal(0, 256, pal);
+	platform_show();
+}
+
 //  Initialize everything!
-//-------------------------------------------------
 void init_all(void)
 {
-/*
-   char buf[256];
-   char norun[1];
-   extern char savegame_dir[50];
-   extern Datapath savegame_dpath; */
-	ulong		pause_time;
+	long		pause_time;
 	int		i;
 	bool		speed_splash = FALSE;
-/*
 
-   bool        dofault = TRUE;
-	int dummy_count;
-   int   data[1];
-   int   cnt;
-   extern void init_config(int argc,char* argv[]);
-   extern errtype terrain_palette_popup(void);
-   extern uchar cam_mode;
-*/
-   extern void view360_init(void);
-   extern uchar *restemp_buffer;
-   extern int restemp_buffer_size;
+	start_mem = platform_memory();
+	if (start_mem < MINIMUM_GAME_THRESHOLD)
+		critical_error(CRITERR_MEM|1);
 
-   start_mem = slorkatron_memory_check();
-   if (start_mem < MINIMUM_GAME_THRESHOLD)
-      critical_error(CRITERR_MEM|1);
+	// Use our own buffer for LZW, and for rsd unpacking too....this might be fill'd with danger
+	LzwSetBuffer((void *)big_buffer, BIG_BUFFER_SIZE);
+	gr_set_unpack_buf(big_buffer);
+	if (start_mem >= RSD_CACHE_THRESHOLD)
+		gr_set_rsd8_cache((uchar *)NewPtr(RSD_CACHE_SIZE), RSD_CACHE_SIZE);
 
-   ResInit();
-//•••Where are these defined?
-//   restemp_buffer = ALTERNATE_BUFFER;
-//   restemp_buffer_size = ALTERNATE_BUFFER_SIZE;
+	rnd_init();
+	init_strings();
 
-/*
-   init_early_dpaths();
-   init_config(argc,argv);
-   if (config_get_raw(CFG_NORUN_VAR,norun,1))
-   {
-      if (norun[0]=='1')
-         critical_error(CRITERR_EXEC|1);
-   }
-*/
-//   Spew(DSRC_SYSTEM_Memory, ("initial memory: %d\n",start_mem));
-/* 
-   dofault = !config_get_raw(CFG_NOFAULT_VAR,NULL,0);
-   DBG(DSRC_SYSTEM_FaultDisable,{ dofault = FALSE;});
-   if (dofault)
-      ex_startup(EXM_ALL);
-*/
-//   KLC - this is done in uiInit() [in UI:EVENT.C]   kb_startup(NULL);
-//   kb_set_state(0x54,KBA_SIGNAL);
+	gr_set_memory_screen(shock_screen, SCREEN_W);
+	gr_init();
+	gr_set_mode(GRM_320x200x8, TRUE);
+	cit_screen = gr_alloc_screen(grd_cap->w, grd_cap->h);
+	gr_set_screen(cit_screen);
 
-   // Use our own buffer for LZW
-   LzwSetBuffer((void *)big_buffer, BIG_BUFFER_SIZE);
+	// set up low detail=clut lit always.
+	gr_set_per_detail_level_param(3,4,16*FIX_UNIT,GR_LOW_PER_DETAIL);
 
-   // use it for rsd unpacking too....this might be fill'd with danger
-   gr_set_unpack_buf(big_buffer);
-
-   // set up temporary memory stuff
-   temp_memstack.baseptr = big_buffer + sizeof(big_buffer) - TEMP_STACK_SIZE;
-   temp_memstack.sz = TEMP_STACK_SIZE;
-   MemStackInit(&temp_memstack);
-   TempMemInit(&temp_memstack);
-
-   // initialize random seeds
-   rnd_init();
-
-   // initialize strings
-   init_strings();
-// KLC - not in Mac version
-// Initialize the Animation system
-//   AnimInit();
-
-   gr_init();
-//   gr_set_malloc(CitMalloc);		MLA - Don't need these
-//   gr_set_free(CitFree);
-   gr_set_mode(GRM_640x480x8, TRUE);
-   cit_screen = gr_alloc_screen(grd_cap->w, grd_cap->h);
-   gr_set_screen(cit_screen);
-   
-   // set up low detail=clut lit always.
-   gr_set_per_detail_level_param(3,4,16*FIX_UNIT,GR_LOW_PER_DETAIL);
-
-	// Initialize low-level keyboard and mouse input.  KLC - taken out of uiInit.
 	mouse_init(grd_cap->w,grd_cap->h);
 	kb_init(NULL);
 
-	// Initialize map
 	map_init();
-
 	physics_init();
-//	 KLC - done in InitMac.c.
-//   atexit(free_all);
 
 	init_load_resources();
 	init_3d_objects();
@@ -337,180 +220,73 @@ void init_all(void)
 
 	// Initialize the main game screen
 	region_begin_sequence();
-
-	snd_startup();
 	snd_start_digital();
 	music_init();
-	digifx_init();
+	if (digifx_init() != OK)
+		sfx_on = FALSE;
 
 	// Initialize the palette effects (for fades and color cycling)
 	palfx_init();
-	
-	// Initialize animation callbacks
-	{
-		extern void init_animlist();
-		init_animlist();
-	}
-
-	// Play the Origin intro movie.
-	{
-		FSSpec	fSpec;
-
-		FSMakeFSSpec(gDataVref, gDataDirID, "Origin", &fSpec);
-		PlayStartupMovie(&fSpec, 0, 0);
-	}
-
-#ifdef DO_FADES
-	if (pal_fx_on)
-	{
-		uchar 	savep[768];
-		
-		mac_get_pal(0, 256, savep);
-		gr_set_pal(0, 256, savep);
-		palfx_fade_down();
-	}
-#endif
+	init_animlist();
 
 	screen_init();
 	fullscreen_init();
-   amap_init();
-	init_side_icon_popups();	// KLC - new call.
-	
-	init_input();						// KLC - moved here, after uiInit (in screen_init)
-	
-	uiHideMouse(NULL);			// KLC - added to hide mouse cursor
+	amap_init();
+	setup_init();
+	init_side_icon_popups();
+	init_input();						// after uiInit (in screen_init)
+	uiHideMouse(NULL);
+	view360_init();
 
-   view360_init();
-//KLC - no longer needed   olh_init();
-
-	// Put up splash screen for US!
+	// Put up splash screens
 	uiFlush();
-	DrawSplashScreen(9002, TRUE);
-	
-	// Set the wait time for our screen
-	pause_time = TickCount();
-	if (!speed_splash)
-		pause_time += LG_DISPLAY_TIME;
-	else
-		pause_time += MIN_WAIT_TIME;
+	splash_file = shock_fast_start ? -1 : ResOpenFile(SPLASH_RES_FILE);
+	DrawSplashScreen(REF_IMG_bmOriginSplash);
+	if (splash_file >= 0)
+	{
+		pause_for_input(*tmd_ticks + SPLASH_TIME);
+		if (pal_fx_on)
+			palfx_fade_down();
+	}
+	DrawSplashScreen(REF_IMG_bmLGSplash);
+	pause_time = *tmd_ticks + SPLASH_TIME;
 
-   status_vitals_start();
-
-   for (i=0; i<NUM_LOADED_TEXTURES; i++)
-      loved_textures[i] = i;
-
-   gamerend_init();
-
-   init_hack_cameras();
-
+	status_vitals_start();
+	for (i=0; i<NUM_LOADED_TEXTURES; i++)
+		loved_textures[i] = i;
+	gamerend_init();
+	init_hack_cameras();
 	region_end_sequence(FALSE);
 	Init_Lighting();
 
-   // set default difficulty levels for player
-   for (i=0; i<4; i++)
-      player_struct.difficulty[i] = 2;
+	// set default difficulty levels for player
+	for (i=0; i<4; i++)
+		player_struct.difficulty[i] = 2;
 
-// KLC - no config stuff for Mac version
-//	 if (!config_get_value(CFG_ARCHIVE_VAR, CONFIG_STRING_TYPE, &real_archive_fn, &dummy_count))
-//	BlockMove(ARCHIVE_FNAME, real_archive_fn, 20);
+	// Start out game with high peril, to sound cool...
+	mlimbs_peril = 95;
 
-//KLC   init_kb();
-//KLC   DbgInstallGetch(KeyGetch);
-
-   // Start out game with high peril, to sound cool...
-   mlimbs_peril = 95;
-
-	// LG splash screen wait
-	if(pause_for_input(pause_time))
-		speed_splash = TRUE;
-
-#ifdef DO_FADES
-	if (pal_fx_on)
-		palfx_fade_down();
-#endif
-
-	init_pal_fx();
-
-	// Put up title screen
+	if (splash_file >= 0)
+	{
+		speed_splash = pause_for_input(pause_time);
+		if (pal_fx_on)
+			palfx_fade_down();
+	}
 	uiFlush();
-	DrawSplashScreen(9003, TRUE);
+	DrawSplashScreen(REF_IMG_bmSystemShockTitle);
+	pause_time = *tmd_ticks + (speed_splash ? MIN_SPLASH_TIME : SPLASH_TIME);
 
-	// Preload and lock resources that are used often in the game.
 	PreloadGameResources();
-	
-	// set the wait time for system shock title screen
-	pause_time = TickCount();
-	if (!speed_splash)
-		pause_time += TITLE_DISPLAY_TIME;
-	else
-		pause_time += MIN_WAIT_TIME;
-
-   if ((_current_loop != SETUP_LOOP) && (_current_loop != CUTSCENE_LOOP))
-   {
-
-//••••• for now      object_data_load();
-      
-//•••      gr_clear(0xFF);
-//•••      gr_set_pal(0, 256, ppall);
-   }
-
-   // perhaps shouldnt do this if we are going to go into editor...
-   // fade down for last time
-   if (_current_loop != EDIT_LOOP)
-   {
-	   pause_for_input(pause_time);
-//•••	   if (pal_fx_on)
-//•••	      palfx_fade_down();
-   }
-
+	if (splash_file >= 0)
+	{
+		pause_for_input(pause_time);
+		if (pal_fx_on)
+			palfx_fade_down();
+		ResCloseFile(splash_file);
+	}
+	init_pal_fx();
 	uiFlush();
 	init_done = TRUE;
-}
-
-//-----------------------------------------------------------
-//  Draw a splash screen in its associated color table.
-//-----------------------------------------------------------
-void DrawSplashScreen(short id, Boolean fadeIn)
-{
-	byte  				pal_id;
-	uchar 			savep[768];
-	grs_bitmap	bits;
-	CTabHandle		ctab;
-	extern void finish_pal_effect(byte id);
-	extern byte palfx_start_fade_up(uchar *new_pal);
-
-	// First, clear the screen and load in the color table for this picture.
-	
-	gr_clear(0xFF);
-	ctab = GetCTable(id);														// Get the pict's CLUT
-	if (ctab)
-	{
-		BlockMove((**(ctab)).ctTable, (**(gMainColorHand)).ctTable, 256 * sizeof(ColorSpec));
-		SetEntries(0, 255, (**(gMainColorHand)).ctTable);
-		ResetCTSeed();
-		DisposCTable(ctab);
-		
-#ifdef DO_FADES
-		if (fadeIn)																	// Get it in a form for palette fade
-		{
-			mac_get_pal(0, 256, savep);
-			gr_set_pal(0, 256, savep);
-		}
-#endif
-		LoadPictShockBitmap(&gMainOffScreen, id);
-			
-#ifdef DO_FADES
-		if (fadeIn)
-			pal_id = palfx_start_fade_up(savep);
-#endif
-		gr_init_bm(&bits, (uchar *)gMainOffScreen.Address, BMT_FLAT8, 0, 640, 480);
-		gr_bitmap(&bits, 0, 0);
-		
-#ifdef DO_FADES
-		if (fadeIn)
-			finish_pal_effect(pal_id);
-#endif
-	}
 }
 
 void PreloadGameResources(void)
@@ -572,7 +348,6 @@ errtype object_data_load(void)
 //   }
 //   mprintf("Hey we have %d memory avail before object data load\n", data.free.sizeTot);
 
-//KLC - Mac cursor showing at this time   begin_wait();
 
 	// Initialize DOS (Doofy Object System)
 	ObjsInit();
@@ -613,38 +388,11 @@ errtype object_data_load(void)
    return(OK);
 }
 
-#ifdef DUMMY	///•••• 
 
-errtype init_kb()
-{
-   // Keyboard frobbing
-   if (config_get_raw(CHAINING_VAR,NULL,0))
-      kb_set_flags(kb_get_flags()|KBF_CHAIN);
-   kb_set_state(0x16,KBA_REPEAT);
-   kb_set_state(0x17,KBA_REPEAT);
-   kb_set_state(0x18,KBA_REPEAT);
-   kb_set_state(0x1A,KBA_REPEAT);
-   kb_set_state(0x1B,KBA_REPEAT);
-   kb_set_state(0x24,KBA_REPEAT);
-   kb_set_state(0x25,KBA_REPEAT);
-   kb_set_state(0x26,KBA_REPEAT);
-   kb_set_state(0x09,KBA_REPEAT);
-   kb_set_state(0x33,KBA_REPEAT);
-   kb_set_state(0x32,KBA_REPEAT);
-   kb_set_state(0x34,KBA_REPEAT);
-   return(OK);
-}
-
-#endif 	// •••• DUMMY
-
-errtype load_da_palette();
 errtype load_da_palette()
 {
-	int 		pal_file;
-	FSSpec	fSpec;
-	
-	FSMakeFSSpec(gCDDataVref, gCDDataDirID, "gamepal.rsrc", &fSpec);
-	pal_file = ResOpenFile(&fSpec);
+	int pal_file = ResOpenFile("gamepal.res");
+
 	if (pal_file < 0)
 		critical_error(CRITERR_RES|4);
 	ResExtract(RES_gamePalette, ppall);
@@ -656,11 +404,10 @@ errtype load_da_palette()
 errtype init_pal_fx()
 {
 	int i;
-	Handle	ipalHdl;
 	
 	i=1;
 	
-	gr_clear(0xFF);
+	gr_clear(0);
 	
 	// Initialize the palette
 	load_da_palette();
@@ -670,7 +417,7 @@ errtype init_pal_fx()
 	
 	// alloc ipal after the above - since we free ipal earlier
 	// prevents fragmenting a bit
-	ipalHdl = shock_alloc_ipal();
+	shock_alloc_ipal();
 	
 	for (i=0; i<16; i++)
 		gr_init_tluc8_spoly_table(i,fix_make(0,0xe000),fix_make(0,0x8000),
@@ -722,28 +469,26 @@ errtype init_pal_fx()
    }
 }
 
-   HUnlock(ipalHdl);      	// reclaim the memory, fight the power
-   ReleaseResource(ipalHdl);
-   grd_ipal = NULL;     		// hack hack hack
-
+   shock_free_ipal();
  //  Spew(DSRC_EDITOR_Screen, ("Loaded the palette...\n"));
    return(OK);
 }
 
-Handle shock_alloc_ipal()
+// The inverse palette, which is only needed for making translucency tables.
+void shock_alloc_ipal(void)
 {
-	Handle temp;
-	
-	temp = GetResource('ipal',1000);
-	if (!temp)
-		return(NULL);
-	
-	HLockHi(temp);
-	grd_ipal = (uchar *) *temp;
-	
-	return(temp);
+	size_t size;
+
+	if (grd_ipal == NULL)
+		grd_ipal = pc_file("ipal.dat", &size);
 }
 
+void shock_free_ipal(void)
+{
+	if (grd_ipal != NULL)
+		DisposePtr((Ptr)grd_ipal);
+	grd_ipal = NULL;
+}
 
 errtype init_gamesys()
 {
@@ -760,7 +505,7 @@ errtype init_gamesys()
 
 errtype free_gamesys(void)
 {
-   extern game_sched_free(void);
+   extern void game_sched_free(void);
    game_sched_free();
 
    return(OK);
@@ -787,113 +532,18 @@ errtype obj_3d_shutdown()
 
 errtype init_load_resources()
 {
-	FSSpec	fSpec;
-	
-	// Open the screen resource stuff  
-	FSMakeFSSpec(gDataVref, gDataDirID, "gamescr.rsrc", &fSpec);
-	if (ResOpenFile(&fSpec) < 0)
+	// The screen art, the 3d objects and their materials
+	if (ResOpenFile("gamescr.res") < 0)
 		critical_error(CRITERR_RES|1);
-	
-	// Open the appropriate mfd art file
-	FSMakeFSSpec(gDataVref, gDataDirID, "mfdart.rsrc", &fSpec);
-	if ((mfdart_res_file=ResOpenFile(&fSpec)) < 0) 
+	if ((mfdart_res_file=ResOpenFile(mfdart_files[which_lang])) < 0)
 		critical_error(CRITERR_RES|2);
-	
-	// Open the 3d objects
-	FSMakeFSSpec(gDataVref, gDataDirID, "obj3d.rsrc", &fSpec);
-	if (ResOpenFile(&fSpec) < 0)
+	if (ResOpenFile("obj3d.res") < 0)
 		critical_error(CRITERR_RES|9);
-	
-	// Open the Citadel materials file
-	FSMakeFSSpec(gDataVref, gDataDirID, "citmat.rsrc", &fSpec);
-	if (ResOpenFile(&fSpec) < 0)
+	if (ResOpenFile("citmat.res") < 0)
 		critical_error(CRITERR_RES|9);
-	
-	// Open the Digital sound FX file
-	FSMakeFSSpec(gDataVref, gDataDirID, "digifx.rsrc", &fSpec);
-	if (ResOpenFile(&fSpec) < 0)
-		critical_error(CRITERR_RES|9);
-	
+
+	// Without sound effects the game goes on silently.
+	if (ResOpenFile("digifx.res") < 0)
+		sfx_on = FALSE;
 	return(OK);
 }
-
-#ifdef DUMMY //••• later
-
-errtype init_debug()
-{
-   errtype retval = OK;
-   return(retval);
-}
-
-errtype init_editor_gadgets()
-{
-   return(OK);
-}
-
-void free_all(void)
-{
-   extern void shutdown_config(void);
-   extern bool cit_success;
-   extern void map_free(void);
-   extern void music_free(void);
-   extern void free_dpaths(void);
-   extern view360_shutdown(void);
-
-   _MARK_("free_all");
-
-   Spew(DSRC_TESTING_Test6, ("shutdown - 1\n"));
-   tm_close();
-   tm_remove_process(global_timer_id);
-   Spew(DSRC_TESTING_Test6, ("shutdown - 2\n"));
-   game_fr_shutdown();
-   cutscene_free();
-   map_free();
-   music_free();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 3\n"));
-   player_shutdown();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 4\n"));
-   if (cit_success)
-      free_dynamic_memory(DYNMEM_ALL);
-   Spew(DSRC_TESTING_Test6, ("shutdown - 5\n"));
-   mlimbs_shutdown();      // should shutdown music here too...?
-
-   snd_shutdown();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 6\n"));
-   obj_3d_shutdown();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 7\n"));
-   object_data_flush();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 8\n"));
-   fr_shutdown();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 9\n"));
-   screen_shutdown();
-   view360_shutdown();
-   status_vitals_end();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 10\n"));
-   shutdown_input();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 11\n"));
-   palette_shutdown();
-//   free_dpaths();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 12\n"));
-   shutdown_config();
-   Spew(DSRC_TESTING_Test6, ("shutdown - 13\n"));
-
-   Spew(DSRC_TESTING_Test6, ("shutdown - final\n"));
-
-   _MARK_("free_all done");
-}
-
-// when you need those arms around you, you wont find my arms around you
-// im going im going im going im gone
-void byebyemessage(void)
-{
-   extern bool cit_success;
-   if (cit_success)
-#ifdef DEMO
-	   lg_printf("Thanks for playing the System Shock CD Demo %s.\n",SYSTEM_SHOCK_VERSION);
-#else
-	   lg_printf("Thanks for playing System Shock %s.\n",SYSTEM_SHOCK_VERSION);
-#endif
-   else
-      lg_printf("Our system has been shocked!!!\b But rememeber to Salt The Fries\n");
-}
-#endif //••• DUMMY

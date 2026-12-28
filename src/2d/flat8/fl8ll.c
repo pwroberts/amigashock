@@ -38,6 +38,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "cnvdat.h"
 #include "2ddiv.h"
 #include "fl8tmapdv.h"
+#include "span.h"
 
 int gri_lit_lin_umap_loop(grs_tmap_loop_info *tli);
 
@@ -65,18 +66,6 @@ uchar	*l_l_ltab;
 
 
 // PPC specific optimized routines
-extern "C"
-{
-int Handle_Lit_Lin_Loop_PPC(fix u, fix v, fix du, fix dv, fix dx,
-														grs_tmap_loop_info *tli, uchar *start_pdest, uchar *t_bits, long gr_row,
-														fix i, fix di, uchar *g_ltab, uchar	t_wlog, ulong	t_mask);
-															
-int Handle_TLit_Lin_Loop2_PPC(fix u, fix v, fix du, fix dv, fix dx,
-															grs_tmap_loop_info *tli, uchar *start_pdest, uchar *t_bits, long gr_row,
-															fix i, fix di, uchar *g_ltab, uchar	t_wlog, ulong	t_mask);
-}
-/*
-
 int Handle_Lit_Lin_Loop_C(fix u, fix v, fix du, fix dv, fix dx,
 														grs_tmap_loop_info *tli, uchar *start_pdest, uchar *t_bits, long gr_row,
 														fix i, fix di, uchar *g_ltab, uchar	t_wlog, ulong	t_mask)
@@ -89,15 +78,15 @@ int Handle_Lit_Lin_Loop_C(fix u, fix v, fix du, fix dv, fix dx,
    do {
       if ((x = fix_ceil(tli->right.x)-fix_ceil(tli->left.x)) > 0) 
        {         
-         x = fix_div(fix_make(1,0)<<8,dx);
+         x = fix_inverse(fix_make(1,0)<<8,dx);
          di=fix_mul_asm_safe_light(di,x);
 				 x>>=8;
-         du=fix_mul_asm_safe(du,x);
-         dv=fix_mul_asm_safe(dv,x);
+         du=fix_mul_to0(du,x);
+         dv=fix_mul_to0(dv,x);
 
          x =fix_ceil(tli->left.x)-tli->left.x;
-         u+=fix_mul(du,x);
-         v+=fix_mul(dv,x);
+         u+=fix_mul_to0(du,x);
+         v+=fix_mul_to0(dv,x);
          i+=fix_mul(di,x);
          
 	 		   // copy out tli-> stuff into locals
@@ -106,11 +95,8 @@ int Handle_Lit_Lin_Loop_C(fix u, fix v, fix du, fix dv, fix dx,
 				 p_dest = start_pdest + t_xl;
 				 x = t_xr - t_xl;
 
-	       for (; x>0; x--) 
-	        {
-           *(p_dest++) = g_ltab[t_bits[((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask]+fix_light(i)];		
-           u+=du; v+=dv; i+=di;
-	        }
+	       if (x>0)
+	          FL8_SPAN(fl8_span_row, u, v, i, x, du, dv, di, t_bits, g_ltab, p_dest, 0, t_wlog, t_mask);
       } else if (x<0) return TRUE; // punt this tmap 
       
       u=(tli->left.u+=tli->left.du);
@@ -151,14 +137,14 @@ int Handle_TLit_Lin_Loop2_C(fix u, fix v, fix du, fix dv, fix dx,
        {
          x =fix_ceil(lx)-lx;
          
-         k = fix_div(fix_make(1,0)<<8,dx);
+         k = fix_inverse(fix_make(1,0)<<8,dx);
          di=fix_mul_asm_safe_light(di,k);
 				 k>>=8;
-         du=fix_mul_asm_safe(du,k);
-         dv=fix_mul_asm_safe(dv,k);
+         du=fix_mul_to0(du,k);
+         dv=fix_mul_to0(dv,k);
 
-         u+=fix_mul(du,x);
-         v+=fix_mul(dv,x);
+         u+=fix_mul_to0(du,x);
+         v+=fix_mul_to0(dv,x);
          i+=fix_mul(di,x);
          
 	 		   // copy out tli-> stuff into locals
@@ -199,7 +185,7 @@ int Handle_TLit_Lin_Loop2_C(fix u, fix v, fix du, fix dv, fix dx,
 
    return FALSE; // tmap OK 
  }
-*/
+
 
 int gri_lit_lin_umap_loop(grs_tmap_loop_info *tli) {
    fix u,v,i,du,dv,di,dx,d;
@@ -238,9 +224,9 @@ int gri_lit_lin_umap_loop(grs_tmap_loop_info *tli) {
 #if (defined(PORTABLE_C))	
 	// handle optimized cases first
 	if (tli->bm.hlog == (GRL_OPAQUE|GRL_LOG2))
-		return(Handle_Lit_Lin_Loop_PPC(u,v,du,dv,dx,tli,start_pdest,t_bits,gr_row,i,di,g_ltab,t_wlog,t_mask));
+		return(Handle_Lit_Lin_Loop_C(u,v,du,dv,dx,tli,start_pdest,t_bits,gr_row,i,di,g_ltab,t_wlog,t_mask));
 	if (tli->bm.hlog == (GRL_TRANS|GRL_LOG2))
-		return(Handle_TLit_Lin_Loop2_PPC(u,v,du,dv,dx,tli,start_pdest,t_bits,gr_row,i,di,g_ltab,t_wlog,t_mask));
+		return(Handle_TLit_Lin_Loop2_C(u,v,du,dv,dx,tli,start_pdest,t_bits,gr_row,i,di,g_ltab,t_wlog,t_mask));
 		
    do {
       if ((d = fix_ceil(tli->right.x)-fix_ceil(tli->left.x)) > 0) 
@@ -248,19 +234,19 @@ int gri_lit_lin_umap_loop(grs_tmap_loop_info *tli) {
          d =fix_ceil(tli->left.x)-tli->left.x;
          
 #if InvDiv
-         k = fix_div(fix_make(1,0)<<8,dx);
+         k = fix_inverse(fix_make(1,0)<<8,dx);
          di=fix_mul_asm_safe_light(di,k);
 				 k>>=8;
-         du=fix_mul_asm_safe(du,k);
-         dv=fix_mul_asm_safe(dv,k);
+         du=fix_mul_to0(du,k);
+         dv=fix_mul_to0(dv,k);
 #else
          du=fix_div(du,dx);
          dv=fix_div(dv,dx);
          di=fix_div(di,dx);
 #endif 
 
-         u+=fix_mul(du,d);
-         v+=fix_mul(dv,d);
+         u+=fix_mul_to0(du,d);
+         v+=fix_mul_to0(dv,d);
          i+=fix_mul(di,d);
          
 	 		   // copy out tli-> stuff into locals

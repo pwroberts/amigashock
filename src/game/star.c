@@ -114,7 +114,7 @@ int star_alloc(int n)
 // alloc to allocate it
 void star_free(void)
 {
-   DisposPtr((Ptr) std_vec);
+   DisposePtr((Ptr) std_vec);
 }
 
 
@@ -164,7 +164,7 @@ void star_poly(int n,g3s_phandle *vp)
 
    // draw star poly in color zero.  This part very
    // important, if not zero, won't work.
-   f = g3_draw_poly(0xff,n,vp);
+   f = g3_draw_poly(0,n,vp);
 
    // snag points that have been fully clipped and projected
    // out of the depths of insanity of the 3d
@@ -213,7 +213,7 @@ void do_aa_star_pixel(int x, int y, int fx, int fy, int c)
 {
   int q; 
   
-  if (gr_get_pixel(x,y) == 0xff) {
+  if (gr_get_pixel(x,y) == 0) {
     q = fx * fy * c;
 
     // fx is % 0..256; fy is % 0..256; c is % 0..255.
@@ -254,6 +254,13 @@ void star_init_alias_table(void)
   // init gamma corrected table
   int i,a;
   fix b,gamma;
+  static int last_base = -1, last_range;
+
+  // it was calculated for each picture
+  if (std_color_base == last_base && std_color_range == last_range)
+    return;
+  last_base = std_color_base;
+  last_range = std_color_range;
 
   gamma = fix_make(0, 30000);
 
@@ -335,11 +342,11 @@ void star_render(void)
               do_aa_star(s->sx,s->sy,std_col[i]);
             } else
          #endif
-            if (gr_get_pixel(x,y) == 0xff) gr_set_pixel(std_col[i],x,y);
+            if (gr_get_pixel(x,y) == 0) gr_set_pixel(std_col[i],x,y);
          } else {
             for (x1=x;x1<x+std_size;++x1) {
                for (y1=y;y1<y+std_size;++y1) {
-                  if (gr_get_pixel(x1,y1) == 0xff) gr_set_pixel(std_col[i],x1,y1);
+                  if (gr_get_pixel(x1,y1) == 0) gr_set_pixel(std_col[i],x1,y1);
                }
             }
          }
@@ -349,11 +356,11 @@ void star_render(void)
             // switch canvases quickly
             grd_bm.bits = g3d_rt_canv_bits;
             if (std_size <= 1) {
-               if (gr_get_pixel(x,y) == 0xff) gr_set_pixel(std_col[i],x,y);
+               if (gr_get_pixel(x,y) == 0) gr_set_pixel(std_col[i],x,y);
             } else {
                for (x1=x;x1<x+std_size;++x1) {
                   for (y1=y;y1<y+std_size;++y1) {
-                     if (gr_get_pixel(x1,y1) == 0xff) gr_set_pixel(std_col[i],x1,y1);
+                     if (gr_get_pixel(x1,y1) == 0) gr_set_pixel(std_col[i],x1,y1);
                   }
                }
             }

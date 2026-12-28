@@ -38,6 +38,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "cnvdat.h"
 #include "2ddiv.h"
 #include "fl8tmapdv.h"
+#include "span.h"
 
 int gri_lit_wall_umap_loop(grs_tmap_loop_info *tli);
 int gri_lit_wall_umap_loop_1D(grs_tmap_loop_info *tli);
@@ -77,7 +78,7 @@ int gri_lit_wall_umap_loop(grs_tmap_loop_info *tli) {
 	 long		*t_vtab;
 	 
 #if InvDiv
-   inv_dy = fix_div(fix_make(1,0),tli->w);
+   inv_dy = fix_inverse(fix_make(1,0),tli->w);
 	 u=fix_mul_asm_safe(tli->left.u,inv_dy); 
    du=fix_mul_asm_safe(tli->right.u,inv_dy)-u;
    v=fix_mul_asm_safe(tli->left.v,inv_dy); 
@@ -111,18 +112,18 @@ int gri_lit_wall_umap_loop(grs_tmap_loop_info *tli) {
       	 d =fix_ceil(tli->left.y)-tli->left.y;
          
 #if InvDiv
-         inv_dy = fix_div(fix_make(1,0)<<8,dy);
+         inv_dy = fix_inverse(fix_make(1,0)<<8,dy);
          di=fix_mul_asm_safe_light(di,inv_dy);
          inv_dy>>=8;
-         du=fix_mul_asm_safe(du,inv_dy);
-         dv=fix_mul_asm_safe(dv,inv_dy);
+         du=fix_mul_to0(du,inv_dy);
+         dv=fix_mul_to0(dv,inv_dy);
 #else
          du=fix_div(du,dy);
          dv=fix_div(dv,dy);
          di=fix_div(di,dy);
 #endif
-         u+=fix_mul(du,d);
-         v+=fix_mul(dv,d);
+         u+=fix_mul_to0(du,d);
+         v+=fix_mul_to0(dv,d);
          i+=fix_mul(di,d);
 			 	  
 			   y = fix_cint(tli->right.y) - fix_cint(tli->left.y);
@@ -144,11 +145,8 @@ int gri_lit_wall_umap_loop(grs_tmap_loop_info *tli) {
             }
             break;
          case GRL_OPAQUE|GRL_LOG2:
-           for (; y>0; y--) {
-               k=((fix_fint(v)<<t_wlog)+fix_fint(u))&t_mask;
-               *p_dest = g_ltab[t_bits[k]+fix_light(i)];
-               p_dest += gr_row;	u+=du; v+=dv; i+=di;
-            }
+            if (y>0)
+               FL8_SPAN(fl8_span_col, u, v, i, y, du, dv, di, t_bits, g_ltab, p_dest, gr_row, t_wlog, t_mask);
             break;
          case GRL_TRANS|GRL_LOG2:
             for (; y>0; y--) {
@@ -169,7 +167,7 @@ int gri_lit_wall_umap_loop(grs_tmap_loop_info *tli) {
       tli->left.i+=tli->left.di;
 
 #if InvDiv
-      inv_dy = fix_div(fix_make(1,0),tli->w);
+      inv_dy = fix_inverse(fix_make(1,0),tli->w);
       u=fix_mul_asm_safe(k,inv_dy); 
       v=fix_mul_asm_safe(y,inv_dy); 
       i=fix_mul_asm_safe(tli->left.i,inv_dy); 
@@ -541,19 +539,25 @@ void gri_opaque_lit_wall_umap_init(grs_tmap_loop_info *tli) {
    tli->right_edge_func=(void (*)()) gri_uviwy_edge;
 }
 
-extern "C"
-{
-extern int HandleWallLitLoop1D_PPC(grs_tmap_loop_info *tli,
-																		fix u, fix v, fix i, fix dv, fix di, fix dy,
-																		uchar *g_ltab, long *t_vtab, uchar *o_bits,
-																		long gr_row, ulong t_mask, ulong t_wlog);
-}
-/*
 int HandleWallLitLoop1D_C(grs_tmap_loop_info *tli,
 													fix u, fix v, fix i, fix dv, fix di, fix dy,
 													uchar *g_ltab, uchar *o_bits,
 													long gr_row, ulong t_mask, ulong t_wlog)
  {
+#if defined(__mc68000__) && !defined(__mc68060__)
+   int n = tli->n, x = tli->x, bad;
+   fix lefty = tli->left.y, righty = tli->right.y;
+   fl8_scan s = {t_mask & (0xffffUL << t_wlog), 0, o_bits, g_ltab + 0x8000, gr_row, t_wlog,
+                 grd_bm.bits + x, dy, (struct fl8_info *)tli, 0xffff, -1, i, 0, dv, di, u, v};
+
+   bad = fl8_scan_wall_1d(&s);
+   tli->x = x + n - tli->n;
+   if (bad) {
+      tli->left.y = lefty;
+      tli->right.y = righty;
+   }
+   return bad;
+#else
  	 fix 		d, inv_dy;
  	 register fix lefty, righty;
 	 long	 	k,y;
@@ -568,27 +572,22 @@ int HandleWallLitLoop1D_C(grs_tmap_loop_info *tli,
       { 
       	 d =fix_ceil(lefty) - lefty;
          
-         inv_dy = fix_div(fix_make(1,0)<<8,dy);    	
+         inv_dy = fix_inverse(fix_make(1,0)<<8,dy);    	
          dv=fix_mul_asm_safe(dv,inv_dy>>8);
          di=fix_mul_asm_safe_light(di,inv_dy);
 
-         v+=fix_mul(dv,d);
+         v+=fix_mul_to0(dv,d);
          i+=fix_mul(di,d);
 			 	 
-			 	 if (di>=-256 && di<=256) i+=256;
+			 	 if (di>=-256 && di<=256) i+=512;
 			 	  
 			   y = fix_cint(righty) - fix_cint(lefty);
 			 	 p_dest = grd_bm.bits + (gr_row*fix_cint(lefty)) + tli->x;
 				 t_bits = o_bits + fix_fint(u);
 				 
 				 // inner loop
-         for (; y>0; y--) 
-          {
-           k=(fix_fint(v)<<t_wlog)&t_mask;
-           *p_dest = g_ltab[t_bits[k]+fix_light(i)]; 
-           p_dest += gr_row;	v+=dv; i+=di;
-          }
-          
+         if (y>0)
+            FL8_SPAN(fl8_span_col_1d, 0, v, i, y, 0, dv, di, t_bits, g_ltab, p_dest, gr_row, t_wlog, t_mask);
       } else if (d<0) return TRUE; // punt this tmap 
       
       tli->w += tli->dw;
@@ -598,7 +597,7 @@ int HandleWallLitLoop1D_C(grs_tmap_loop_info *tli,
       y = tli->left.v + tli->left.dv;
       tli->left.i += tli->left.di;
 
-      inv_dy = fix_div(fix_make(1,0),tli->w);
+      inv_dy = fix_inverse(fix_make(1,0),tli->w);
       u=fix_mul_asm_safe(k,inv_dy); 
       v=fix_mul_asm_safe(y,inv_dy); 
       i=fix_mul_asm_safe(tli->left.i,inv_dy); 
@@ -613,7 +612,7 @@ int HandleWallLitLoop1D_C(grs_tmap_loop_info *tli,
 
       dv=fix_mul_asm_safe(y,inv_dy)-v;
       di=fix_mul_asm_safe(tli->right.i,inv_dy)-i;
-			if (di>=-256 && di<=256) i+=1024;
+			if (di>=-256 && di<=256) i+=512;
 		
 			tli->right.u = k;
 			tli->right.v = y;
@@ -628,8 +627,9 @@ int HandleWallLitLoop1D_C(grs_tmap_loop_info *tli,
 	 tli->right.y = righty;
 	 
    return FALSE; // tmap OK 
+#endif
  }
-*/
+
 
 // ==================================================================================
 // Wall_1D versions of routines
@@ -646,7 +646,7 @@ int gri_lit_wall_umap_loop_1D(grs_tmap_loop_info *tli) {
 	 fix		inv_dy;
 	 	 
 #if InvDiv
-   inv_dy = fix_div(fix_make(1,0),tli->w);
+   inv_dy = fix_inverse(fix_make(1,0),tli->w);
 	 u=fix_mul_asm_safe(tli->left.u,inv_dy);    
    v=fix_mul_asm_safe(tli->left.v,inv_dy); 
    dv=fix_mul_asm_safe(tli->right.v,inv_dy)-v;
@@ -672,7 +672,7 @@ int gri_lit_wall_umap_loop_1D(grs_tmap_loop_info *tli) {
 
 // handle PowerPC loop
 #if (defined(PORTABLE_C))	 
-	return HandleWallLitLoop1D_PPC(tli, u, v, i, dv, di, dy, g_ltab, NULL, o_bits,
+	return HandleWallLitLoop1D_C(tli, u, v, i, dv, di, dy, g_ltab, o_bits,
 													 			 gr_row, t_mask, t_wlog);
 // handle 68K loops
 #else

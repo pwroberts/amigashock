@@ -44,6 +44,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #ifndef __RGB_H
 #define __RGB_H
+#include "plytyp.h"
 
 #define RGB_OK (0)
 #define RGB_OUT_OF_MEMORY (-1)
@@ -66,6 +67,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
    ((((c)>>5)&0x1f)|(((c)>>11)&0x3e0)|(((c)>>17)&0x7c00))
 
 extern void gr_split_rgb (grs_rgb c, uchar *r, uchar *g, uchar *b);
+extern void gr_split_rgb_vertex (grs_rgb c, grs_vertex *v);
 
 /* Generate an inverse palette for the given screen palette */
 int gr_alloc_ipal(void);

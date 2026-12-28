@@ -28,6 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #define __RENDTOOL_SRC
 
+#include "keepview.h"
 #include "map.h"
 #include "frintern.h"
 
@@ -69,6 +70,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "citres.h"
 
 #include "star.h"
+#include "3dinterp.h"
+#include "curdat.h"
 
 //#include <mprintf.h>
 
@@ -109,10 +112,6 @@ void free_model_vtexts(char model_num);
 // It just works.  Note its simplistic beauty.	I love this job.
 void rend_mouse_hide(void)
 {
-	extern Boolean		DoubleSize;
-	extern grs_canvas	gDoubleSizeOffCanvas;
-	extern Boolean		view360_is_rendering;
-		
 	MouseLock++;
 	if (MouseLock==1 && CurrentCursor != NULL)
 	{
@@ -133,17 +132,7 @@ void rend_mouse_hide(void)
 		mouselocked = 1;
 		MouseLock++; // keep mouse locked while we blit
 	
-		if (DoubleSize && !view360_is_rendering)					// If double-sizing, then draw the cursor in the
-		{																				// temporary doubled canvas.
-			CursorCanvas = &gDoubleSizeOffCanvas;
-			if (!full_game_3d)													// In slot view, adjust the cursor position.
-			{
-				pos.x -= 28;
-				pos.y -= 29;
-			}
-		}
-		else
-			CursorCanvas = &_fr->draw_canvas;
+		CursorCanvas = &_fr->draw_canvas;
 		if (LastCursor)
 			LastCursor->func(cmd,CursorRegion,LastCursor,pos);
 		CursorCanvas = old_canvas;
@@ -301,11 +290,13 @@ bool draw_tmap_p(int ptcnt)
       if (IsTpStarDraw())
        {
 		 // texture map, don't draw, just eval
+		 view_moves();
 		 star_empty(ptcnt,_fdt_tmppts);
 		 return TRUE;
        } 
       else 
        {
+		 view_moves();
 		 star_poly(ptcnt,_fdt_tmppts);
 		 return FALSE;
 		 //g3_draw_poly(152,ptcnt,_fdt_tmppts);
@@ -362,7 +353,7 @@ grs_bitmap *game_fr_tmap_full(void)
 {
    grs_bitmap *draw_me;
    int loop=TEXTURE_128_INDEX, lmask;
-   register cur_drop=_frp.view.drop_rad[0] + textprops[_game_fr_tmap].distance_mod;
+   register int cur_drop=_frp.view.drop_rad[0] + textprops[_game_fr_tmap].distance_mod;
 
    if (cur_drop<_fdt_dist)
    {
@@ -429,7 +420,7 @@ static uchar *frameBufferFreePtr=NULL;
 extern uchar  frameBuffer[];
 */
 
-uchar model_base_nums[MAX_VTEXT_OBJS];
+uchar model_base_nums[MAX_VTEXT_OBJS + 1];	// and one for the end
 
 void game_fr_startup(void)
 {

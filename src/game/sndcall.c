@@ -58,7 +58,6 @@ void digifx_EOS_callback(snd_digi_parms *sdp)
 void sound_frame_update(void)
 {
 	int			i;
-	SCStatus	stat;
 	snd_digi_parms *sdp;
 	extern bool set_sample_pan_gain(snd_digi_parms *sdp);
 
@@ -67,8 +66,7 @@ void sound_frame_update(void)
 
 	for (i=0; i < _snd_smp_cnt; i++)
 	{
-		SndChannelStatus(_snd_smp_prm[i].sndChan, sizeof(SCStatus), &stat);
-		if (stat.scChannelBusy || stat.scChannelPaused)
+		if (snd_sample_busy(i))
 		{
 			sdp = snd_sample_parms(i);
 			if (set_sample_pan_gain(sdp))

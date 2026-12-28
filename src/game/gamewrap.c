@@ -27,8 +27,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <string.h>
 
-#include "shock.h"
-#include "shockdialogs.h"
 
 #include "amap.h"
 #include "criterr.h"
@@ -37,12 +35,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "dynmem.h"
 #include "faketime.h"
 #include "gamewrap.h"
+#include "pcdata.h"
+#include "prefs.h"
 #include "hkeyfunc.h"
 #include "invent.h"
 #include "invpages.h"
 #include "mainloop.h"
 #include "map.h"
 #include "miscqvar.h"
+#include "hud.h"
 #include "musicai.h"  // to tweak music upon startup
 #include "newmfd.h"
 #include "objects.h"
@@ -72,6 +73,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <wsample.h>
 */
 #define SCHEDULE_BASE_ID 590
+#define COPY_BUFFER_SIZE 32768
 
 
 extern long old_ticks;
@@ -89,53 +91,28 @@ errtype interpret_qvars(void);
 
 #define OldResIdFromLevel(level) (OLD_SAVE_GAME_ID_BASE+(level*2)+2)
 
-errtype copy_file(FSSpec *srcFile, FSSpec *destFile, Boolean saveGameFile)
+// The destination is in the current directory, whatever the search path has.
+errtype copy_file(const char *src_fname, const char *dest_fname)
 {
-	OSErr	err;
-	FInfo		fi;
-	short		destRefNum, srcRefNum;
-	long 		size, count;
-	errtype	retv=OK;
+	int		src, dest, n;
+	uchar	*buf;
+	errtype	retv = OK;
 
-	// If the output file is already there, delete it first.	
-	err = FSpGetFInfo(destFile, &fi);
-	if (err == noErr)
-		FSpDelete(destFile);
-
-	// Create and open the output resource file.
-	FSpCreateResFile(destFile, 'Shok', (saveGameFile) ? 'Sgam' : '????', 0);
-	if (ResError())
-		return (ERR_FOPEN);
-	
-	if (FSpOpenRF(destFile, fsRdWrPerm, &destRefNum) != noErr)
+	src = ResOpenOnPath(src_fname, O_RDONLY);
+	if (src < 0)
 		return(ERR_FOPEN);
-
-	// Open the source resource file.
-	if (FSpOpenRF(srcFile, fsRdPerm, &srcRefNum) != noErr)
-	{
-		FSClose(destRefNum);
-		return(ERR_FOPEN);
-	}
-	SetFPos(srcRefNum, fsFromStart, 0);
-
-	// Copy all the data from src to dest.
-	size = BIG_BUFFER_SIZE / 2;
-	while (size == BIG_BUFFER_SIZE / 2)
-	{
-		size = BIG_BUFFER_SIZE / 2;
-		FSRead(srcRefNum, &size, big_buffer);
-		count = size;
-		FSWrite(destRefNum, &count, big_buffer);
-		if (count != size)
-		{
+	buf = (uchar *)ResMalloc(COPY_BUFFER_SIZE);
+	dest = open(dest_fname, O_RDWR | O_CREAT | O_TRUNC, 0666);
+	if (buf == NULL || dest < 0)
+		retv = ERR_FOPEN;
+	while (retv == OK && (n = read(src, buf, COPY_BUFFER_SIZE)) != 0)
+		if (n < 0 || write(dest, buf, n) != n)
 			retv = ERR_FWRITE;
-			break;
-		}
-		AdvanceProgress();
-	}
-	FSClose(destRefNum);
-	FSClose(srcRefNum);
-	FlushVol(nil, destFile->vRefNum);
+	if (dest >= 0 && close(dest) != 0)
+		retv = ERR_FWRITE;
+	if (buf != NULL)
+		DisposePtr((Ptr)buf);
+	close(src);
 	return(retv);
 }
 
@@ -177,7 +154,7 @@ void startup_game(bool visible)
    }
 }
 
-#ifdef NOT_YET 
+#ifdef PLAYTEST
 
 void check_save_game_wackiness(void)
 {
@@ -204,119 +181,62 @@ void check_save_game_wackiness(void)
 
 extern int flush_resource_cache();
 
-errtype save_game(FSSpec *saveSpec)
+errtype save_game(const char *fname, const char *comment)
 {
-	FSSpec		currSpec;
 	int 			filenum;
 	State 			player_state;
-	errtype 		retval;
-	int 			idx = SAVE_GAME_ID_BASE;
+	char			line[SAVE_COMMENT_LEN];
+	bool			ok;
 
-   //KLC - this does nothing now.		check_save_game_wackiness();
-   //••• Why is this done???			closedown_game(FALSE);
-
-   //KLC  do it the Mac way						i = flush_resource_cache();
-	Size	dummy;
-	MaxMem(&dummy);
-	
 	// Open the current game file to save some more resources into it.
-	FSMakeFSSpec(gDataVref, gDataDirID, CURRENT_GAME_FNAME, &currSpec);
-	filenum = ResEditFile(&currSpec, FALSE);
+	filenum = ResEditFile(CURRENT_GAME_FNAME, FALSE);
 	if (filenum < 0)
-	{
-		DebugStr("Couldn't open Current Game\n");
 		return ERR_FOPEN;
-	}
 
-/*KLC - no need for this on Mac, where we have sensible, descriptive file names
 	// Save comment
-	ResMake(idx, (void *)comment, strlen(comment)+1, RTYPE_APP, filenum, RDF_LZW);
-	ResWrite(idx);
-	ResUnmake(idx);	*/
-	idx++;
-	AdvanceProgress();
+	memset(line, 0, sizeof(line));
+	strncpy(line, comment, sizeof(line) - 1);
+	ok = pc_save_resource(SAVE_GAME_ID_BASE, line, strlen(line) + 1, "b", filenum);
 
 	// Save player struct (resource #4001)
 	player_struct.version_num = PLAYER_VERSION_NUMBER;
 	player_struct.realspace_loc = objs[player_struct.rep].loc;
 	EDMS_get_state(objs[PLAYER_OBJ].info.ph, &player_state);
 	LG_memcpy(player_struct.edms_state, &player_state, sizeof (fix) * 12);
-//••• LZW later		ResMake(idx, (void *)&player_struct, sizeof(player_struct), RTYPE_APP, filenum, RDF_LZW);
-	ResMake(idx, (void *)&player_struct, sizeof(player_struct), RTYPE_APP, filenum, 0);
-	ResWrite(idx);
-	ResUnmake(idx);
-	idx++;
-	AdvanceProgress();
+	ok &= pc_save_player(filenum);
 
-	// Save game schedule (resource #590)
-	idx = SCHEDULE_BASE_ID;
-//••• LZW later		ResMake(idx, (void *)&game_seconds_schedule, sizeof(Schedule), RTYPE_APP, filenum, RDF_LZW);
-	ResMake(idx, (void *)&game_seconds_schedule, sizeof(Schedule), RTYPE_APP, filenum, 0);
-	ResWrite(idx);
-	ResUnmake(idx);
-	idx++;
-	AdvanceProgress();
-	
-	// Save game schedule vec info (resource #591)
-//••• LZW later		ResMake(idx, (void *)game_seconds_schedule.queue.vec, sizeof(SchedEvent)*GAME_SCHEDULE_SIZE, RTYPE_APP, filenum, RDF_LZW);
-	ResMake(idx, (void *)game_seconds_schedule.queue.vec, sizeof(SchedEvent)*GAME_SCHEDULE_SIZE, RTYPE_APP, filenum, 0);
-	ResWrite(idx);
-	ResUnmake(idx);
-	idx++;
-	AdvanceProgress();
- 	
+	// Save game schedule (resources #590 and 591)
+	ok &= pc_save_schedule(SCHEDULE_BASE_ID, SCHEDULE_BASE_ID + 1, &game_seconds_schedule, filenum);
  	ResCloseFile(filenum);
-	AdvanceProgress();
-	
+
 	// Save current level
-	retval = write_level_to_disk(ResIdFromLevel(player_struct.level), TRUE);
-	if (retval)
-	{
-		DebugStr("Return value from write_level_to_disk is non-zero!\n");//•••
-		critical_error(CRITERR_FILE|3);
-	}
+	if (ok && write_level_to_disk(ResIdFromLevel(player_struct.level), TRUE) != OK)
+		ok = FALSE;
 
 	// Copy current game out to save game slot
-	if (copy_file(&currSpec, saveSpec, TRUE) != OK)
-	{
-		//••• Put up some alert here.
-		DebugStr("No good copy, dude!\n");
-//		string_message_info(REF_STR_SaveGameFail);
-	}
-//KLC	else
-//KLC		string_message_info(REF_STR_SaveGameSaved);
+	if (ok && copy_file(CURRENT_GAME_FNAME, fname) != OK)
+		ok = FALSE;
+	string_message_info(ok ? REF_STR_SaveGameSaved : REF_STR_SaveGameFail);
 	old_ticks = *tmd_ticks;
-	//••• do we have to do this?		startup_game(FALSE);
-	return(OK);
+	return(ok ? OK : ERR_FWRITE);
 }
 
 errtype load_game_schedules(void)
 {
-   extern int compare_events(void*, void*);
-   char* oldvec;
-   int idx = SCHEDULE_BASE_ID;
-
-   oldvec = game_seconds_schedule.queue.vec;
-   ResExtract(idx++, (void *)&game_seconds_schedule);
-   game_seconds_schedule.queue.vec = oldvec;
-   game_seconds_schedule.queue.comp = compare_events;
-   ResExtract(idx++, (void *)oldvec);
-   return OK;
+	return pc_load_schedule(SCHEDULE_BASE_ID, SCHEDULE_BASE_ID + 1, &game_seconds_schedule) ? OK : ERR_FREAD;
 }
 
 errtype interpret_qvars(void)
 {
-   extern void recompute_music_level(ushort var);
-   extern void recompute_digifx_level(ushort var);
+   extern void recompute_music_level(uint var);
+   extern void recompute_digifx_level(uint var);
 #ifdef AUDIOLOGS
-   extern void recompute_audiolog_level(ushort var);
+   extern void recompute_audiolog_level(uint var);
 #endif
 #ifdef SVGA_SUPPORT
-   extern short mode_id;
 #endif
-   extern void digichan_dealfunc(short val);
-   extern void dclick_dealfunc(ushort var);
-   extern void joysens_dealfunc(ushort var);
+   extern void digichan_dealfunc(uint val);
+   extern void dclick_dealfunc(uint var);
    extern void language_change(uchar lang);
    extern errtype load_da_palette();
    extern bool fullscrn_vitals;
@@ -325,11 +245,9 @@ errtype interpret_qvars(void)
    extern uchar audiolog_setting;
 
 //KLC - don't do this here - it's a global now.   load_da_palette();
-/*••• later
    gamma_dealfunc(QUESTVAR_GET(GAMMACOR_QVAR));
 
    dclick_dealfunc(QUESTVAR_GET(DCLICK_QVAR));
-   joysens_dealfunc(QUESTVAR_GET(JOYSENS_QVAR));
    recompute_music_level(QUESTVAR_GET(MUSIC_VOLUME_QVAR));
    recompute_digifx_level(QUESTVAR_GET(SFX_VOLUME_QVAR));
 #ifdef AUDIOLOGS
@@ -345,8 +263,6 @@ errtype interpret_qvars(void)
 
    mouse_set_lefty(QUESTVAR_GET(MOUSEHAND_QVAR));
 
-   language_change(QUESTVAR_GET(LANGUAGE_QVAR));
-*/
 /*KLC - can't ever change screenmode in Mac version
    mode_id = QUESTVAR_GET(SCREENMODE_QVAR);
    if (mode_id != convert_use_mode)
@@ -357,13 +273,12 @@ errtype interpret_qvars(void)
 
 //char saveArray[16];	//••••••••••temp
 
-errtype load_game(FSSpec *loadSpec)
+errtype load_game(const char *fname)
 {
    int 			filenum;
    ObjID 		old_plr;
    bool 		bad_save = FALSE;
    char 		orig_lvl;
-   FSSpec	currSpec;
    extern errtype change_detail_level(byte new_level);
    extern void player_set_eye_fixang(int ang);
    extern uint dynmem_mask;
@@ -377,10 +292,9 @@ errtype load_game(FSSpec *loadSpec)
    {
       errtype	retval;
 
-	 FSMakeFSSpec(gDataVref, gDataDirID, CURRENT_GAME_FNAME, &currSpec);
       
       // Copy game to load to the current file game.
-      retval = copy_file(loadSpec, &currSpec, FALSE);
+      retval = copy_file(fname, CURRENT_GAME_FNAME);
       if (retval != OK)
       {
 		//••• bring up an alert here??
@@ -390,14 +304,15 @@ errtype load_game(FSSpec *loadSpec)
    }
 
    // Load in player and current level
-   filenum = ResOpenFile(&currSpec);
+   filenum = ResOpenFile(CURRENT_GAME_FNAME);
    old_plr = player_struct.rep;
    orig_lvl = player_struct.level;
-   ResExtract(SAVE_GAME_ID_BASE + 1, (void *)&player_struct);
+   if (!pc_load_player())
+      critical_error(CRITERR_FILE|5);
 
    obj_check_time = 0;	// KLC - added because it needs to be reset for Mac version.
 
-//KLC - this is a global pref now.    change_detail_level(player_struct.detail_level);
+   change_detail_level(player_struct.detail_level);
    player_struct.rep = old_plr;
    player_set_eye_fixang(player_struct.eye_pos);
    if (!bad_save)
@@ -438,11 +353,8 @@ errtype load_game(FSSpec *loadSpec)
 errtype load_level_from_file(int level_num)
 {
 	errtype	retval;
-	FSSpec	fSpec;
 
-	FSMakeFSSpec(gDataVref, gDataDirID, CURRENT_GAME_FNAME, &fSpec);
-
-	retval = load_current_map(ResIdFromLevel(level_num), &fSpec);
+	retval = load_current_map(ResIdFromLevel(level_num), CURRENT_GAME_FNAME);
 	if (retval == OK)
 	{
 		player_struct.level = level_num;
@@ -486,8 +398,6 @@ void check_and_update_initial(void)
 
 bool create_initial_game_func(short , ulong , void* )
 {
-	FSSpec	archiveSpec, currSpec;
-	OSErr	err;
 	
 	int i;
 	extern int actual_score;
@@ -500,18 +410,7 @@ bool create_initial_game_func(short , ulong , void* )
 	
 	// Copy archive into local current game file.
 
-	// First, make sure the archive file is actually there.
-	err = FSMakeFSSpec(gCDDataVref, gCDDataDirID, ARCHIVE_FNAME, &archiveSpec);
-	if (err == fnfErr)
-	{
-		load_dynamic_memory(DYNMEM_ALL);
-		return(TRUE);
-	}
-	
-	// Next, copy the archive file to an untitled game.
-	FSMakeFSSpec(gDataVref, gDataDirID, CURRENT_GAME_FNAME, &currSpec);
-
-	if (copy_file(&archiveSpec, &currSpec, FALSE) != OK)
+	if (copy_file(ARCHIVE_FNAME, CURRENT_GAME_FNAME) != OK)
 		critical_error(CRITERR_FILE|7);
 
 /* KLC - I don't think you actually have to load the player in for a new game, since "init_player"
@@ -588,12 +487,10 @@ bool create_initial_game_func(short , ulong , void* )
 
 errtype write_level_to_disk(int idnum, bool flush_mem)
 {
-	FSSpec	currSpec;
 
    // Eventually, this ought to cleverly determine whether or not to pack
    // the save game resource, but for now we will always do so...
 
-	FSMakeFSSpec(gDataVref, gDataDirID, CURRENT_GAME_FNAME, &currSpec);
 	
-	return(save_current_map(&currSpec, idnum, flush_mem,TRUE));
+	return(save_current_map(CURRENT_GAME_FNAME, idnum, flush_mem,TRUE));
 }

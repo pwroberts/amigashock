@@ -29,8 +29,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 #include <stdlib.h>
 
-#include "shock.h"
-#include "shockdialogs.h"
+#include "keepview.h"
+#include "pcdata.h"
 
 #include "citmat.h"
 #include "citres.h"
@@ -132,7 +132,6 @@ grs_bitmap *get_text_bitmap_obj(ObjID cobjid, char dest_type, char *pscale);
 grs_bitmap *obj_get_model_data(ObjID id, fix *x, fix *y, fix *z, grs_bitmap *bm2, Ref *ref1, Ref *ref2);
 void place_obj_at_objloc(ObjID id, ObjLoc *newloc, ushort xsize, ushort ysize);
 char extract_object_special_color(ObjID id);
-Ref ref_from_critter_data(ObjID oid, int triple, ubyte posture, ubyte frame, ubyte view);
 void spew_contents(ObjID id, int d1, int d2);
 bool obj_is_useless(ObjID oid);
 bool obj_is_display(int triple);
@@ -262,7 +261,7 @@ Id posture_bases[] = {
 
 #define CRITTER_LOADING_PAGE_LIMIT 45000
 
-Ref ref_from_critter_data(ObjID, int triple, ubyte posture, ubyte frame, ubyte view) //, bool *pmirror)
+Ref ref_from_critter_data(ObjID oid, int triple, byte posture, short frame, short view) //, bool *pmirror)
 {
    Ref retval;
    ubyte v,p;
@@ -353,7 +352,6 @@ Ref ref_from_critter_data(ObjID, int triple, ubyte posture, ubyte frame, ubyte v
    return(retval);
 }
 
-#include "mactune.h"
 
 // deparses the bitmap_3d data field for a tpoly object into the bitmap to be textured onto it
 grs_bitmap *bitmap_from_tpoly_data(int tpdata, ubyte *scale, int *index, uchar *type, Ref *use_ref)
@@ -409,6 +407,7 @@ grs_bitmap *bitmap_from_tpoly_data(int tpdata, ubyte *scale, int *index, uchar *
          else if ((*index >= FIRST_AUTOMAP_MAGIC_COOKIE) && (*index <= FIRST_AUTOMAP_MAGIC_COOKIE + NUM_AUTOMAP_MAGIC_COOKIES))
          {
             extern grs_bitmap *screen_automap_bitmap(char which_amap);
+            view_moves();
             return(screen_automap_bitmap(*index - FIRST_AUTOMAP_MAGIC_COOKIE));
          }
 
@@ -432,6 +431,7 @@ grs_bitmap *bitmap_from_tpoly_data(int tpdata, ubyte *scale, int *index, uchar *
             char use_buf[10];
             int seed;
 
+            view_moves();
             seed=*tmd_ticks>>7;
             use_index=((seed*9277+7)%14983)%10;
 		  numtostring((long) use_index, use_buf);
@@ -451,6 +451,7 @@ grs_bitmap *bitmap_from_tpoly_data(int tpdata, ubyte *scale, int *index, uchar *
          }
          break;
       case TPOLY_TYPE_SCROLL_TEXT:
+         view_moves();
          // style=style?2:3;
 		style=3-style;
 		clearwithFF = true;
@@ -834,7 +835,7 @@ ObjID obj_create_base(int triple)
                   if(dist>=maxdist)
                   {
                      kill_obj = oid;
-                     kill_container = NULL;
+                     kill_container = OBJ_NULL;
                      maxdist = dist;
                   }
                }
@@ -935,7 +936,7 @@ ObjID obj_create_base(int triple)
             obj_screen_animate(new_id);
             break;
          default:
-            add_obj_to_animlist(new_id, REPEAT_3D(ObjProps[OPTRIP(triple)].bitmap_3d),FALSE,FALSE,0,NULL,NULL,0);
+            add_obj_to_animlist(new_id, REPEAT_3D(ObjProps[OPTRIP(triple)].bitmap_3d),FALSE,FALSE,0,0,NULL,0);
             break;
       }
    }
@@ -1417,6 +1418,7 @@ errtype ObjClassInit(ObjID id, ObjSpecID specid, int subclass)
    return(OK);
 }
 
+
 // ------------------------------------------------
 // obj_load_properties()
 //
@@ -1425,44 +1427,19 @@ errtype ObjClassInit(ObjID id, ObjSpecID specid, int subclass)
 
 errtype obj_load_properties()
 {
-	 Handle	res;
-	 int		version, i, j;
-	 char		*cp;
+	uchar		*data;
+	size_t	size;
+	int		version, i, j;
+	char		*cp;
 
-	extern void SwapLongBytes(void *pval4);
-	extern void SwapShortBytes(void *pval2);
-
-/*  For Mac version, replaced with GetResource
-
-   strcpy(levname, OBJPROP_FILENAME);
-   if (DatapathFind(&DataDirPath, levname, path))
-   {
-      Spew(DSRC_GFX_Anim, ("objprop path = %s\n",path));
-      fd = open(path, O_RDONLY|O_BINARY);
-      if (fd != -1)
-      {
-    sz += read(fd, &version, sizeof(version));
-    if (version != OBJPROP_VERSION_NUMBER)
-    {
-#ifndef PLAYTEST
-       critical_error(CRITERR_MISC|0);
-#else // !PLAYTEST
-       Warning(("Bad Object Properties version number.\n"));
-#endif 
-    }
-*/
-	
-	// Read in the Object Properties resource.
-	
-	res = GetResource('oprp',1000);
-	if (!res) return(ERR_FOPEN);
-	HLock(res);
-	cp = *res;
+	data = pc_file(OBJPROP_FILENAME, &size);
+	if (data == NULL)
+		return(ERR_FOPEN);
+	cp = (char *)data;
 	
 	// Check to make sure we have the right version.
-	version = *(int *)cp;
+	version = port_le32(cp);
 	cp += 4;
-	SwapLongBytes(&version);
 	if (version != OBJPROP_VERSION_NUMBER)
 		critical_error(CRITERR_MISC|0);
 	
@@ -1484,89 +1461,75 @@ errtype obj_load_properties()
 	{
 		SpecialGunProp *sgp = &SpecialGunProps[i];
 		
-		sgp->damage_modifier = *(short *)cp;
+		sgp->damage_modifier = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&sgp->damage_modifier);
 		sgp->offense_value = *cp++;
-		sgp->damage_type = *(int *)cp;
+		sgp->damage_type = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&sgp->damage_type);
 		sgp->penetration = *cp++;
 		
 		sgp->speed = *cp++;
-		sgp->proj_triple = *(int *)cp;
+		sgp->proj_triple = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&sgp->proj_triple);
 		sgp->attack_mass = *cp++;
-		sgp->attack_speed = *(short *)cp;
+		sgp->attack_speed = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&sgp->attack_speed);
 	}
 	
 	for (i = 0; i < NUM_HANDTOHAND_GUN; i++)
 	{
 		HandtohandGunProp *hhgp = &HandtohandGunProps[i];
 		
-		hhgp->damage_modifier = *(short *)cp;
+		hhgp->damage_modifier = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&hhgp->damage_modifier);
 		hhgp->offense_value = *cp++;
-		hhgp->damage_type = *(int *)cp;
+		hhgp->damage_type = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&hhgp->damage_type);
 		hhgp->penetration = *cp++;
 		
 		hhgp->energy_use = *cp++;
 		hhgp->attack_mass = *cp++;
 		hhgp->attack_range = *cp++;
-		hhgp->attack_speed = *(short *)cp;
+		hhgp->attack_speed = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&hhgp->attack_speed);
 	}
 	
 	for (i = 0; i < NUM_BEAM_GUN; i++)
 	{
 		BeamGunProp *bgp = &BeamGunProps[i];
 		
-		bgp->damage_modifier = *(short *)cp;
+		bgp->damage_modifier = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&bgp->damage_modifier);
 		bgp->offense_value = *cp++;
-		bgp->damage_type = *(int *)cp;
+		bgp->damage_type = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&bgp->damage_type);
 		bgp->penetration = *cp++;
 		
 		bgp->max_charge = *cp++;
 		bgp->attack_mass = *cp++;
 		bgp->attack_range = *cp++;
-		bgp->attack_speed = *(short *)cp;
+		bgp->attack_speed = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&bgp->attack_speed);
 	}
 	
 	for (i = 0; i < NUM_BEAMPROJ_GUN; i++)
 	{
 		BeamprojGunProp *bgp = &BeamprojGunProps[i];
 		
-		bgp->damage_modifier = *(short *)cp;
+		bgp->damage_modifier = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&bgp->damage_modifier);
 		bgp->offense_value = *cp++;
-		bgp->damage_type = *(int *)cp;
+		bgp->damage_type = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&bgp->damage_type);
 		bgp->penetration = *cp++;
 		
 		bgp->max_charge = *cp++;
 		bgp->attack_mass = *cp++;
-		bgp->attack_speed = *(short *)cp;
+		bgp->attack_speed = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&bgp->attack_speed);
 		bgp->speed = *cp++;
-		bgp->proj_triple = *(int *)cp;
+		bgp->proj_triple = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&bgp->proj_triple);
 		bgp->flags = *cp++;
 	}
 
@@ -1577,20 +1540,17 @@ errtype obj_load_properties()
 	{
 		AmmoProp *ap = &AmmoProps[i];
 		
-		ap->damage_modifier = *(short *)cp;
+		ap->damage_modifier = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&ap->damage_modifier);
 		ap->offense_value = *cp++;
-		ap->damage_type = *(int *)cp;
+		ap->damage_type = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&ap->damage_type);
 		ap->penetration = *cp++;
 		
 		ap->cartridge_size = *cp++;
 		ap->bullet_mass = *cp++;
-		ap->bullet_speed = *(short *)cp;
+		ap->bullet_speed = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&ap->bullet_speed);
 		ap->range = *cp++;
 		ap->recoil_force = *cp++;
 	}
@@ -1636,8 +1596,8 @@ errtype obj_load_properties()
 		
 		for (j = 0; j < 4; j++)
 		{
-			SwapShortBytes(&tpp->xcoords[j]);
-			SwapShortBytes(&tpp->ycoords[j]);
+			port_swap16(&tpp->xcoords[j], 1);
+			port_swap16(&tpp->ycoords[j], 1);
 		}
 	}
 
@@ -1655,13 +1615,11 @@ errtype obj_load_properties()
 	{
 		GrenadeProp *gp = &GrenadeProps[i];
 		
-		gp->damage_modifier = *(short *)cp;
+		gp->damage_modifier = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&gp->damage_modifier);
 		gp->offense_value = *cp++;
-		gp->damage_type = *(int *)cp;
+		gp->damage_type = port_le32(cp);
 		cp += 4;
-		SwapLongBytes(&gp->damage_type);
 		gp->penetration = *cp++;
 		
 		gp->touchiness = *cp++;
@@ -1669,9 +1627,8 @@ errtype obj_load_properties()
 		gp->radius_change = *cp++;
 		gp->damage_change = *cp++;
 		gp->attack_mass = *cp++;
-		gp->flags = *(short *)cp;
+		gp->flags = port_le16(cp);
 		cp += 2;
-		SwapShortBytes(&gp->flags);
 	}
 
 	//BlockMoveData(cp, DirectGrenadeProps, NUM_DIRECT_GRENADE);			Dummies
@@ -1844,27 +1801,21 @@ errtype obj_load_properties()
 		crp->intelligence = *cp++;
 		for (j = 0; j < NUM_ALTERNATE_ATTACKS; j++)
 		{
-			crp->attacks[j].damage_type = *(int *)cp; cp += 4;
-			SwapLongBytes(&crp->attacks[j].damage_type);
-			crp->attacks[j].damage_modifier = *(short *)cp; cp += 2;
-			SwapShortBytes(&crp->attacks[j].damage_modifier);
+			crp->attacks[j].damage_type = port_le32(cp); cp += 4;
+			crp->attacks[j].damage_modifier = port_le16(cp); cp += 2;
 			crp->attacks[j].offense_value = *cp++;
 			crp->attacks[j].penetration = *cp++;
 			crp->attacks[j].attack_mass = *cp++;
-			crp->attacks[j].attack_velocity = *(short *)cp; cp += 2;
-			SwapShortBytes(&crp->attacks[j].attack_velocity);
+			crp->attacks[j].attack_velocity = port_le16(cp); cp += 2;
 			crp->attacks[j].accuracy = *cp++;
 			crp->attacks[j].att_range = *cp++;
-			crp->attacks[j].speed = *(int *)cp; cp += 4;
-			SwapLongBytes(&crp->attacks[j].speed);
-			crp->attacks[j].slow_proj = *(int *)cp; cp += 4;
-			SwapLongBytes(&crp->attacks[j].slow_proj);
+			crp->attacks[j].speed = port_le32(cp); cp += 4;
+			crp->attacks[j].slow_proj = port_le32(cp); cp += 4;
 		}
 		crp->perception = *cp++;
 		crp->defense = *cp++;
 		crp->proj_offset = *cp++;
-		crp->flags = *(int *)cp; cp += 4;
-		SwapLongBytes(&crp->flags);
+		crp->flags = port_le32(cp); cp += 4;
 		crp->mirror = *cp++;
 		for (j = 0; j < NUM_CRITTER_POSTURES; j++)
 			crp->frames[j] = *cp++;
@@ -1874,8 +1825,7 @@ errtype obj_load_properties()
 		crp->hurt_sound = *cp++;
 		crp->death_sound = *cp++;
 		crp->notice_sound = *cp++;
-		crp->corpse = *(int *)cp; cp += 4;
-		SwapLongBytes(&crp->corpse);
+		crp->corpse = port_le32(cp); cp += 4;
 		crp->views = *cp++;
 		crp->alt_perc = *cp++;
 		crp->disrupt_perc = *cp++;
@@ -1892,7 +1842,7 @@ errtype obj_load_properties()
 	BlockMoveData(cp, CyborgCritterProps, sizeof(CyborgCritterProps));
 	cp += sizeof(CyborgCritterProps);
 	for (i = 0; i < NUM_CYBORG_CRITTER; i++)
-		SwapShortBytes(&CyborgCritterProps[i].shield_energy);
+		port_swap16(&CyborgCritterProps[i].shield_energy, 1);
 
 	for (i = 0; i < NUM_CYBER_CRITTER; i++)
 	{
@@ -1910,38 +1860,22 @@ errtype obj_load_properties()
 	//  GENERAL OBJECT PROPERTIES
 	//-----------------------
 
-	for (i = 0; i < NUM_OBJECT; i++)
-	{
-		ObjProp *op = &ObjProps[i];
-		
-		BlockMoveData(cp, op, 27);
-		cp += 27;
+	cp += pc_convert(ObjProps, cp, sizeof(ObjProps), "is8bi2b3sb");
+	if ((uchar *)cp != data + size)
+		printf("Object properties: read %d bytes of %d\n", (int)((uchar *)cp - data), (int)size);
 
-		SwapLongBytes(&op->mass);
-		SwapShortBytes(&op->hit_points);
-		SwapLongBytes(&op->resistances);
-		SwapShortBytes(&op->flags);
-		SwapShortBytes(&op->mfd_id);
-		SwapShortBytes(&op->bitmap_3d);
-	}
-
-	HUnlock(res);
-	ReleaseResource(res);
-
+	DisposePtr((Ptr)data);
 	return(OK);
 }
 
 errtype obj_set_secondary_properties()
 {
-	FSSpec		fSpec;
 	char 			i, j;
 	RefTable 	*prt;
 	int 			fn, fn2;
 	
-	FSMakeFSSpec(gDataVref, gDataDirID, "objart2.rsrc", &fSpec);
-	fn = ResOpenFile(&fSpec);
-	FSMakeFSSpec(gDataVref, gDataDirID, "objart3.rsrc", &fSpec);
-	fn2 = ResOpenFile(&fSpec);
+	fn = ResOpenFile("objart2.res");
+	fn2 = ResOpenFile("objart3.res");
 	if ((fn < 0) || (fn2 < 0))
 	{
 //		Warning(("Problem opening object art cache!\n"));
@@ -2020,6 +1954,7 @@ errtype obj_zero_unused(void)
    return OK;
 }
 
+
 ObjID physics_handle_to_id(physics_handle p)
 {
    if (p > MAX_OBJ)
@@ -2097,7 +2032,7 @@ grs_bitmap *get_text_bitmap_from_string(int d1, char dest_type, char *s, bool sc
 
    // hack MLA 
    if (clearwithFF) 
-   		gr_clear(0xff); 
+   		gr_clear(0); 
    else
    		gr_clear(0);
 
@@ -2968,6 +2903,7 @@ errtype obj_physics_refresh_area(short x, short y, bool use_floor)
    obj_physics_refresh(x,y+1,use_floor);
    return(obj_physics_refresh(x,y,use_floor));
 }
+
 
 bool obj_is_display(int triple)
 {

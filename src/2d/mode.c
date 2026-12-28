@@ -72,7 +72,8 @@ int gr_set_mode (int mode, int clear)
 	grd_mode_cap.h = grd_mode_info[mode].h;
 	
 	// store aspect into capability struct.
-	grd_mode_cap.aspect = 0x010000; // fixed 1:1 aspect ratio on Mac
+	// as on the PC: every mode fills a screen of 4:3 (1.2 for 320x200)
+	grd_mode_cap.aspect = fix_div(grd_mode_cap.w * 3, grd_mode_cap.h * 4);
 	
 	grd_canvas_table = grd_canvas_table_list[BMT_DEVICE];
 	grd_pixel_table = grd_canvas_table_list[BMT_DEVICE];

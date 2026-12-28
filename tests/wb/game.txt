@@ -1,0 +1,37 @@
+# For tools/wb.py: opens the drawer, starts the game from its icon, continues the first saved
+# game, walks, and quits.
+wait 8000
+move -700 -600
+move 45 230
+double
+wait 2500
+move 108 -122
+double
+wait 3000
+move -25 54
+double
+wait 15000
+shot g1
+key 45
+wait 1500
+shot g2
+key 4c
+key 44
+wait 3000
+shot g3
+key 4d
+key 44
+wait 6000
+shot g4
+down 4c
+wait 1500
+up 4c
+shot g5
+down 64
+key 32
+up 64
+wait 700
+key 15
+wait 4000
+screenshot g6
+memory

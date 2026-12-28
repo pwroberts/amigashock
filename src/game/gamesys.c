@@ -438,6 +438,8 @@ char thresh_fail = 0;
 bool shodan_phase_in(uchar *bitmask, short x, short y, short w, short h, short num, bool dir)
 {
    int i = 0,nx,ny,val,oval;
+   if (bitmask == NULL)          // hit the avatar when SHODAN isn't taking over the screen
+      return(FALSE);
    while (i < num)
    {
       nx = rand() % w;
@@ -828,8 +830,8 @@ extern ObjID shodan_avatar_id;
 #define REALSPACE_HUDS    (HUD_RADPOISON|HUD_BIOPOISON|HUD_FATIGUE|HUD_BIOHAZARD|HUD_RADIATION|HUD_ZEROGRAV|HUD_ENVIROUSE)
 
 
-extern Boolean	gPlayingGame;
-extern Boolean	gDeadPlayerQuit;
+extern void play_cutscene(int id, bool show_credits);
+#define ENDGAME_CUTSCENE 3
 
 void do_stuff_every_second()
 {
@@ -984,9 +986,7 @@ void do_stuff_every_second()
 		if(remain<CIT_CYCLE)
 		{
 			secret_render_fx=0;
-//KLC            play_cutscene(ENDGAME_CUTSCENE,TRUE);
-			gDeadPlayerQuit = TRUE;											// Pretend the player is dead.
-			gPlayingGame = FALSE;											// Hop out of the game loop.
+			play_cutscene(ENDGAME_CUTSCENE,TRUE);
 		}
 	}
 

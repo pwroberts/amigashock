@@ -34,6 +34,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "cnvdat.h"
 #include "tmapint.h"
 #include "fl8tmapdv.h"
+#include "span.h"
 
 // prototypes
 void gri_opaque_lit_per_umap_hscan_scanline(grs_per_info *pi, grs_bitmap *bm);
@@ -57,14 +58,6 @@ int		ol_gr_row;
 uchar *ol_ltab;
 #endif
 
-extern "C"
-{
-void opaque_lit_per_hscan_Loop_PPC(int dx, fix l_du, fix l_dv, fix *pl_u, fix *pl_v,
-																	 uchar **pp, fix *pl_y_fix, int *py_cint, fix l_di, fix *pl_i,
-																	 int l_u_mask, int l_v_shift, int l_v_mask, fix l_scan_slope,
-		 														 	 uchar *bm_bits, int gr_row, uchar *ltab);
-}
-/*
 void opaque_lit_per_hscan_Loop_C(int dx, fix l_du, fix l_dv, fix *pl_u, fix *pl_v,
 																 uchar **pp, fix *pl_y_fix, int *py_cint, fix l_di, fix *pl_i,
 																 int l_u_mask, int l_v_shift, int l_v_mask, fix l_scan_slope,
@@ -105,15 +98,15 @@ void opaque_lit_per_hscan_Loop_C(int dx, fix l_du, fix l_dv, fix *pl_u, fix *pl_
  	*pp = p;
  	*py_cint = y_cint;
  }
-*/															 
+															 
 
 
 void gri_opaque_lit_per_umap_hscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
-   register uchar *ltab=grd_screen->ltab;
-   register int 	l_x,y_cint,l_u_mask,l_v_mask,l_v_shift;
-   register fix 	k,l_u,l_v,l_du,l_dv,l_i,l_di,l_y_fix,l_scan_slope;
-	 register int		gr_row;
-   register uchar *bm_bits,*p;
+   uchar *ltab=grd_screen->ltab;
+   int 	l_x,y_cint,l_u_mask,l_v_mask,l_v_shift;
+   fix 	k,l_u,l_v,l_du,l_dv,l_i,l_di,l_y_fix,l_scan_slope;
+	 int		gr_row;
+   uchar *bm_bits,*p;
 
 	 // locals used to speed PPC code
 	 fix	test,l_dtl,l_dxl,l_dyl,l_dtr,l_dyr;
@@ -147,7 +140,7 @@ void gri_opaque_lit_per_umap_hscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
  	 if (l_scan_slope<0) gr_row = -gr_row;
 
 #if InvDiv
-	 k = fix_div(fix_make(1,0),pi->denom);
+	 k = fix_inverse(fix_make(1,0),pi->denom);
    l_u = pi->u0 + fix_mul_asm_safe(pi->unum,k);
    l_v = pi->v0 + fix_mul_asm_safe(pi->vnum,k);
    l_du = fix_mul_asm_safe(pi->dunum,k);
@@ -188,10 +181,26 @@ void gri_opaque_lit_per_umap_hscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
       }
    }
 
+#if defined(__mc68000__)
+   if (l_x<l_xr0 && l_scan_slope>-0x10000 && l_scan_slope<0x10000)
+   {
+      int n=l_xr0-l_x;
+
+      /* going up, the complement of y goes down; gr_row is negative already */
+      FL8_SPAN_PER(fl8_span_per_row, l_u, l_v, l_i, n, l_du, l_dv, l_di, bm_bits, ltab, p, gr_row, l_v_shift,
+         l_u_mask|l_v_mask, l_scan_slope<0 ? ~l_y_fix : l_y_fix, l_scan_slope<0 ? -l_scan_slope : l_scan_slope);
+      l_u+=n*l_du;
+      l_v+=n*l_dv;
+      l_i+=n*l_di;
+      l_y_fix+=n*l_scan_slope;
+      y_cint=fix_int(l_y_fix);
+      l_x=l_xr0;
+   }
+#endif
 #if (defined(PORTABLE_C))	
 	if (l_x<l_xr0)
 	{
-	 opaque_lit_per_hscan_Loop_PPC(l_xr0-l_x, l_du, l_dv, 
+	 opaque_lit_per_hscan_Loop_C(l_xr0-l_x, l_du, l_dv, 
 		 														 &l_u, &l_v, &p, &l_y_fix, 
 		 														 &y_cint, l_di, &l_i,
 		 														 l_u_mask, l_v_shift, l_v_mask, l_scan_slope,
@@ -365,14 +374,6 @@ asm void opaque_lit_per_hscan_68K_Loop(int dx, fix l_du, fix l_dv, fix *l_u, fix
 #endif
 
 
-extern "C"
-{
-void opaque_lit_per_vscan_Loop_PPC(int dy, fix l_du, fix l_dv, fix *pl_u, fix *pl_v,
-																	 uchar **pp, fix *pl_y_fix, int *py_cint, fix l_di, fix *pl_i,
-																	 int l_u_mask, int l_v_shift, int l_v_mask, fix l_scan_slope,
-		 														 	 uchar *bm_bits, int gr_row, uchar *ltab);
-}
-/*
 void opaque_lit_per_vscan_Loop_C(int dy, fix l_du, fix l_dv, fix *pl_u, fix *pl_v,
 																 uchar **pp, fix *pl_x_fix, int *px_cint, fix l_di, fix *pl_i,
 																 int l_u_mask, int l_v_shift, int l_v_mask, fix l_scan_slope,
@@ -414,11 +415,11 @@ void opaque_lit_per_vscan_Loop_C(int dy, fix l_du, fix l_dv, fix *pl_u, fix *pl_
  	*pp = p;
  	*px_cint = x_cint;
  }
-*/
+
 
 void gri_opaque_lit_per_umap_vscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
-	 register int 	 k,x_cint;
-   register uchar *ltab=grd_screen->ltab;
+	 int 	 k,x_cint;
+   uchar *ltab=grd_screen->ltab;
    
 	 // locals used to speed PPC code
 	 fix	l_dxr,l_x_fix,l_u,l_v,l_du,l_dv,l_scan_slope,l_dtl,l_dxl,l_dyl,l_dtr,l_dyr,l_i,l_di;
@@ -454,7 +455,7 @@ void gri_opaque_lit_per_umap_vscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
    l_x_fix=l_y*l_scan_slope+fix_make(pi->xp,0xffff);
 
 #if InvDiv
-	 k = fix_div(fix_make(1,0),pi->denom);
+	 k = fix_inverse(fix_make(1,0),pi->denom);
    l_u = pi->u0 + fix_mul_asm_safe(pi->unum,k);
    l_v = pi->v0 + fix_mul_asm_safe(pi->vnum,k);
    l_du = fix_mul_asm_safe(pi->dunum,k);
@@ -500,10 +501,25 @@ void gri_opaque_lit_per_umap_vscan_scanline(grs_per_info *pi, grs_bitmap *bm) {
       }
    }
 
+#if defined(__mc68000__)
+   if (l_y<l_yr0)
+   {
+      int n=l_yr0-l_y;
+
+      FL8_SPAN_PER(fl8_span_per_col, l_u, l_v, l_i, n, l_du, l_dv, l_di, bm_bits, ltab, p, gr_row+(l_scan_slope>>16),
+         l_v_shift, l_u_mask|l_v_mask, l_x_fix, l_scan_slope);
+      l_u+=n*l_du;
+      l_v+=n*l_dv;
+      l_i+=n*l_di;
+      l_x_fix+=n*l_scan_slope;
+      x_cint=fix_int(l_x_fix);
+      l_y=l_yr0;
+   }
+#endif
 #if (defined(PORTABLE_C))	
 	if (l_y<l_yr0)
 	 {
-		 opaque_lit_per_vscan_Loop_PPC(l_yr0-l_y, l_du, l_dv, 
+		 opaque_lit_per_vscan_Loop_C(l_yr0-l_y, l_du, l_dv, 
 			 														 &l_u, &l_v, &p, &l_x_fix, 
 			 														 &x_cint, l_di, &l_i,
 			 														 l_u_mask, l_v_shift, l_v_mask, l_scan_slope,

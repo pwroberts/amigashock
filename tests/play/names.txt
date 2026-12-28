@@ -1,0 +1,10 @@
+# The name of an object with its shadow, while turning in the full screen.
+run 4
+down right
+run 3
+shot o1
+run 6
+shot o2
+run 5
+shot o3
+quit

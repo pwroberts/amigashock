@@ -48,6 +48,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "bitmap.h"
 #include "cnvdat.h"
 #include "flat8.h"
+#include "clip.h"
+#include "ctxmac.h"
+#include "fill.h"
+#include "chr.h"
+#include "str.h"
 
 void flat8_mono_ubitmap (grs_bitmap *bm, short x, short y)
 {
@@ -63,29 +68,28 @@ void flat8_mono_ubitmap (grs_bitmap *bm, short x, short y)
 
    if (bm->flags & BMF_TRANS)
    {
-      /* transparent bitmap; draw 1's as fcolor, don't draw 0's. */
-      while (h-- > 0)
-      {
-         /* set up scanline. */
-         bit = bm->align;
-         p_src = p_row;
-         w = bm->w;
+      /* by up to 8 pixels, nearly always letters */
+      uchar color = grd_gc.fcolor;
+      int align = bm->align;
 
-         while (w-- > 0)
+      for (; h > 0; h--, p_row += bm->row, p_dst += grd_bm.row)
+      {
+         uchar *d = p_dst;
+
+         p_src = p_row;
+         for (w = bm->w; w > 0; w -= 8, d += 8)
          {
-            /* do current scanline. */
-            if (*p_src & bitmask[bit])
-               *p_dst++ = grd_gc.fcolor;
-            else
-               p_dst++;
-            if (++bit > 7)
-            {
-               bit = 0;
-               p_src++;
-            }
+            uint bits = *p_src++ << align;
+
+            if (align + w > 8)
+               bits |= *p_src >> (8 - align);
+            if (w < 8)
+               bits &= 0xff00 >> w;
+            bits &= 0xff;
+            for (uchar *q = d; bits != 0; q++, bits = (bits << 1) & 0xff)
+               if (bits & 0x80)
+                  *q = color;
          }
-         p_dst += grd_bm.row-bm->w;
-         p_row += bm->row;
       }
    }
    else
@@ -113,4 +117,70 @@ void flat8_mono_ubitmap (grs_bitmap *bm, short x, short y)
          p_row += bm->row;
       }
    }
+}
+
+/* Draws what 8 strings around (x, y) would, in the current color: a shadow for a string
+   there, which has to be drawn on top. Letters are widened by a pixel on all sides, so each
+   is drawn once instead of 8 times. FALSE if it isn't possible, with nothing drawn. */
+bool flat8_shadow_string (char *s, short x0, short y0)
+{
+   grs_font *f = (grs_font *)gr_get_font();
+   uchar *chars = (uchar *)f + f->buf, color = grd_gc.fcolor;
+   short *offsets = f->off_tab;
+   short w, h, x = x0, y = y0;
+   uchar c;
+
+   if (grd_bm.type != BMT_FLAT8 || f->id == 0xcccc || f->h > 30 || grd_gc.fill_type != FILL_NORM)
+      return FALSE;
+   gr_string_size(s, &w, &h);
+   if (x0 - 1 < grd_clip.left || y0 - 1 < grd_clip.top || x0 + w + 1 >= grd_clip.right || y0 + h + 1 >= grd_clip.bot)
+      return FALSE;
+   for (char *p = s; (c = (uchar)*p) != 0; p++)
+      if (c >= f->min && c <= f->max && offsets[c - f->min + 1] - offsets[c - f->min] > 16)
+         return FALSE;
+
+   for (; (c = (uchar)*s) != 0; s++)
+   {
+      int offset, align;
+      uchar *src, *dst;
+      uint32_t above = 0, here = 0, mask;
+
+      if (c == '\n' || c == CHAR_SOFTCR)
+      {
+         x = x0;
+         y += f->h;
+         continue;
+      }
+      if (c > f->max || c < f->min || c == CHAR_SOFTSP)
+         continue;
+      offset = offsets[c - f->min];
+      w = offsets[c - f->min + 1] - offset;
+      align = offset & 7;
+      src = chars + (offset >> 3);
+      dst = grd_bm.bits + (y - 1) * grd_bm.row + x - 1;
+      mask = w == 0 ? 0 : ~0UL << (32 - w);
+      for (int row = 0; row < f->h + 2; row++, src += f->w, dst += grd_bm.row)
+      {
+         uint32_t below = 0, bits;
+
+         if (row < f->h)
+         {
+            below = (uint32_t)src[0] << 24;
+            if (align + w > 8)
+               below |= (uint32_t)src[1] << 16;
+            if (align + w > 16)
+               below |= (uint32_t)src[2] << 8;
+            below = (below << align) & mask;
+            below |= below >> 1 | below >> 2;
+         }
+         bits = above | here | below;
+         above = here;
+         here = below;
+         for (uchar *q = dst; bits != 0; q++, bits = (bits << 1) & 0xffffffffUL)
+            if (bits & 0x80000000UL)
+               *q = color;
+      }
+      x += w;
+   }
+   return TRUE;
 }

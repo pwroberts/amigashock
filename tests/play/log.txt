@@ -1,0 +1,24 @@
+# Reads an email. Without the files of the spoken ones, its text shows instead.
+run 5
+press 8
+run 4
+mouse 110 166 0
+run 2
+mouse 110 166 1
+run 1
+mouse 110 166 0
+run 6
+shot l1
+mouse 110 170 0
+run 2
+mouse 110 170 1
+run 1
+mouse 110 170 0
+run 40
+shot l2
+mouse 110 170 1
+run 1
+mouse 110 170 0
+run 10
+shot l3
+quit

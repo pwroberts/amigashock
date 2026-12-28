@@ -46,16 +46,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 /* functions living in the vector */
 
-extern int gri_line_clip_fill (long, long, grs_vertex *, grs_vertex *);
-extern int gri_iline_clip_fill (long, long, grs_vertex *, grs_vertex *);
-extern int gri_cline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1);
-extern int gri_sline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1);
-extern int gri_hline_clip_fill (short, short, short, long, long);
-extern int gri_vline_clip_fill (short, short, short, long, long);
+extern int gri_line_clip_fill (long, longptr, grs_vertex *, grs_vertex *);
+extern int gri_iline_clip_fill (long, longptr, grs_vertex *, grs_vertex *);
+extern int gri_cline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1);
+extern int gri_sline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1);
+extern int gri_hline_clip_fill (short, short, short, long, longptr);
+extern int gri_vline_clip_fill (short, short, short, long, longptr);
 
-extern int gri_wire_poly_line_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1);
-extern int gri_wire_poly_sline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1);
-extern int gri_wire_poly_cline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1);
+extern int gri_wire_poly_line_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1);
+extern int gri_wire_poly_sline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1);
+extern int gri_wire_poly_cline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1);
 
 /* actual clippers */
 extern int gri_line_clip (grs_vertex *, grs_vertex *);

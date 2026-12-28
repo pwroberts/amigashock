@@ -134,7 +134,7 @@ extern void v_umap(grs_bitmap *bm, int n, grs_vertex **vpl, grs_tmap_info *ti);
 // prototypes
 int do_tmap_tile(g3s_phandle upperleft,g3s_vector *u_vec,g3s_vector *v_vec,int nverts,g3s_phandle *vp,grs_bitmap *bm);
 int do_check_tmap_quad_tile(g3s_phandle *vp,grs_bitmap *bm,int width_count,int height_count);
-int do_tmap(int n,g3s_phandle *vp,grs_bitmap *bm);
+static int do_tmap(int n,g3s_phandle *vp,grs_bitmap *bm);
 int do_tmap_quad_tile(g3s_phandle *vp,grs_bitmap *bm,int width_count,int height_count);
 void calc_warp_matrix2(g3s_phandle upperleft, fix x10,fix x20,fix y10,fix y20,fix z10,fix z20, grs_bitmap *bm);
 int draw_tmap_common(int n, g3s_phandle *vp, grs_bitmap *bm);
@@ -385,7 +385,7 @@ int g3_draw_tmap(int n,g3s_phandle *vp,grs_bitmap *bm)
  	return(do_tmap(n,vp,bm));
  }
 
-int do_tmap(int n,g3s_phandle *vp,grs_bitmap *bm)
+static int do_tmap(int n,g3s_phandle *vp,grs_bitmap *bm)
  {
  	byte				andcode,orcode;
 	int					i;
@@ -552,7 +552,7 @@ int draw_tmap_common(int n, g3s_phandle *vp, grs_bitmap *bm)
  	
 	// always clip for now
 	// copy to temp buffer for clipping
-	BlockMove(vp,vbuf,n*4);
+	BlockMove(vp,vbuf,n*sizeof(g3s_phandle));
 	
 	_n_verts = n = g3_clip_polygon(n,vbuf,_vbuf2);
 	if (n==0) return CLIP_ALL;

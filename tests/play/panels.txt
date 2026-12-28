@@ -1,0 +1,101 @@
+# With SAVGAM06.DAT: presses a grid puzzle, wires, a keypad, then rides an elevator.
+rate 10
+run 3
+level 1 17 17 104
+turn 0
+run 5
+use 577
+run 5
+mouse 27 170 0
+run 1
+mouse 27 170 1
+run 1
+mouse 27 170 0
+run 4
+shot grid1
+mouse 35 170 0
+run 1
+mouse 35 170 1
+run 1
+mouse 35 170 0
+run 4
+mouse 43 186 0
+run 1
+mouse 43 186 1
+run 1
+mouse 43 186 0
+run 4
+shot grid2
+level 1 47 27 150
+turn 192
+run 5
+use 259
+run 5
+mouse 21 165 0
+run 1
+mouse 21 165 1
+run 1
+mouse 21 165 0
+run 4
+mouse 21 175 0
+run 1
+mouse 21 175 1
+run 1
+mouse 21 175 0
+run 4
+shot wire1
+mouse 69 165 0
+run 1
+mouse 69 165 1
+run 1
+mouse 69 165 0
+run 4
+mouse 69 185 0
+run 1
+mouse 69 185 1
+run 1
+mouse 69 185 0
+run 4
+shot wire2
+level 2 44 16 119
+turn 64
+run 5
+use 368
+run 5
+mouse 260 163 0
+run 1
+mouse 260 163 1
+run 1
+mouse 260 163 0
+run 4
+mouse 274 163 0
+run 1
+mouse 274 163 1
+run 1
+mouse 274 163 0
+run 4
+mouse 287 163 0
+run 1
+mouse 287 163 1
+run 1
+mouse 287 163 0
+run 4
+shot keypad
+level 1 15 37 102
+turn 128
+run 5
+use 30
+run 5
+mouse 253 173 0
+run 1
+mouse 253 173 1
+run 1
+mouse 253 173 0
+run 4
+shot ride1
+run 20
+shot ride2
+run 100
+shot ride3
+where
+quit

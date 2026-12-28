@@ -257,7 +257,7 @@ errtype uiSetRegionCursorStack(LGRegion* r, uiCursorStack* cs)
    return OK;
 }
 
-errtype uiGetSlabCursorStack(uiSlab* slab, uiCursorStack** cs)
+errtype uiGetSlabCursorStack(struct _ui_slab* slab, uiCursorStack** cs)
 {
    if (slab == NULL) return ERR_NULL;
    *cs = &slab->cstack;
@@ -371,7 +371,7 @@ errtype get_region_stack(LGRegion*r, cursor_stack** cs)
 // --------------------
 
 
-static uiCursorCallbackId;
+static int uiCursorCallbackId;
 
 errtype ui_init_cursor_stack(uiSlab* slab, LGCursor* default_cursor)
 {
@@ -500,6 +500,7 @@ errtype uiSetCursor(void)
    bool show = MouseLock == 0;
    errtype retval = OK;
    // Spew(DSRC_UI_Cursors,("uiSetCursor(), MouseLock = %d\n",MouseLock));
+   mouse_get_xy(&pos.x,&pos.y);     // was left out: the cursor for wherever pos happened to be
    if (!ui_set_current_cursor(pos))
    {
       retval = ERR_NULL;
@@ -583,7 +584,7 @@ errtype uiShutdownRegionCursors(LGRegion* r)
    return OK;
 }
 
-errtype uiSetSlabDefaultCursor(uiSlab* slab, LGCursor* c)
+errtype uiSetSlabDefaultCursor(struct _ui_slab* slab, LGCursor* c)
 {
    // Spew(DSRC_UI_Cursor_Stack,("uiSetSlabDefaultCursor(%x,%x)\n",slab,c));
    if (slab == NULL) return ERR_NULL;

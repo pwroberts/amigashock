@@ -1,0 +1,15 @@
+# Continues a saved game from the main menu.
+run 30
+shot m1
+press upkey
+run 5
+press enter
+run 10
+shot m2
+press downkey
+run 5
+press enter
+run 30
+shot m3
+where
+quit

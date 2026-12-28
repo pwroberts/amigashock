@@ -31,7 +31,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
    which in turn calls gr_set_upixel
  */
 
-void gri_gen_uhline_fill (short x0, short y0, short x1, long c, long parm)
+void gri_gen_uhline_fill (short x0, short y0, short x1, long c, longptr parm)
 {
    short t;
 

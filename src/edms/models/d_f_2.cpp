@@ -20,7 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //	=============================
 
 
-#include <iostream.h>
 #include "edms_int.h"
 #include "edms_mod.h"					//State and such...
 

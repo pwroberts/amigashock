@@ -1,0 +1,22 @@
+System Shock for the Amiga, version {version} ({date})
+
+This program is free software under the GNU General Public License, version 3 or (at your
+option) any later version: see COPYING.txt. There is no warranty.
+
+Its complete source, with everything needed to build it:
+
+  {repo}
+  commit {commit}
+
+SHA-256 of the programs, which that commit gives again, byte for byte:
+
+{sums}
+It is based on the source of the Macintosh version, Copyright (C) 2015-2018 Night Dive Studios, LLC:
+https://github.com/NightDive-Studio/shockmac
+Changed for the Amiga in December 2026.
+
+Built with m68k-amigaos-gcc 16.2-rc29 (https://github.com/AmigaPorts/m68k-amigaos-gcc). The programs contain
+parts of its C library, libnix (public domain), and of GCC's libgcc (GPL 3 with the GCC Runtime Library
+Exception 3.1).
+
+The game's data isn't included, and isn't covered by this license.

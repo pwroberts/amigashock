@@ -16,17 +16,10 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
  
 */
-#if (defined(PORTABLE_C))	
+#include "fix.h"
 
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-extern fix fix_mul_asm_safe(fix a, fix b);
-#ifdef __cplusplus
-}
-#endif
-
+#if (defined(PORTABLE_C))
+// fix_mul_asm_safe is in fixops.h
 #else
 
 extern asm fix fix_mul_asm_safe(fix a, fix b);

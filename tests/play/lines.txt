@@ -1,0 +1,31 @@
+# Which kind of work makes short lines flash on a real monitor?
+textures 128
+plain 0
+far 0
+wide 0
+title Loading the line test
+load timing/savgam03.dat
+run 6
+caption Line test 1 of 6|Nothing is written
+test 0 6
+run 1
+caption Line test 2 of 6|The processor writes|the picture
+test 1 6
+run 1
+caption Line test 3 of 6|Akiko writes the picture
+test 2 6
+run 1
+caption Line test 4 of 6|Only the colours are set
+test 3 6
+run 1
+caption Line test 5 of 6|The processor writes|to memory that is not shown
+test 4 6
+run 1
+title Line test 6 of 6| |The game turns around
+test 0 2
+check 1
+down right
+run 40
+up right
+check 0
+quit

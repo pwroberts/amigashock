@@ -68,7 +68,7 @@ int gen_vline (short x0, short y0, short y1)
 
 }
 
-int gri_vline_clip_fill (short x0, short y0, short y1, long c, long parm)
+int gri_vline_clip_fill (short x0, short y0, short y1, long c, longptr parm)
 {
    short t;
    int r = CLIP_NONE;

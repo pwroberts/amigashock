@@ -68,7 +68,7 @@ int gen_hline (short x0, short y0, short x1)
    return r;
 }
 
-int gri_hline_clip_fill (short x0, short y0, short x1, long c, long parm)
+int gri_hline_clip_fill (short x0, short y0, short x1, long c, longptr parm)
 {
    int r = CLIP_NONE;
    short t;

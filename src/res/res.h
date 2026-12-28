@@ -58,15 +58,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef __RES_H
 #define __RES_H
 
-//••• For now
-//#define DBG_ON		1
-
-#include <files.h>
 #include "lg.h"
-
-//#ifndef DATAPATH_H
-//#include <datapath.h>
-//#endif
 
 #ifndef __TYPES_H
 #include "lg_types.h"
@@ -102,7 +94,7 @@ typedef ushort RefIndex;	// index part of ref
 //	---------------------------------------------------------
 
 void *ResLock(Id id);								// lock resource & get ptr
-void *ResLockHi(Id id);							// lock resource hi (Mac only)
+void *ResLockHi(Id id);							// same as ResLock
 void ResUnlock(Id id);								// unlock resource
 void *ResGet(Id id);								// get ptr to resource (dangerous!)
 void *ResExtract(Id id, void *buffer);		// extract resource into buffer
@@ -115,82 +107,73 @@ void ResDelete(Id id);								// delete resource forever
 
 //	Each compound resource starts with a Ref Table
 
+//	In memory everything is in the machine's own byte order, and each item is
+//	laid out like the C structure for its type.
+
+#pragma pack(push, 2)		// as in the file, and as on any 68k
 typedef struct {
 	RefIndex numRefs;									// # items in compound resource
 	long offset[1];										// offset to each item (numRefs + 1 of them)
 } RefTable;
+#pragma pack(pop)
 
 void *RefLock(Ref ref);								// lock compound res, get ptr to item
 #define RefUnlock(ref) ResUnlock(REFID(ref))	// unlock compound res item
 void *RefGet(Ref ref);									// get ptr to item in comp. res (dangerous!)
 
 RefTable *ResReadRefTable(Id id);									// alloc & read ref table
-#define ResFreeRefTable(prt) (DisposePtr((Ptr)prt))		// free ref table
-//int ResExtractRefTable(Id id, RefTable *prt, long size); 	// extract reftable
-void *RefExtract(RefTable *prt, Ref ref, void *buff);			// extract ref
+#define ResFreeRefTable(prt) DisposePtr((Ptr)(prt))		// free ref table
+int ResExtractRefTable(Id id, RefTable *prt, long size); 		// extract reftable
+void *RefExtract(RefTable *prt, Ref ref, void *buff);			// extract ref (prt may be NULL)
 
 #define RefIndexValid(prt,index) ((index) < (prt)->numRefs)
 #define RefSize(prt,index) (prt->offset[(index)+1]-prt->offset[index])
 
-int ResNumRefs(Id id); // returns the number of refs in a resource, extracting if necessary.
+int ResNumRefs(Id id);		// number of refs in a resource (reads it if necessary), -1 if not compound
 
 #define REFTABLESIZE(numrefs) (sizeof(RefIndex) + (((numrefs)+1) * sizeof(long)))
 #define REFPTR(prt,index) (((uchar *) prt) + prt->offset[index])
 
-/*
-//	-----------------------------------------------------------
-//		BLOCK-AT-A-TIME ACCESS TO RESOURCES  (resexblk.c)
-//	-----------------------------------------------------------
-
-void ResExtractInBlocks(Id id, void *buff, long blockSize,
-	long (*f_ProcBlock)(void *buff, long numBytes, long iblock));
-void RefExtractInBlocks(RefTable *prt, Ref ref, void *buff, long blockSize,
-	long (*f_ProcBlock)(void *buff, long numBytes, long iblock));
-
-#define REBF_FIRST 0x01		// set for 1st block passed to f_ProcBlock
-#define REBF_LAST  0x02		// set for last block (may also be first!)
-*/
-
 //	-----------------------------------------------------------
 //		IN-MEMORY RESOURCE DESCRIPTORS, AND INFORMATION ROUTINES
 //	-----------------------------------------------------------
-//  For Mac version, keep a handle (rather than ptr).  Most ResDesc info not needed
-//  because the Mac Resource Mgr takes care of it.
 
 //	Each resource id gets one of these resource descriptors
 
-typedef struct 
+typedef struct
 {
-	Handle	hdl;			// Mac resource handle.  NULL if not in memory (on disk)
-	short	 	filenum;	// Mac resource file number
-	uchar 	lock;			// lock count
-	uchar	flags;			// misc flags (RDF_XXX, see below)
-	uchar 	type;			// resource type (RTYPE_XXX, see restypes.h)
+	void		*ptr;			// ptr to resource in memory, NULL if only on disk
+	long		offset;		// offset in file, RES_OFFSET_PENDING if not written yet, 0 if no such resource
+	long		size;			// size in bytes, not compressed, as in the file (see ResSize())
+	long		csize;		// size in bytes in the file
+	Id			next, prev;	// LRU chain, for resources that are in memory and not locked
+	short		filenum;		// file number
+	uchar		lock;			// lock count
+	uchar		flags;		// misc flags (RDF_XXX, see below)
+	uchar		type;			// resource type (RTYPE_XXX, see restypes.h)
 } ResDesc;
 
-#define RESDESC(id) (&gResDesc[id])					// convert id to resource desc ptr
+#define RESDESC(id) (&gResDesc[id])				// convert id to resource desc ptr
 #define RESDESC_ID(prd) ((prd)-gResDesc)		// convert resdesc ptr to id
 
 #define RDF_LZW				0x01		// if 1, LZW compressed
-#define RDF_COMPOUND		0x02		// if 1, compound resource
-#define RDF_RESERVED		0x04		// reserved
-#define RDF_LOADONOPEN	0x08		// if 1, load block when open file
+#define RDF_COMPOUND			0x02		// if 1, compound resource
+#define RDF_RESERVED			0x04		// reserved
+#define RDF_LOADONOPEN		0x08		// if 1, load block when open file
 
 #define RES_MAXLOCK 255				// max locks on a resource
 
-extern ResDesc *gResDesc;				// ptr to big array of ResDesc's
-extern Id resDescMax;						// max id in res desc
-
+extern ResDesc *gResDesc;			// ptr to big array of ResDesc's
+extern Id resDescMax;				// max id in res desc
 
 //	Information about resources
 
-#define ResInUse(id) (gResDesc[id].hdl)
-#define ResPtr(id) (*(gResDesc[id].hdl))
-long ResSize(Id id);										// It's a function now, in res.c
-//#define ResSize(id) (MaxSizeRsrc(gResDesc[id].hdl))
+#define ResInUse(id) ((id) <= resDescMax && gResDesc[id].offset != 0)
+#define ResPtr(id) (gResDesc[id].ptr)
+long ResSize(Id id);								// size in memory
 #define ResLocked(id) (gResDesc[id].lock)
-//#define ResType(id) (gResDesc[id].type)
-//#define ResFilenum(id) (gResDesc[id].filenum)
+#define ResType(id) (gResDesc[id].type)
+#define ResFilenum(id) (gResDesc[id].filenum)
 #define ResFlags(id) (gResDesc[id].flags)
 #define ResCompressed(id) (gResDesc[id].flags & RDF_LZW)
 #define ResIsCompound(id) (gResDesc[id].flags & RDF_COMPOUND)
@@ -200,7 +183,7 @@ long ResSize(Id id);										// It's a function now, in res.c
 //	------------------------------------------------------------
 
 void ResInit();						// init Res, allocate initial ResDesc[]
-void ResTerm();						// term Res (done auto via atexit)
+void ResTerm();						// term Res, closes all files
 
 //	------------------------------------------------------------
 //		RESOURCE FILE ACCESS (resfile.c)
@@ -214,42 +197,29 @@ typedef enum
 	ROM_CREATE			// open for creation (deletes existing)
 } ResOpenMode;
 
-void ResAddPath(char *path);		// add search path for resfiles
-short ResOpenResFile(FSSpec *specPtr, ResOpenMode mode, bool auxinfo);
-void ResCloseFile(short filenum);	// close res file
+void ResAddPath(const char *path);	// add search path for resfiles, tried in order after the plain name
+int ResOpenOnPath(const char *name, int flags);	// open() for any file on that path
+short ResOpenResFile(const char *name, ResOpenMode mode, bool auxinfo);
+												// open res file, returns filenum, or -1 can't open, -2 bad format, -3 no memory
+void ResCloseFile(short filenum);	// close res file, forgetting its resources
 
-#define ResOpenFile(specPtr) ResOpenResFile(specPtr, ROM_READ, FALSE)
-#define ResEditFile(specPtr,creat) ResOpenResFile(specPtr, \
+#define ResOpenFile(name) ResOpenResFile(name, ROM_READ, FALSE)
+#define ResEditFile(name,creat) ResOpenResFile(name, \
 	(creat) ? ROM_EDITCREATE : ROM_EDIT, TRUE)
-#define ResCreateFile(specPtr) ResOpenResFile(specPtr, ROM_CREATE, TRUE)
+#define ResCreateFile(name) ResOpenResFile(name, ROM_CREATE, TRUE)
 
-//#define MAX_RESFILENUM 15			// maximum file number
-
-//extern Datapath gDatapath;			// res system's datapath (others may use)
-/*
-//	---------------------------------------------------------
-//		RESOURCE MEMORY MANAGMENT ROUTINES  (resmem.c)
-//	---------------------------------------------------------
-
-void *ResMalloc(size_t size);
-void *ResRealloc(void *p, size_t newsize);
-void ResFree(void *p);
-void *ResPage(long size);
-
-void ResInstallPager(void *f(long size));
+#define MAX_RESFILENUM 31			// maximum file number
 
 //	---------------------------------------------------------
-//		RESOURCE STATS - ACCESSIBLE AT ANY TIME
+//		RESOURCE MEMORY MANAGMENT ROUTINES  (res.c)
 //	---------------------------------------------------------
 
-typedef struct {
-	ushort numLoaded;					// # resources loaded in ram
-	ushort numLocked;					// # resources locked
-	long totMemAlloc;					// total memory alloted to resources
-} ResStat;
+//	Resources that aren't locked stay in memory until ResMalloc() finds none left.
+//	Then the least recently used ones go.  Other big allocations can do the same
+//	by calling ResPage().
 
-extern ResStat resStat;				// stats computed if proper DBG bit set
-*/
+void *ResMalloc(long size);		// allocate, dropping resources if need be; free with DisposePtr()
+long ResPage(long size);			// drop at least size bytes of resources; returns how many were dropped
 
 //	----------------------------------------------------------
 //		PUBLIC INTERFACE FOR CREATORS OF RESOURCES
@@ -260,96 +230,19 @@ extern ResStat resStat;				// stats computed if proper DBG bit set
 //	----------------------------------------------------------
 
 void ResMake(Id id, void *ptr, long size, uchar type, short filenum,
-	uchar flags);										// make resource from data block
+	uchar flags);										// make resource from data block (which isn't copied)
 void ResMakeCompound(Id id, uchar type, short filenum,
 	uchar flags);										// make empty compound resource
 void ResAddRef(Ref ref, void *pitem, long itemSize);	// add item to compound
 void ResUnmake(Id id);											// unmake a resource
 
-//	----------------------------------------------------------
-//		RESOURCE FILE LAYOUT
-//	----------------------------------------------------------
-/*
-typedef struct					// For Mac version, an array of these are saved in the
-{									// file's 'hTbl' 128 resource.
-	Id 			id;					// resource id
-	uchar 	flags;				// resource flags (RDF_XXX)
-	uchar	type;				// resource type
-} ResDirEntry;
-
-void ResWriteDir(short filenum);	// Mac version: Write out a resource table for the file.
-*/
-/*
-//	Resource-file disk format:  header, data, dir
-
-typedef struct {
-	char signature[16];		// "LG ResFile v2.0\n",
-	char comment[96];			// user comment, terminated with '\z'
-	uchar reserved[12];		// reserved for future use, must be 0
-	long dirOffset;			// file offset of directory
-} ResFileHeader;				// total 128 bytes (why not?)
-
-typedef struct {
-	ushort numEntries;		// # items referred to by directory
-	long dataOffset;			// file offset at which data resides
-									// directory entries follow immediately
-									// (numEntries of them)
-} ResDirHeader;
-
-typedef struct {
-	Id id;						// resource id (if 0, entry is deleted)
-	long size: 24;				// uncompressed size (size in ram)
-	long flags: 8;				// resource flags (RDF_XXX)
-	long csize: 24;			// compressed size (size on disk)
-									// (this size is valid disk size even if not comp.)
-	long type: 8;				// resource type
-} ResDirEntry;
-
-//	Active resource file table
-
-typedef struct {
-	ushort flags;				// RFF_XXX
-	ResFileHeader hdr;		// file header
-	ResDirHeader *pdir;		// ptr to resource directory
-	ushort numAllocDir;		// # dir entries allocated
-	long currDataOffset;		// current data offset in file
-} ResEditInfo;
-
-typedef struct {
-	int fd;						// file descriptor (from open())
-	ResEditInfo *pedit;		// editing info, or NULL if read-only file
-} ResFile;
-
-#define RFF_NEEDSPACK	0x0001			// resfile has holes, needs packing
-#define RFF_AUTOPACK		0x0002			// resfile auto-packs (default TRUE)
-
-extern ResFile resFile[MAX_RESFILENUM+1];
-
-//	Macros to get ptr to resfile's directory, & iterate across entries
-
-#define RESFILE_HASDIR(filenum) (resFile[filenum].pedit)
-#define RESFILE_DIRPTR(filenum) (resFile[filenum].pedit->pdir)
-#define RESFILE_DIRENTRY(pdir,n) ((ResDirEntry *)((pdir) + 1) + (n))
-#define RESFILE_FORALLINDIR(pdir,pde) for (pde = RESFILE_DIRENTRY(pdir,0); \
-	pde < RESFILE_DIRENTRY(pdir,pdir->numEntries); pde++)
-
-extern char resFileSignature[16];		// magic header
-*/
-
 //	--------------------------------------------------------
 //		RESOURCE FILE BUILDING  (resbuild.c)
 //	--------------------------------------------------------
 
-void ResSetComment(int filenum, char *comment);	// set comment
-int ResWrite(Id id);												// write resource to file
-void ResKill(Id id);													// delete resource & remove from file
-//long ResPack(int filenum);									// remove empty entries
-#define ResPack(filenum) 
-
-//#define ResAutoPackOn(filenum) (resFile[filenum].pedit->flags |= RFF_AUTOPACK)
-//#define ResAutoPackOff(filenum) (resFile[filenum].pedit->flags &= ~RFF_AUTOPACK)
-//#define ResNeedsPacking(filenum) (resFile[filenum].pedit->flags & RFF_NEEDSPACK)
-
+void ResSetComment(int filenum, const char *comment);	// set comment
+int ResWrite(Id id);						// write resource to file; returns bytes written, or -1
+void ResKill(Id id);						// delete resource & remove from file
+long ResPack(int filenum);				// remove empty entries (closing the file does this too)
 
 #endif
-

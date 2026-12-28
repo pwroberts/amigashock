@@ -74,7 +74,22 @@ void flat8_flat8_ubitmap (grs_bitmap *bm, short x, short y)
 	
 	if (bm->flags & BMF_TRANS)
 		while (h--) {
-		 for (i=0; i<w; i++)
+		 /* four pixels at once: often all are transparent, or none */
+		 for (i=0; i+4<=w; i+=4) {
+		    ulong four = *(ulong *)(m_src+i);
+
+		    if (four == 0)
+		       continue;
+		    if (((four - 0x01010101UL) & ~four & 0x80808080UL) == 0)
+		       *(ulong *)(m_dst+i) = four;
+		    else {
+		       if (m_src[i]!=0) m_dst[i]=m_src[i];
+		       if (m_src[i+1]!=0) m_dst[i+1]=m_src[i+1];
+		       if (m_src[i+2]!=0) m_dst[i+2]=m_src[i+2];
+		       if (m_src[i+3]!=0) m_dst[i+3]=m_src[i+3];
+		    }
+		 }
+		 for (; i<w; i++)
 		    if (m_src[i]!=0) m_dst[i]=m_src[i];
 		 m_src += brow;
 		 m_dst += grow;

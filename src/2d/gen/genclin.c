@@ -74,15 +74,15 @@ int gen_fix_cline (fix x0, fix y0, grs_rgb c0, fix x1, fix y1, grs_rgb c1)
    
    v0.x = x0; v0.y = y0; 
    v1.x = x1; v1.y = y1; 
-   gr_split_rgb(c0, (uchar *) &(v0.u), (uchar *) &(v0.v), (uchar *) &(v0.w));
-   gr_split_rgb(c1, (uchar *) &(v1.u), (uchar *) &(v1.v), (uchar *) &(v1.w));
+   gr_split_rgb_vertex(c0, &v0);
+   gr_split_rgb_vertex(c1, &v1);
 
    r = grd_cline_clip_fill (gr_get_fcolor(), gr_get_fill_parm(), &v0, &v1);
 
    return r;
 }
 
-int gri_cline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+int gri_cline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 
 {
    int r;

@@ -135,6 +135,11 @@ Ref get_handart(int *x_offset, int *y_offset, short mouse_x, short mouse_y)
    extern ubyte hcount;
 #endif
 
+   // The weapon can have changed in the middle of an attack with one that had more pictures.
+   reset_handart_count(player_struct.actives[ACTIVE_WEAPON]);
+   if (handart_show > (handart_count & 0x7F))
+      handart_show = handart_count & 0x7F;
+
    switch (player_struct.weapons[player_struct.actives[ACTIVE_WEAPON]].type)
    {
       case (GUN_SUBCLASS_PISTOL):
@@ -246,7 +251,7 @@ Ref get_handart(int *x_offset, int *y_offset, short mouse_x, short mouse_y)
       if (mouse_y < 0)
          mouse_y = 0;
       else if (mouse_y > SCREEN_VIEW_HEIGHT)
-         return(NULL);
+         return(0);
       else if (mouse_y > (SCREEN_VIEW_HEIGHT - 10))
          view_base_y++;
 
@@ -258,8 +263,6 @@ Ref get_handart(int *x_offset, int *y_offset, short mouse_x, short mouse_y)
       *x_offset = ((mouse_x - SCREEN_MIDDLE_SCREEN)*factor)/SCREEN_MIDDLE_SCREEN+SCREEN_MIDDLE_SCREEN-15+hand_x;
    }
    *y_offset = view_base_y+(mouse_y/screen_height)+hand_y;
-
-   reset_handart_count(player_struct.actives[ACTIVE_WEAPON]);
 
 /* KLC - don't need this check
    prt = ResReadRefTable(HANDART_ID_BASE + HANDART_NUM);

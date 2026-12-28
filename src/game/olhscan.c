@@ -61,6 +61,7 @@ void olh_init_scan(void);
 void olh_free_scan(void);
 void olh_svga_deal(void);
 ushort olh_scan_objs(void);
+extern frc *_current_fr_context;
 
 
 
@@ -91,7 +92,7 @@ void olh_svga_deal(void)
 {
    if (olh_full_context)
       fr_free_view(olh_full_context);
-   olh_init_single_scan(&olh_full_context,svga_render_context);
+   olh_init_single_scan(&olh_full_context,_current_fr_context);
    x_mul=fix_div(fix_make(320,0),fix_make(grd_mode_cap.w,0));
    y_mul=fix_div(fix_make(200,0),fix_make(grd_mode_cap.h,0));
 }
@@ -111,11 +112,9 @@ ushort olh_scan_objs(void)
       ushort count;
    } objdata[SCAN_OBJ_LIST];
    short objcount = 0;
-#ifdef SVGA_SUPPORT
+   int last_col;
+   uchar candidate[256];         // by color: 0 not asked yet, 1 no, 2 yes
    fauxrend_context* fr = olh_full_context;
-#else
-   fauxrend_context* fr = (full_game_3d) ? olh_full_context : olh_context;
-#endif
    ubyte save_radius = _frp.view.radius;
    
    // Do a monochrome render
@@ -146,42 +145,61 @@ ushort olh_scan_objs(void)
 #endif 
 
    olh_object.obj = OBJ_NULL;
+   last_col = fr_cur_obj_col;
+   LG_memset(candidate, 0, sizeof(candidate));
    // collect samples
    for (y = yl; y < fr->draw_canvas.bm.h; y ++)
-      for (x = xl; x < fr->draw_canvas.bm.w; x ++)
+   {
+      uchar *p = fr->draw_canvas.bm.bits + y*fr->draw_canvas.bm.row;
+      int w = fr->draw_canvas.bm.w;
+
+      if (y > BOTTOM_MARGIN)
+         w = min(w, w - RIGHT_MARGIN + 1);
+      for (x = xl; x < w; )
       {
-         if (y > BOTTOM_MARGIN
-            && x > fr->draw_canvas.bm.w - RIGHT_MARGIN)
-            break;
-         col=(int)(*((fr->draw_canvas.bm.bits)+(y*fr->draw_canvas.bm.row)+(x)));
-         if ((col>=FR_CUR_OBJ_BASE)&&(col<fr_cur_obj_col))         // if we are actually exactly over an object
+         int from = x, n;
+         ulong four;
+
+         /* a run of one color, four pixels at once where that works */
+         col = p[x++];
+         while (x < w && ((x + (long)p) & 3) != 0 && p[x] == col)
+            x++;
+         if (((x + (long)p) & 3) == 0)
+         {
+            four = col * 0x01010101UL;
+            while (x + 4 <= w && *(ulong *)(p + x) == four)
+               x += 4;
+         }
+         while (x < w && p[x] == col)
+            x++;
+         if ((col>=FR_CUR_OBJ_BASE)&&(col<last_col))         // if we are actually exactly over an object
          {
             ObjID obj = (ObjID)fr_col_to_obj[col-FR_CUR_OBJ_BASE];
-            if (olh_candidate(obj))
+
+            if (candidate[col] == 0)
+               candidate[col] = olh_candidate(obj) ? 2 : 1;
+            if (candidate[col] == 2)
             {
                int i;
-               for (i = 0; i < objcount; i++)
-                  if (objdata[i].obj == obj)
-                  {
-                     objdata[i].x += x;
-                     objdata[i].y += y;
-                     objdata[i].count++;
-                     goto found;
-                  }
-               // not found, so add the object
-               if (objcount >= SCAN_OBJ_LIST) // no more room in list, how sad.
-                  continue;
-               i = objcount++;
-               objdata[i].obj = obj;
-               objdata[i].x = x;
-               objdata[i].y = y;
-               objdata[i].count = 1;
-            found:
-//               mprintf ("found %d at (%d,%d) (x,y) now (%d,%d), count now %d\n",obj,x,y,objdata[i].x,objdata[i].y,objdata[i].count);
-               ;
+
+               for (i = 0; i < objcount && objdata[i].obj != obj; i++)
+                  ;
+               if (i == objcount)      // not found, so add the object
+               {
+                  if (objcount >= SCAN_OBJ_LIST) // no more room in list, how sad.
+                     continue;
+                  objcount++;
+                  objdata[i].obj = obj;
+                  objdata[i].x = objdata[i].y = objdata[i].count = 0;
+               }
+               n = x - from;
+               objdata[i].x += (from + x - 1) * n / 2;
+               objdata[i].y += y * n;
+               objdata[i].count += n;
             }
          }
       }
+   }
 
    // now pick the best one.  
    if (objcount > 0)

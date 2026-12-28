@@ -70,6 +70,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "frquad.h"
 #include "frparams.h"
 #include "frflags.h"
+#include "keepview.h"
 #include "fr3d.h"    // for coor
 
 #include "refstuf.h"
@@ -255,6 +256,20 @@ void do_seen_pass(void)
  * new diamond scan pipeline, eh?
  * direction codes are 1 NE, 2 SE, 3 SW, 4 NW
  */
+extern int fr_draw_limit;     // see frterr.c
+
+static void pipe_tile(void)
+{
+   if (fr_draw_limit&&_fdt_dist>fr_draw_limit)
+      me_subclip_set(_fdt_mptr,SUBCLIP_OUT_OF_CONE);     // as after drawing it
+   else
+   {
+      dumb_hack_for_now(_fdt_x,_fdt_y);
+      keep_view_tile();
+      fr_draw_tile();
+   }
+}
+
 void draw_dir_dir(int dir, int st, int len)
 {
    short dmm=diag_map_moves[dir], dmx=diag_moves[dir][0], dmy=diag_moves[dir][1];
@@ -269,8 +284,7 @@ void draw_dir_dir(int dir, int st, int len)
       if ((_fdt_x>=0)&&(_fdt_x<fr_map_x)&&(_fdt_y>=0)&&(_fdt_y<fr_map_y))
 	      if (me_subclip(_fdt_mptr)!=SUBCLIP_OUT_OF_CONE)
 		   {
-		      dumb_hack_for_now(_fdt_x,_fdt_y);
-		      fr_draw_tile();
+		      pipe_tile();
 	      }
       _fdt_mptr+=dmm;
       _fdt_x+=dmx;
@@ -339,8 +353,7 @@ int fr_pipe_go_3(void)
             if (me_subclip(_fdt_mptr)!=SUBCLIP_OUT_OF_CONE)
             {
 	            _fdt_mask=(int)*loc_code_ptr;      // the endcap
-	            dumb_hack_for_now(_fdt_x,_fdt_y);
-	            fr_draw_tile();
+	            pipe_tile();
             }
          }
          if (clip_len[j]<p_dir)
@@ -377,8 +390,7 @@ int fr_pipe_go_3(void)
 			      if (me_subclip(_fdt_mptr)!=SUBCLIP_OUT_OF_CONE)
 				   {
                   _fdt_mask=quad_code_to_mask_2[(j*QUAD2_DELTA)+QUAD2_LEFT_FORK];
-				      dumb_hack_for_now(_fdt_x,_fdt_y);
-				      fr_draw_tile();
+				      pipe_tile();
 			      }
             }
 	      }
@@ -390,8 +402,7 @@ int fr_pipe_go_3(void)
    {
 	 	_fdt_mask=(int)quad_code_to_mask_2[QUAD2_CENTER];
       _fdt_x=_fr_x_cen; _fdt_y=_fr_y_cen; _fdt_mptr=center;
-      dumb_hack_for_now(_fdt_x,_fdt_y);
-   	fr_draw_tile();
+      pipe_tile();
    }
 #ifndef CLEAR_AS_WE_GO
    for (j=0; j<64; j++)

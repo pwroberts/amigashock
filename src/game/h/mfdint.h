@@ -116,6 +116,8 @@ extern ObjID panel_ref_unexpose(int mfd_id, int func);
 
 #define NUM_MFD_HANDLERS 4
 
+struct _MFD;
+struct _mfd_handler;
 typedef bool (*MFD_handlerProc) (struct _MFD* mfd, uiEvent* ev, struct _mfd_handler *mh);
 typedef bool (*MFD_SimpHandler) (struct _MFD* mfd, uiEvent* ev);
 

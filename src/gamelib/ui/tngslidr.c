@@ -24,7 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 errtype tng_slider_init(void *ui_data, TNG *ptng, TNGStyle *sty, int alignment, int min, int max, int value, int increm, LGPoint size)
 {
    return(tng_slider_full_init(ui_data, ptng, sty, alignment, min, max, value, increm, size,
-      NULL, NULL, NULL, NULL, NULL));
+      0, 0, 0, 0, 0));
 }
 
 // Initializes the TNG slider

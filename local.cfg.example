@@ -1,0 +1,18 @@
+# Copy this to local.cfg, which git ignores, and fill in your own paths.
+
+# The data files of the PC CD version, put together as in README.md, with eight saved games
+# (SAVGAM00.DAT to SAVGAM07.DAT) for the tests.
+SHOCK_DATA = ~/shock/data
+# The folder with CITALOG.RES and CITBARK.RES, if they are elsewhere.
+#SHOCK_LOGS = ~/shock/cd/CDROM/DATA
+
+# For the emulated Amigas: A1200 Kickstarts, and Workbench disks (for SetPatch).
+KICKSTART_30 = ~/amiga/kick30.rom
+KICKSTART_31 = ~/amiga/kick31.rom
+WORKBENCH_30 = ~/amiga/wb30-workbench.adf
+WORKBENCH_31 = ~/amiga/wb31-workbench.adf
+#FSUAE = /Applications/FS-UAE.app/Contents/MacOS/fs-uae
+
+# Saved games for two of the tests, which are skipped without them (docs/DEVELOPMENT.md).
+#SHOCK_GRID_SAVES = ~/shock/saves/grid
+#SHOCK_LEVER_SAVES = ~/shock/saves/lever

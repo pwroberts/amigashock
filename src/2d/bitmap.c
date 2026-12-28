@@ -77,7 +77,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "grbm.h"
 #include "grmalloc.h"
 
-extern long		gScreenRowbytes;
+#include "memdev.h"
 
 /* initialize a new bitmap structure. set bits, type, flags, w, and h from
    arguments. set align to 0 and calculate row from width depending on what
@@ -90,7 +90,7 @@ void gr_init_bm (grs_bitmap *bm, uchar *p, uchar type, ushort flags,
 
   /* calculate row from type and w. */
   switch (type) {
-		case BMT_DEVICE: row = gScreenRowbytes; break; 	// row = gr_calc_row (w); break;
+		case BMT_DEVICE: row = grd_memory_row; break; 	// row = gr_calc_row (w); break;
    	case BMT_MONO: row = (w+7)/8; break;
   	case BMT_FLAT8: case BMT_TLUC8: row = w; break;
    	case BMT_FLAT24: row = 3*w; break;

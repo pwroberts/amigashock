@@ -87,7 +87,7 @@ int gen_fix_sline (fix x0, fix y0, fix i0, fix x1, fix y1, fix i1)
 }
 
 
-int gri_sline_clip_fill (long c, long parm, grs_vertex *v0, grs_vertex *v1)
+int gri_sline_clip_fill (long c, longptr parm, grs_vertex *v0, grs_vertex *v1)
 {
    int r;
    grs_vertex u0, u1;

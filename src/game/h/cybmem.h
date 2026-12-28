@@ -39,6 +39,7 @@ void Memory_Check();
 int slorkatron_memory_check();
 
 // If LZW stuff ever gets lots more efficient, may need to raise this up some.
+#include "lzw.h"
 #define BIG_BUFFER_SIZE (LZW_BUFF_SIZE+3)
 
 #define MINIMUM_GAME_THRESHOLD       540000   // this will be tweaked as appropriate...
