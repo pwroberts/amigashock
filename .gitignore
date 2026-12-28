@@ -30,3 +30,18 @@
 *.exe
 *.out
 *.app
+
+# The Amiga port
+/build
+/toolchain
+/local.cfg
+/data
+__pycache__/
+.DS_Store
+# Game data and saved games are never part of this repository
+*.lha
+*.adf
+*.rom
+*.hdf
+SAVGAM*
+savgam*
