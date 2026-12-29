@@ -85,8 +85,9 @@ If you want to save space, you can leave out:
 - SV*: never used.
 - LO*: the cutscenes, which are then skipped. In English, only the three
   LOW* files are used (14 MB).
-- FRN* and GER*: the French and German speech. Those languages then show
-  logs and messages as text only.
+- FRNALOG.RES, FRNBARK.RES, GERALOG.RES and GERBARK.RES: the French and
+  German speech. Those languages then show logs and messages as text only.
+  Keep FRNSTRNG.RES and GERSTRNG.RES: French and German need them.
 - CITALOG.RES and CITBARK.RES (62 MB): English speech
 
 If the game stops with "Could not open string resource", the data files
