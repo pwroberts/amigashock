@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  * $Date: 1994/10/27 04:56:12 $
  */
 
+#include "tour.h"
 #include <stdlib.h>
 
 
@@ -412,8 +413,7 @@ int shield_absorb_damage(int damage, ubyte, byte shield_absorb, ubyte shield_thr
 
 
 bool alternate_death = FALSE;
-extern void play_cutscene(int id, bool show_credits);
-#define DEATH_CUTSCENE 1
+#include "cutscene.h"
 
 // kill_player()
 // kills the player, checks for traps and stuff, so on
@@ -447,7 +447,7 @@ bool kill_player(void)
    {
       amap_reset();
      secret_render_fx=0;
-      play_cutscene(DEATH_CUTSCENE,FALSE);
+      play_cutscene(DEATH_CUTSCENE,TRUE);
    }
 
    return(quick_death | alternate_death);
@@ -602,6 +602,13 @@ ubyte damage_player(int damage, ubyte dtype, ubyte flags)
       play_digi_fx(SFX_STATIC, -1);
    }
 #endif
+
+   if (tour_safe && damage >= *cur_hp)       // port: the tour of all levels goes on
+   {
+      damage = *cur_hp - 1;
+      if (damage <= 0)
+         return 0;
+   }
 
    // did we take more damage than hit points?? - eeeegggads! we're dead
    if ((*cur_hp)<=damage)

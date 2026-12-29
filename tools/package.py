@@ -6,6 +6,7 @@
   tools/package.py --draft        the same from changes that aren't committed, as SystemShock-VERSION-draft.lha
   tools/package.py --private      PRIVATE-*.lha with the game's data, saved games and the speed test, for a
                                   machine of your own. Never publish these.
+  tools/package.py --tour         SystemShock-Tour.lha, the tour of all levels (make_tour.py) with an icon
 
 SOURCE.txt in the archive to publish says from which commit it was made. The archive gets only the files
 listed here, and they are searched for game data (nodata.py).
@@ -20,8 +21,9 @@ import subprocess
 from pathlib import Path
 
 import nodata
+from make_tour import tour
 from paths import DATA, LOGS_FROM, ROOT
-from play import LOGS, data_files
+from play import LOGS, MOVIES, data_files
 
 REPO = "https://github.com/pwroberts/amigashock"
 OUT = ROOT / "build/package"
@@ -34,6 +36,9 @@ PUBLIC = ["SystemShock.info"] + ["SystemShock/" + n for n in [
     "COPYING.txt", "SOURCE.txt", "data/COPY-DATA-HERE.txt"]]
 DISK, DRAWER, TOOL, PROJECT = 1, 2, 3, 4
 NOWHERE = 0x80000000
+# A script's window isn't the active one: typing there holds back what the script writes, and so the script, until Return.
+# The window stays until its close gadget is clicked.
+CONSOLE, QUIET = "CON:0/30/600/120/", "/INACTIVE/CLOSE/WAIT"
 W, H = 60, 30                                      # about square on a hires screen
 
 
@@ -165,22 +170,47 @@ def private():
     shutil.copy(ROOT / "build/bench/bench020.exe", game / "timing/bench")
     for n in ["speed.txt", "turning.txt"]:
         shutil.copyfile(SRC / n, game / "timing" / n)
-    shutil.copyfile(SRC / "SpeedTest", game / "SpeedTest")
+    for n in ["SpeedTest", "C2PTest"]:
+        shutil.copyfile(SRC / n, game / n)
     icon(game / "SpeedTest.info", PROJECT, SRC / "speed.svg", (30, 60), tool="C:IconX",
-         tooltypes=["WINDOW=CON:0/30/600/120/SpeedTest"], stack=16384)
+         tooltypes=["WINDOW=" + CONSOLE + "SpeedTest" + QUIET], stack=16384)
+    icon(game / "C2PTest.info", PROJECT, SRC / "speed.svg", (130, 60), tool="C:IconX",
+         tooltypes=["WINDOW=" + CONSOLE + "C2PTest" + QUIET], stack=16384)
     pack("PRIVATE-SystemShock.lha", ["SystemShock", "SystemShock.info"])
     # Only what changes between versions, so that no saved games are overwritten.
-    pack("PRIVATE-Update.lha", [f"SystemShock/{n}" for n in ["SystemShock", "SystemShock060", "README.txt", "SpeedTest",
+    pack("PRIVATE-Update.lha", [f"SystemShock/{n}" for n in ["SystemShock", "SystemShock060", "README.txt", "SpeedTest", "C2PTest",
                                                               "timing/bench", "timing/speed.txt", "timing/turning.txt"]])
     for n in LOGS:
         shutil.copyfile(LOGS_FROM / n, game / "data" / n.lower())
     pack("PRIVATE-Logs.lha", [f"SystemShock/data/{n.lower()}" for n in LOGS])
+    for n in MOVIES:
+        shutil.copyfile(LOGS_FROM / n, game / "data" / n.lower())
+    pack("PRIVATE-Cutscenes.lha", [f"SystemShock/data/{n.lower()}" for n in MOVIES])
+
+
+def pack_tour():
+    """The tour has a program of its own, the same as the game but for its name, so that it works with any version that is there."""
+    subprocess.run(["make", "-s", "-j6", "build/020/shock.exe"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    shutil.rmtree(STAGE, ignore_errors=True)
+    game = STAGE / "SystemShock"
+    (game / "timing").mkdir(parents=True)
+    (game / "timing/tour.txt").write_text(tour(rate=0))
+    shutil.copyfile(SRC / "Tour", game / "Tour")
+    shutil.copy(ROOT / "build/020/shock.exe", game / "SystemShockTour")
+    subprocess.run([BIN / "m68k-amigaos-strip", game / "SystemShockTour"], check=True)
+    icon(game / "Tour.info", PROJECT, SRC / "tour.svg", (330, 12), tool="C:IconX",
+         tooltypes=["WINDOW=" + CONSOLE + "Tour" + QUIET], stack=16384)
+    bad = nodata.find(p for p in game.rglob("*") if p.is_file())
+    if bad:
+        raise SystemExit(f"game data: {bad}")
+    pack("SystemShock-Tour.lha", [f"SystemShock/{n}" for n in ["SystemShockTour", "Tour", "Tour.info", "timing/tour.txt"]])
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--draft", action="store_true")
     p.add_argument("--private", action="store_true")
+    p.add_argument("--tour", action="store_true")
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    private() if a.private else public(a.draft)
+    pack_tour() if a.tour else private() if a.private else public(a.draft)

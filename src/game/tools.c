@@ -51,6 +51,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "player.h"
 #include "faketime.h"
 #include "cit2d.h"
+#include "statics.h"
 
 //•••#include <gifd.h>
 
@@ -179,6 +180,16 @@ void draw_hires_halfsize_bm(Ref id, int x, int y)
 errtype draw_raw_res_bm_extract(Ref id, int x, int y)
 {
    grs_bitmap bm;
+   RefTable *rt;
+   bool big;
+
+   // The PC CD's HD/DATA/INTRO.RES has a picture of 320x320, too big for frameBuffer. Extracted,
+   // its memory would be free again before it is drawn.
+   rt = ResReadRefTable(REFID(id));
+   big = RefSize(rt,REFINDEX(id)) > FRAME_BUFFER_SIZE;
+   ResFreeRefTable(rt);
+   if (big)
+      return draw_raw_resource_bm(id,x,y);
    extract_temp_res_bitmap(&bm,id);
    ss_bitmap(&bm,x,y);
    return OK;

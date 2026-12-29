@@ -1,0 +1,8 @@
+FailAt 100
+Echo "This compares ways to bring the picture to the screen, for about half a minute."
+Echo "The monitor may go dark for a second. Please leave the mouse and keyboard alone."
+Version >c2p.txt SystemShock FILE
+timing/bench >>c2p.txt c2p
+Echo >>c2p.txt "END"
+Type c2p.txt
+Echo "Done. The results are also in c2p.txt. You can close this window now."

@@ -1,0 +1,20 @@
+# With --movies and --save '': the intro starts by itself, as there is no saved game, and Escape ends it.
+rate 10
+run 28
+shot intro1
+run 84
+shot intro2
+run 140
+shot intro3
+run 280
+shot intro4
+press esc
+run 30
+shot menu
+# The menu's first line plays it again, to the end.
+press enter
+run 3000
+shot intro5
+run 340
+shot menu2
+quit

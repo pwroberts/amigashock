@@ -1,0 +1,14 @@
+FailAt 100
+Echo "The game now plays by itself: it looks around, walks and fights on every level."
+Echo "This takes some minutes. Please leave the mouse and keyboard alone."
+If EXISTS tour.txt
+  If NOT EXISTS tour-old.txt
+    Rename tour.txt tour-old.txt
+  EndIf
+EndIf
+Version >tour.txt full
+Echo >>tour.txt "Memory:"
+Avail >>tour.txt
+SystemShockTour >>tour.txt -script timing/tour.txt
+Echo >>tour.txt "END"
+Echo "Done. The results are in tour.txt. You can close this window now."

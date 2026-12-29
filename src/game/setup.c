@@ -61,6 +61,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "scrntext.h"
 #include "prefs.h"
 #include "shock.h"
+#include "cutscene.h"
 
 // intro.res
 #define RES_bmIntroGraphics1       0x26c
@@ -69,20 +70,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define REF_IMG_bmContinueScreen   0x26e0000
 #define RES_bmIntroGraphics4       0x26f
 
-// The PC version's cutscenes
-#define START_CUTSCENE   0
-#define DEATH_CUTSCENE   1
-#define WIN_CUTSCENE     2
-#define ENDGAME_CUTSCENE 3
-#define SECRET_EXIT_TO_DOS_CUTSCENE 4
-
 extern char save_game_name[];
 extern bool really_quit_key_func(short keycode, ulong context, void* data);
-extern void play_cutscene(int id, bool show_credits);
 extern errtype object_data_load(void);
 extern void start_music(void);
 extern bool create_initial_game_func(short undefined1, ulong undefined2, void *undefined3);
-char current_cutscene = -1;
 extern void musicai_shutdown(void);
 
 // One kind of cursor key
@@ -539,7 +531,6 @@ errtype journey_credits_func(bool draw_stuff)
 
 void journey_credits_done()
 {
-   extern char current_cutscene;
    if ((current_cutscene != WIN_CUTSCENE)&&(current_cutscene != SECRET_EXIT_TO_DOS_CUTSCENE))
    {
       musicai_shutdown();
@@ -1042,7 +1033,8 @@ void setup_start()
    startup_music = FALSE;
    save_game_exists = (valid_save != 0);
 
-   play_intro_anim = FALSE;
+   // Without a saved game, the PC game starts with the intro.
+   play_intro_anim = setup_mode != SETUP_CREDITS && !save_game_exists && start_first_time && cutscene_there(START_CUTSCENE);
    if (setup_mode != SETUP_CREDITS)
       setup_mode = SETUP_JOURNEY;
 
@@ -1075,6 +1067,11 @@ void setup_start()
    load_da_palette();
 
    uiShowMouse(NULL);
+   if (play_intro_anim)
+   {
+      play_cutscene(START_CUTSCENE, TRUE);
+      return;
+   }
    switch (setup_mode)
    {
       case SETUP_DIFFICULTY:
@@ -1103,7 +1100,9 @@ void setup_exit()
    ResCloseFile(intro_num);
 
 #ifdef PALFX_FADES
-   if (pal_fx_on) 
+   if (play_intro_anim)
+      ;                                 // there is nothing to be seen yet
+   else if (pal_fx_on) 
       palfx_fade_down();
    else {
       gr_set_fcolor(BLACK);
@@ -1137,16 +1136,3 @@ void setup_loop()
    if (pal_fx_on)
       palette_advance_all_fx(TickCount());
 }
-
-// The cutscenes need the PC version's animation library, which isn't in the source.
-// So go on to what comes after them: the credits if the game is won, or the menu.
-void play_cutscene(int id, bool)
-{
-   current_cutscene = id;
-   setup_mode = (id == WIN_CUTSCENE) ? SETUP_CREDITS : SETUP_JOURNEY;
-   if (_current_loop == SETUP_LOOP)
-      journey_draw(0);
-   else
-      change_mode_func(0,0,(void *)SETUP_LOOP);
-}
-

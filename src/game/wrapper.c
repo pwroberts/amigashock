@@ -1588,7 +1588,7 @@ void gamma_dealfunc(uint gamma_qvar)
 void language_change(uchar lang)
 {
    extern int string_res_file, mfdart_res_file;
-   extern const char *const mfdart_files[];
+   extern int open_mfdart(int lang);
    extern const char *const language_files[];
    extern void invent_language_change(void);
    extern void mfd_language_change(void);
@@ -1597,7 +1597,7 @@ void language_change(uchar lang)
    ResCloseFile(string_res_file);
    ResCloseFile(mfdart_res_file);
 
-   mfdart_res_file=ResOpenFile(mfdart_files[lang]);
+   mfdart_res_file=open_mfdart(lang);
    if(mfdart_res_file<0)
       critical_error(CRITERR_RES|2);
    

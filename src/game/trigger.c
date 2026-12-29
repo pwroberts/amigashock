@@ -1257,7 +1257,7 @@ errtype trap_questbit_func(int p1, int p2, int p3, int p4)
 
 extern bool alternate_death;
 
-extern void play_cutscene(int id, bool show_credits);
+#include "cutscene.h"
 
 errtype trap_cutscene_func(int p1, int p2, int, int)
 {

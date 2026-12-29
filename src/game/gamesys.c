@@ -830,8 +830,7 @@ extern ObjID shodan_avatar_id;
 #define REALSPACE_HUDS    (HUD_RADPOISON|HUD_BIOPOISON|HUD_FATIGUE|HUD_BIOHAZARD|HUD_RADIATION|HUD_ZEROGRAV|HUD_ENVIROUSE)
 
 
-extern void play_cutscene(int id, bool show_credits);
-#define ENDGAME_CUTSCENE 3
+#include "cutscene.h"
 
 void do_stuff_every_second()
 {
@@ -986,7 +985,7 @@ void do_stuff_every_second()
 		if(remain<CIT_CYCLE)
 		{
 			secret_render_fx=0;
-			play_cutscene(ENDGAME_CUTSCENE,TRUE);
+			play_cutscene(DEATH_CUTSCENE,TRUE);		// as the PC game does
 		}
 	}
 

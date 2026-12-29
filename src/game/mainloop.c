@@ -51,6 +51,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "setup.h"
 #include "setploop.h"
 #include "gameloop.h"
+#include "cutscene.h"
 
 
 // are we "paused"
@@ -61,10 +62,9 @@ extern void automap_loop(void);
 extern void amap_start();
 extern void amap_exit();
 
-// The PC version's cutscenes aren't here: play_cutscene goes on to what comes after them.
-void (*citadel_loops[])(void)={game_loop,game_loop,game_loop,game_loop,setup_loop,game_loop,setup_loop,game_loop,automap_loop};
-void (*enter_modes[])(void)={screen_start,fullscreen_start,screen_start,screen_start,setup_start,screen_start,setup_start,fullscreen_start,amap_start};
-void (*exit_modes[])(void)={screen_exit,fullscreen_exit,screen_exit, screen_exit,setup_exit,screen_exit,setup_exit,fullscreen_exit,amap_exit};
+void (*citadel_loops[])(void)={game_loop,game_loop,game_loop,game_loop,setup_loop,game_loop,cutscene_loop,game_loop,automap_loop};
+void (*enter_modes[])(void)={screen_start,fullscreen_start,screen_start,screen_start,setup_start,screen_start,cutscene_start,fullscreen_start,amap_start};
+void (*exit_modes[])(void)={screen_exit,fullscreen_exit,screen_exit, screen_exit,setup_exit,screen_exit,cutscene_exit,fullscreen_exit,amap_exit};
 
 void loopmode_switch(short *cmode)
 {

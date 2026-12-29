@@ -62,13 +62,13 @@ It needs the PC game's data, and copies files from it to `build/run`.
 
 ## The game
 
-The whole game is there in plain C, apart from music and the cutscenes. It builds into `build/020/shock.exe` (68020 to
+The whole game is there in plain C, apart from music. It builds into `build/020/shock.exe` (68020 to
 68040, tuned for the 68030) and `build/060/shock.exe`, and for the Mac into `build/host/shock`, which is for testing and
 has no window.
 
     shock [-data directory] [-fast] [-script file] [saved game]
 
-- It needs the PC CD version's `DATA` files in a directory `data` next to the program. Saved games are the PC version's;
+- It needs the PC CD version's `DATA` files in a directory `data` next to the program. Both Steam versions have the same files: `STEAM-DATA.md`. Saved games are the PC version's;
   the PC game also loads the ones that the port writes (checked with one).
 - **Without `CITALOG.RES` and `CITBARK.RES`**, logs and messages show their text instead of being spoken.
 - **Texture size** is in the video options: auto, 64 or 128. Auto takes 64x64 when memory is short. Settings are in
@@ -126,7 +126,24 @@ Where things are:
 - **The Mac source leaves some names undefined that the PC version was built with.** `ELEVATOR_PACKRAT` is one: without it,
   elevators don't move. If something from the PC game does nothing, look for an `#ifdef` around it.
 
-Not there yet: music, the cutscenes (introduction, death, endings: the game goes on to what comes after them).
+Not there yet: music.
+
+### Cutscenes
+
+`src/game/port/cutscene.c` plays the CD's movies for 320x200: `LOWINTR.RES` (118 s; `LOFRINTR.RES` and `LOGEINTR.RES` in French and
+German), `LOWDETH.RES` (17 s) and `LOWEND.RES` (54 s). Without a file, the game goes on to what comes after it. The format is described
+at the top of that file. How `CDSHOCK.EXE` uses them, and the same here:
+
+- The numbers are 0 death, 1 intro, 2 ending; levels use them too. Running out of time on the station shows the death.
+- The intro starts by itself only if there is no saved game. With sound it has no subtitles; the others always have them.
+- Escape or a mouse button ends all but the ending, which goes on to the credits.
+- Not the same: the PC game prefers `SVGA*.RES` (600x300) and falls back to the floppy version's `START1`, `DEATH` and `WIN1`. Both aren't
+  supported.
+
+Pictures at six moments of the intro are the PC game's to the pixel (`lowres_cutscenes 1` in `CYB.CFG`, no sound).
+`tools/play.py --movies` adds the files: `cutscene.txt` (with `--save '' --saves /nonexistent`), `cutdeath.txt`, and `cutsound.txt` by the real clock.
+On an emulated 68030 at `--speed real`, the death showed all 90 pictures and the ending 554 of 565, and the sound never broke off.
+It needs 400 to 500 KB of memory while it plays, and is skipped without.
 
 ### Speed
 
@@ -139,8 +156,19 @@ after the first round, 0.81 s after the second, 0.69 s with wide pixels.
 in a row, so burst mode seems to be off. The conversion to bitplanes was 17% of the time, far more than the emulator says. `tests/bench/main.c` times memory and a few instructions, to compare with real
 machines.
 
+- Version 0.19: **Mikael Kalms' chunky to planar for the 68030** (`c2p1x1_8_c5_030_2`, public domain, `c2p_run` in `c2p.c`) in the
+  place of our own. Whole screen, all new, FS-UAE with exact cycles (`uae_cpu_cycle_exact=true`, `uae_cpu_multiplier=14`, 50 MHz; its writes to
+  chip RAM are faster than the CD32's): 23.9 ms, before 29.3. Kalms measured 1.22 frames of 20 ms for 256 lines on a Blizzard 1230-IV at
+  50 MHz, so 19 ms for 200. Akiko's 22.5 ms are nearly all bus time (24 of 32 accesses go to chip RAM or Akiko). As they are this close,
+  the game times both at the start (`akiko_faster`): `use_akiko` 0 never, 1 the faster one, 2 always.
+- The same collection has one that leaves two of the five passes to the blitter (`tests/bench/kalms_c3b1.s`), the way ADoom goes on a 68030: 40% less
+  time for the processor, but the picture is ready about 20 ms later. Only in the test (`bench c2p`, the icon C2PTest).
+- **Akiko stays the fastest on the CD32** (15 kHz screen): Akiko 23.9 ms, Kalms' routine 32.1, with the blitter 20.0 but
+  ready only after 54.0. In a window: Akiko 19.7, processor 25.7. The game chose Akiko by itself. Not the 19 ms of the Blizzard: the times are about
+  what the instructions (13 to 14 ms) and the memory accesses (14 ms) take one after the other, as if nothing went on during a write to chip RAM.
+  That makes about 27 ms the least for the processor alone here. The blitter one isn't in the game: 4 ms less for a picture 30 ms later.
 - Version 0.8: **Akiko**, the CD32's own chip for bitplanes (`convert_akiko` in `c2p.c`; `use_akiko` in `shock.cfg`).
-  On the CD32 it does a full screen in 22.5 ms, against 41 ms by the processor, and it is right with the data cache on
+  On the CD32 it does a full screen in 22.5 ms, against 41 ms by the processor, and it is right with the data cache on.
   `c2p_find_akiko` checks it at the start. FS-UAE's Akiko (`uae_cd32c2p=true`,
   `uae_chipset_compatible=-`) gives wrong results, so there the game falls back to the processor: only a real CD32 tests it.
   Where nearly all pixels change, the search for differences is skipped for six frames.
@@ -177,6 +205,8 @@ machines.
 - **A run can stop for good without the game being wrong**: in about 1 of 100 runs FS-UAE's shared folder forgets to wake the
   program that asked for a file. Seen with a watcher inside the game: it waited for the DOS reply signal (0x100), and went on with
   the right pictures as soon as another process touched the folder. `play_all.py` tries such a run once more and says so.
+  Checked again on 28 December 2026 by loading new games and levels over and over: 3 stops in 714 rounds from the shared folder, none in some
+  2,700 rounds from `RAM:` with the same program. One run of the tour stood still for minutes and then went on by itself.
 - Emulator windows open behind the others and never take the focus (`SDL_MAC_BACKGROUND_APP`); `SHOCK_HIDDEN=1` shows none.
 - `tools/play_all.py` does that for all scripts, and then `tools/live.py`, which plays in real time through the Amiga's
   own keyboard and mouse input (`tests/typer`), from a Shell or Workbench. Its pictures include the sprites, read from the
@@ -189,6 +219,22 @@ machines.
   `tools/profile.py --file` and the program with symbols that `package.py` keeps for each version in `build/package`.
   `tools/wb.py` unpacks an archive on an emulated Workbench 3.1 and clicks the icons (`tests/wb`).
 - `tools/nodata.py` looks for pieces of the game's data in all that git would publish. Run it before pushing.
+- **The tour of all levels** (`tools/make_tour.py`, `src/game/port/tour.c`): three scenes on each of the 16 levels, cyberspace included.
+  In each it looks around, walks a few corners or fights, by keys and mouse, starting from new games, so it needs no saved games. A
+  scene fails if the player doesn't get there or nothing is hit. `tools/tour.py --on host --on 68030 --on 68060` plays it at fixed
+  steps and compares all (a minute); `--keep` checks the kept view. `tools/tour_scout.py` finds places for scenes and
+  tries them out, some 500 of them.
+- `tools/package.py --tour` makes only `SystemShock-Tour.lha`, the tour in real time for an Amiga, with an icon. It has no game data
+  and no saved games, and a program of its own, `SystemShockTour`. It writes `tour.txt`, with the time per frame of each scene.
+  In real time, the title stays (at least 2 s) until the 3D view is there, reading from disk doesn't count (`ResLoading`), and nothing
+  is loaded ahead (`preload_off`). To look around, the player turns by time (`sweep`), so that a slow machine shows more than a few frames.
+  Every scene fails if the view turns faster than 280 degrees a second (`check_view`): in cyberspace the player's `alpha` is part of a
+  quaternion, which 0.15 took for an angle.
+  Before each scene, `fresh` makes the player new (`init_player`, after ending what is active) and `give` fills the inventory by `KIT` in
+  `make_tour.py`: about what one would have found by that level, from the objects in the game's own maps. In 0.15 and 0.16 radiation
+  poisoning stayed from scene to scene, as only a new game had reset the player and there was just one. `check_fresh` fails a scene for that.
+- `tools/clips.py` films the tour with the Mac build (`SHOCK_FILM`) as 48 videos and one of all, in `build/clips`. They run at 28
+  frames per second, more than a real Amiga does, and show the game's own art.
 - `tools/monkey.py` plays at random on the Mac build, with AddressSanitizer looking for bad memory accesses.
 
 ## Toolchain
@@ -204,6 +250,10 @@ It is a release candidate: stay on this version unless there is a reason to move
   assembly in the Mac source needs converting; its instruction syntax is close to vasm's.
 - C library: libnix (`-mcrt=nix20`), used for both compiling and linking.
 - `020` build: `-m68020 -mtune=68030`. `060` build: `-m68060`. Neither uses an FPU.
+
+- **GCC 16.2 gets some signed 64-bit divisions by 2, 4 and so on wrong**: it makes the mask of the sign in the register that still
+  holds the low half of the number. Seen in `tour.c` only, on both builds; the Mac was right. `tools/check_signmask.py build/020 build/060`
+  looks for it in all the assembly; `make` runs it. Divide 32-bit numbers instead.
 
 ## Things to know
 

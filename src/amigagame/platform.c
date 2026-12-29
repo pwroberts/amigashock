@@ -85,6 +85,8 @@ void platform_close(void)
 
 void platform_palette(void)
 {
+   if (script_curtain)
+      return;
    grd_memory_pal_changed = FALSE;
    display_palette(grd_memory_pal);
 }
@@ -189,6 +191,8 @@ static void show_pointer(void)
 
 void platform_show(void)
 {
+   if (script_curtain)
+      return;
    if (grd_memory_pal_changed)
       platform_palette();
    if (mouse_sprite)

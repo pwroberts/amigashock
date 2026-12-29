@@ -23,38 +23,47 @@ from paths import DATA, LOGS_FROM as CD, ROOT
 
 
 LOGS = ["CITALOG.RES", "CITBARK.RES"]
+MOVIES = ["LOWINTR.RES", "LOWDETH.RES", "LOWEND.RES"]
 
 
 def data_files():
     for p in sorted(DATA.iterdir()):
         if p.suffix.upper() in (".RES", ".DAT", ".BIN") and not p.name.upper().startswith(("SAVGAM", "CURRSAVE")) \
-                and p.name.upper() not in LOGS:
+                and p.name.upper() not in LOGS + MOVIES:
             yield p
 
 
 def play(where, a):
     script = Path(a.script)
+    extras = (LOGS if a.logs else []) + (MOVIES if getattr(a, "movies", False) else [])
     prefs = f"textures {a.textures // 64}\n" if a.textures else ""
     if a.wide:
         prefs += "wide_pixels 1\n"
     saves = {p.name.lower(): p for p in Path(a.saves).glob("SAVGAM*.DAT")}
     args = ["-script", "script.txt"] + ([a.save.lower()] if a.save else [])
-    name = f"play-{where}" + (f"-{os.getpid()}" if where == "host" and len(a.on or []) > 1 else "")
+    name = getattr(a, "name", None) or \
+        f"play-{where}" + (f"-{os.getpid()}" if where == "host" and len(a.on or []) > 1 else "")
     if where == "host":
         out = ROOT / "build/run" / name
         out.mkdir(parents=True, exist_ok=True)
         for old in out.iterdir():
             if old.is_file():
                 old.unlink()
-        if a.logs:
-            for n in LOGS:
-                (out / n.lower()).symlink_to(CD / n)
+        for n in extras:
+            (out / n.lower()).symlink_to(CD / n)
+        data = DATA
+        if extras and a.save == "":         # DATA has saved games, which the menu would find
+            data = out / "data"
+            data.mkdir(exist_ok=True)
+            for p in data_files():
+                (data / p.name.lower()).unlink(missing_ok=True)
+                (data / p.name.lower()).symlink_to(p)
         for n, p in saves.items():
             (out / n).write_bytes(p.read_bytes())
         (out / "script.txt").write_bytes(script.read_bytes())
         (out / "shock.cfg").write_text(prefs)
         env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
-        r = subprocess.run([ROOT / "build/host/shock", "-data", DATA] + args, cwd=out, env=env,
+        r = subprocess.run([ROOT / "build/host/shock", "-data", data] + args, cwd=out, env=env,
                            capture_output=True, text=True, timeout=a.timeout)
         if r.returncode:
             print(r.stderr[:3000])
@@ -64,16 +73,14 @@ def play(where, a):
         for old in hd.iterdir():
             if old.is_file():
                 old.unlink()
-    if not a.logs:
-        for n in LOGS:
-            if (hd / "data" / n.lower()).exists():
-                (hd / "data" / n.lower()).unlink()
+    for n in LOGS + MOVIES:
+        if n not in extras and (hd / "data" / n.lower()).exists():
+            (hd / "data" / n.lower()).unlink()
     with tempfile.NamedTemporaryFile("w", suffix=".cfg") as cfg:
         cfg.write(prefs)
         cfg.flush()
         files = {f"data/{p.name.lower()}": p for p in data_files()}
-        if a.logs:
-            files.update({f"data/{n.lower()}": CD / n for n in LOGS})
+        files.update({f"data/{n.lower()}": CD / n for n in extras})
         files.update(saves)
         files.update({"script.txt": script, "shock.cfg": cfg.name})
         binary = ROOT / f"build/{'060' if where == '68060' else '020'}/shock.exe"
@@ -93,6 +100,7 @@ def main():
     p.add_argument("--save", default="SAVGAM00.DAT", help="'' for none")
     p.add_argument("--saves", default=DATA, help="the directory with the saved games")
     p.add_argument("--logs", action="store_true", help="with the spoken logs")
+    p.add_argument("--movies", action="store_true", help="with the cutscenes")
     p.add_argument("--png", action="store_true", help="turn the pictures into .png files")
     p.add_argument("--timeout", type=float, default=300)
     p.add_argument("script")

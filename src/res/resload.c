@@ -30,6 +30,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 //	Returns: ptr to resource, or NULL if problem
 
+void (*ResLoading)(bool on);
+
 void *ResLoadResource(Id id)
 {
 	ResDesc *prd = RESDESC(id);
@@ -44,11 +46,17 @@ void *ResLoadResource(Id id)
 		DebugStr("ResLoadResource: out of memory");
 		return(NULL);
 		}
+	if (ResLoading)
+		ResLoading(TRUE);
 	if (!ResRetrieve(id, p))
 		{
 		DisposePtr((Ptr)p);
-		return(NULL);
+		p = NULL;
 		}
+	if (ResLoading)
+		ResLoading(FALSE);
+	if (p == NULL)
+		return(NULL);
 	prd->ptr = p;
 	return(p);
 }

@@ -38,11 +38,16 @@ static struct channel {
 static struct log_buffer {
    struct IOAudio io[2];         /* left, right */
    bool sent;
+   long len;
    UBYTE *data;
 } log_buffers[2];
 static bool log_on, log_started;
 static int log_rate, log_volume, log_next;
 static ULONG log_start;
+static long (*log_read)(uchar *buf, long size);
+static long log_piece;          /* the size of a buffer */
+static long log_heard;          /* samples that have been played */
+static bool log_news;           /* log_heard has changed */
 static int log_gaps;            /* how often it fell silent, because nobody called alogdev_busy in time */
 
 static void start(struct IOAudio *io, int channel, UBYTE *data, ULONG len, int rate, int loops, int vol)
@@ -213,7 +218,7 @@ bool sounddev_busy(int sample)
 /* Reads the next part of the log and plays it after what is playing. */
 static void log_more(struct log_buffer *b)
 {
-   long len = alogfile_read(b->data, LOG_BUFFER) & ~1L;
+   long len = log_read(b->data, log_piece) & ~1L;
    struct log_buffer *other;
 
    if (len < 2)
@@ -226,20 +231,22 @@ static void log_more(struct log_buffer *b)
    for (int side = 0; side < 2; side++)
       start(&b->io[side], side, b->data, len, log_rate, 1, log_volume);
    Permit();
+   b->len = len;
    b->sent = TRUE;
 }
 
-bool alogdev_play(const char *file, Id id, int volume)
+bool alogdev_stream(long (*read)(uchar *buf, long size), int rate, int volume, long piece)
 {
-   long len;
-
    if (!opened)
       return FALSE;
    alogdev_stop();
-   if (!alogfile_open(file, id, &len, &log_rate))
-      return FALSE;
+   log_read = read;
+   log_rate = rate;
+   log_piece = piece;
+   log_heard = 0;
+   log_news = FALSE;
    for (int i = 0; i < 2; i++) {
-      log_buffers[i].data = (UBYTE *)AllocMem(LOG_BUFFER, MEMF_CHIP);
+      log_buffers[i].data = (UBYTE *)AllocMem(log_piece, MEMF_CHIP);
       release(i);                /* a sample there ends early */
       hw[i].owner = THE_LOG;
    }
@@ -255,8 +262,33 @@ bool alogdev_play(const char *file, Id id, int volume)
    for (int i = 0; i < 2; i++)
       log_more(&log_buffers[i]);
    log_started = TRUE;
-   sndclock_start(SNDCLOCK_LOG, len, log_rate, 1);
    return TRUE;
+}
+
+bool alogdev_play(const char *file, Id id, int volume)
+{
+   long len;
+   int rate;
+
+   if (!opened)
+      return FALSE;
+   alogdev_stop();
+   if (!alogfile_open(file, id, &len, &rate))
+      return FALSE;
+   if (!alogdev_stream(alogfile_read, rate, volume, LOG_BUFFER)) {
+      alogfile_close();
+      return FALSE;
+   }
+   sndclock_start(SNDCLOCK_LOG, len, rate, 1);
+   return TRUE;
+}
+
+long alogdev_heard(void)
+{
+   if (!log_news)
+      return 0;
+   log_news = FALSE;
+   return log_heard;
 }
 
 void alogdev_stop(void)
@@ -273,7 +305,7 @@ void alogdev_stop(void)
       }
       b->sent = FALSE;
       if (b->data != NULL)
-         FreeMem(b->data, LOG_BUFFER);
+         FreeMem(b->data, log_piece);
       b->data = NULL;
       hw[i].owner = NOBODY;
    }
@@ -293,6 +325,8 @@ static bool log_poll(void)
          WaitIO((struct IORequest *)&b->io[0]);
          WaitIO((struct IORequest *)&b->io[1]);
          b->sent = FALSE;
+         log_heard += b->len;
+         log_news = TRUE;
          log_more(b);
          log_next ^= 1;
       } else

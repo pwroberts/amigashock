@@ -60,6 +60,8 @@ say what each would have done on a real Amiga, only that it was wrong.
 | `mfd_gump_expose`, `gump_pickup` (`mfdgump.c`) | The panel with the contents of a crate or body, still open after going to another level, looked into an object there that isn't a container. | Original |
 | `shodan_phase_in` (`gamesys.c`) | Hitting SHODAN's avatar in cyberspace pushes back her face on the screen, also when it isn't there. **Then it cleared bits at address 0 and up, which on an Amiga is the operating system's memory.** Found by random play (seed 2084). | Original |
 | `load_current_map` (`saveload.c`) | What is to be removed from the physics is kept in a list until the end of the frame. Dying in cyberspace changes the level before that, and the new level's physics were then told to remove the old one's objects. Found by random play (seed 2095). | Original |
+| `draw_raw_res_bm_extract` (`tools.c`) | **The Continue screen drew from memory that was already freed**, with `INTRO.RES` from the CD's `HD/DATA` or a Steam version: its picture is 320x320, too big for the fixed buffer. See `STEAM-DATA.md`. | Original |
+| `language_change`, `init_load_resources` | Not a crash but an end with an error message: French or German without `MFDFRN.RES` or `MFDGER.RES`, which the Enhanced Edition lacks. Now with the English art. | Original |
 
 ## Didn't crash, but didn't work
 

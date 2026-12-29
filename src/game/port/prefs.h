@@ -21,7 +21,7 @@ typedef struct
    Boolean doKeepView;       /* the 3d view is not drawn again while nothing in it changes */
    Boolean doFps;            /* frames per second at the top left */
    Boolean doForce15kHz;     /* always a 15 kHz screen, even if the Workbench uses a 31 kHz one */
-   Boolean doAkiko;          /* use the CD32's Akiko chip for the bitplanes, where it works */
+   short doAkiko;            /* the CD32's Akiko chip for the bitplanes: 0 never, 1 if it is faster, 2 always */
    Boolean doForcePal;       /* a 50 Hz screen; else it has 60 Hz, as on the PC (nearly: 70) */
 } ShockPrefs;
 

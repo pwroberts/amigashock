@@ -6,6 +6,13 @@
 
 bool script_open(const char *name);
 bool script_running(void);
+bool script_real_time(void);           /* rate 0 */
+
+/* The title stays on the screen, whatever the game draws. */
+extern bool script_curtain;
+/* Ticks of the real clock spent reading from disk, at rate 0. */
+extern long script_loading;
+
 /* The time by the script: only frames count. */
 long script_ticks(void);
 /* After each frame: the next input. */

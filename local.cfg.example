@@ -1,9 +1,9 @@
 # Copy this to local.cfg, which git ignores, and fill in your own paths.
 
-# The data files of the PC CD version, put together as in README.md, with eight saved games
+# The data files of the PC CD version, put together as in package/COPY-DATA-HERE.txt, with eight saved games
 # (SAVGAM00.DAT to SAVGAM07.DAT) for the tests.
 SHOCK_DATA = ~/shock/data
-# The folder with CITALOG.RES and CITBARK.RES, if they are elsewhere.
+# The folder with CITALOG.RES, CITBARK.RES and LOW*.RES, if they are elsewhere.
 #SHOCK_LOGS = ~/shock/cd/CDROM/DATA
 
 # For the emulated Amigas: A1200 Kickstarts, and Workbench disks (for SetPatch).

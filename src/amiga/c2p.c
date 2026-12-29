@@ -10,14 +10,14 @@
    the next. So a copy of the last picture is kept, and only what differs is converted.
 
    On a 68030 two things count besides the number of instructions. A loop has to fit in the
-   256 bytes of the instruction cache, so looking for differences and converting are two
-   loops, and parts of the second run twice. And after a write to chip RAM the processor goes
+   256 bytes of the instruction cache, so looking for differences and converting are apart. And after a write to chip RAM the processor goes
    on until it needs memory again, so between two of those there is work on registers. */
 
 #include <exec/types.h>
 #include <graphics/gfxbase.h>
 #include <proto/exec.h>
 #include <proto/graphics.h>
+#include <proto/timer.h>
 #include "c2p.h"
 
 #define BLIND 6
@@ -33,8 +33,9 @@ typedef struct {
    on, and copies them there. Returns where the 0 is. */
 group *c2p_scan(const uint8_t *pixels, long to_last, long groups, group *list, uint8_t *to) __asm__("c2p_scan");
 
-/* Converts the groups of such a list. planes: the start of the first plane. */
-void c2p_convert(const group *list, uint8_t *planes) __asm__("c2p_convert");
+/* Converts groups that are next to each other. to: where the first one goes in the first plane.
+   half: 16 bytes for each group, and 4 more. */
+void c2p_run(const uint8_t *pixels, uint8_t *to, long groups, uint8_t *half) __asm__("c2p_run");
 
 asm("	.text\n	.balign 16\n	.globl c2p_scan\n"
    "c2p_scan:\n"
@@ -68,99 +69,149 @@ asm("	.text\n	.balign 16\n	.globl c2p_scan\n"
    "	movem.l (%sp)+,%d2-%d7/%a2-%a6\n"
    "	rts\n");
 
-/* exchanges the bits of mask in x with those `shift` higher in y, d4 is lost */
-#define EXCHANGE(x, y, shift, mask) \
-   "	move.l " y ",%d4\n" \
-   "	lsr.l #" shift ",%d4\n" \
-   "	eor.l " x ",%d4\n" \
-   "	and.l " mask ",%d4\n" \
-   "	eor.l %d4," x "\n" \
-   "	lsl.l #" shift ",%d4\n" \
-   "	eor.l %d4," y "\n"
+/* This is c2p1x1_8_c5_030_2 by Mikael Kalms, from his collection of these routines, which is in the
+   public domain (https://github.com/Kalmalyzer/kalms-c2p), for our bitplanes and for a run of groups.
 
-/* the pass over 4 bits, with x in an address register */
-#define ACROSS(x, y) \
-   "	move.l " x ",%d6\n" \
-   EXCHANGE("%d6", y, "4", "%d5") \
-   "	move.l %d6," x "\n"
+   The pass over 4 bits comes first, and splits the pixels in two halves with four planes each. The first
+   loop converts one half and keeps the other in fast RAM for the second loop, so both loops fit the
+   instruction cache. Results wait in d5, d7, a4 and a5, and are written one at a time in the middle of the
+   work on the next group, with at least 28 clocks on registers after each: so long a write to chip RAM
+   takes at 50 MHz. All 32 pixels take about 480 clocks. */
 
-/* (sp) is where the group goes, then the list and the masks. The last two of each four results wait in a2 and d7 until
-   there is work to do meanwhile. */
-asm("	.balign 16\n	.globl c2p_convert\n"
-   "c2p_convert:\n"
+/* exchanges the bits of mask in x with those `shift` higher in y, t is lost */
+#define EXCHANGE(x, y, shift, mask, t) \
+   "	move.l " y "," t "\n	lsr.l #" shift "," t "\n" \
+   "	eor.l " x "," t "\n	and.l " mask "," t "\n	eor.l " t "," x "\n" \
+   "	lsl.l #" shift "," t "\n	eor.l " t "," y "\n"
+/* the same over 4 bits, up to where x is still to be done with t */
+#define SPLIT(x, y) \
+   "	move.l " x ",%d7\n	lsl.l #4,%d7\n	eor.l " y ",%d7\n	and.l %d6,%d7\n	eor.l %d7," y "\n"
+#define SPLIT2(x) \
+   "	lsr.l #4,%d7\n	eor.l %d7," x "\n"
+/* exchanges the low half of x with the high half of y */
+#define WORDS(x, y) \
+   "	move.w " y ",%d7\n	move.w " x "," y "\n	swap " y "\n	move.w " y "," x "\n"
+
+/* In the first loop a1 is in plane 1, in the second in plane 5. */
+asm("	.balign 16\n	.globl c2p_run\n"
+   "c2p_run:\n"
    "	movem.l %d2-%d7/%a2-%a6,-(%sp)\n"
-   "	move.l 48(%sp),%a0\n"
-   "	move.l 52(%sp),%a1\n"
-   "	move.l 8000(%a1),%a2\n"              /* nothing waits yet: writes what is there */
-   "	move.l (%a1),%d7\n"
-   "	move.l #0x55555555,-(%sp)\n"
-   "	move.l #0x33333333,-(%sp)\n"
-   "	move.l #0x0f0f0f0f,-(%sp)\n"
-   "	move.l #0x00ff00ff,-(%sp)\n"
-   "	move.l %a0,-(%sp)\n"
-   "	clr.l -(%sp)\n"
-   "	jra 1f\n"
-   "9:	move.l %a2,8000(%a1)\n"
-   "	move.l %d7,(%a1)\n"
-   "	lea 24(%sp),%sp\n"
-   "	movem.l (%sp)+,%d2-%d7/%a2-%a6\n"
-   "	rts\n"
-   "1:	move.l 4(%sp),%a0\n"
-   "	move.l (%a0)+,%d0\n"
-   "	jeq 9b\n"
-   "	move.l (%a0)+,(%sp)\n"
-   "	move.l %a0,4(%sp)\n"
-   "	move.l %d0,%a0\n"
-   "	move.l 8(%sp),%d5\n"
-   "	moveq #0,%d6\n"
-   /* longs 0 2 4 6, then 1 3 5 7: the passes over 16 bits, by how they are read, and 8 */
-   "2:	move.l (%a0)+,%d0\n"
-   "	move.w -2(%a0),%d2\n"
-   "	move.w 12(%a0),%d0\n"
-   "	swap %d2\n"
-   "	move.l 4(%a0),%d1\n"
-   "	move.w 14(%a0),%d2\n"
-   "	move.w 6(%a0),%d3\n"
-   "	move.w 20(%a0),%d1\n"
-   "	swap %d3\n"
-   "	move.w 22(%a0),%d3\n"
-   EXCHANGE("%d0", "%d1", "8", "%d5")
-   EXCHANGE("%d2", "%d3", "8", "%d5")
-   "	not.l %d6\n"
-   "	jeq 3f\n"
-   "	move.l %d0,%a3\n"
-   "	move.l %d1,%a4\n"
-   "	move.l %d2,%a5\n"
-   "	move.l %d3,%a6\n"
-   "	jra 2b\n"
-   "3:	move.l 12(%sp),%d5\n"
-   ACROSS("%a3", "%d0")
-   ACROSS("%a4", "%d1")
-   ACROSS("%a5", "%d2")
-   ACROSS("%a6", "%d3")
-   "	movem.l 16(%sp),%d5-%d6\n"
-   "	move.l (%sp),%a0\n"
-   /* planes 3 to 0, then 7 to 4 */
-   "4:\n"
-   EXCHANGE("%d0", "%d2", "2", "%d5")
-   "	move.l %a2,8000(%a1)\n"
-   EXCHANGE("%d1", "%d3", "2", "%d5")
-   "	move.l %d7,(%a1)\n"
-   "	move.l %a0,%a1\n"
-   EXCHANGE("%d0", "%d1", "1", "%d6")
-   "	move.l %d0,24000(%a1)\n"
-   EXCHANGE("%d2", "%d3", "1", "%d6")
-   "	move.l %d1,16000(%a1)\n"
-   "	move.l %d2,%a2\n"
-   "	move.l %d3,%d7\n"
-   "	cmp.l (%sp),%a0\n"
+   "	movem.l 48(%sp),%a0-%a3\n"           /* pixels, to, groups, half */
+   "	move.l %a2,%d0\n"
+   "	jeq 9f\n"
+   "	lsl.l #5,%d0\n"
+   "	lea 4(%a0,%d0.l),%a2\n"              /* the loops have read a long ahead at their ends */
+   "	lea 8000(%a1),%a1\n"
+   "	move.l #0x00ff00ff,%a6\n"
+   "	move.l #0xf0f0f0f0,%d6\n"
+   "	move.l (%a0)+,%d2\n	move.l (%a0)+,%d0\n	move.l (%a0)+,%d3\n	move.l (%a0)+,%d1\n"
+   SPLIT("%d2", "%d0") SPLIT2("%d2")
+   SPLIT("%d3", "%d1") SPLIT2("%d3")
+   "	move.l %d2,(%a3)+\n	move.l %d3,(%a3)+\n"
+   "	move.l (%a0)+,%d4\n	move.l (%a0)+,%d2\n	move.l (%a0)+,%d5\n	move.l (%a0)+,%d3\n"
+   SPLIT("%d4", "%d2") SPLIT2("%d4")
+   SPLIT("%d5", "%d3") SPLIT2("%d5")
+   "	move.l %d4,(%a3)+\n	move.l %d5,(%a3)+\n"
+   WORDS("%d0", "%d2") "	move.w %d7,%d2\n"
+   WORDS("%d1", "%d3") "	move.w %d7,%d3\n"
+   "	jra 2f\n"
+   "	.balign 16\n"
+   "1:	move.l (%a0)+,%d0\n	move.l (%a0)+,%d3\n	move.l (%a0)+,%d1\n"
+   "	move.l %d7,8000(%a1)\n"
+   SPLIT("%d2", "%d0") SPLIT2("%d2")
+   SPLIT("%d3", "%d1")
+   "	move.l %d2,(%a3)+\n"
+   SPLIT2("%d3")
+   "	move.l %d3,(%a3)+\n"
+   "	move.l %d5,%a5\n"
+   "	move.l (%a0)+,%d4\n	move.l (%a0)+,%d2\n	move.l (%a0)+,%d5\n	move.l (%a0)+,%d3\n"
+   "	move.l %a4,(%a1)+\n"
+   SPLIT("%d4", "%d2") SPLIT2("%d4")
+   SPLIT("%d5", "%d3") SPLIT2("%d5")
+   WORDS("%d0", "%d2")
+   "	move.l %d4,(%a3)+\n"
+   "	move.w %d7,%d2\n"
+   WORDS("%d1", "%d3")
+   "	move.l %d5,(%a3)+\n"
+   "	move.w %d7,%d3\n"
+   "	move.l %a5,-8004(%a1)\n"
+   "2:	move.l #0x33333333,%d5\n"
+   EXCHANGE("%d0", "%d2", "2", "%d5", "%d7")
+   EXCHANGE("%d1", "%d3", "2", "%d5", "%d7")
+   "	move.l %a6,%d4\n"
+   "	move.l #0x55555555,%d5\n"
+   EXCHANGE("%d0", "%d1", "8", "%d4", "%d7")
+   "	move.l %d1,%d7\n	lsr.l #1,%d7\n	eor.l %d0,%d7\n	and.l %d5,%d7\n	eor.l %d7,%d0\n"
+   "	move.l %d0,16000(%a1)\n"
+   "	add.l %d7,%d7\n	eor.l %d1,%d7\n"
+   EXCHANGE("%d2", "%d3", "8", "%d4", "%d1")
+   "	move.l %d3,%d1\n	lsr.l #1,%d1\n	eor.l %d2,%d1\n	and.l %d1,%d5\n	eor.l %d5,%d2\n"
+   "	move.l %d2,%a4\n"
+   "	move.l (%a0)+,%d2\n"
+   "	add.l %d5,%d5\n	eor.l %d3,%d5\n"
+   "	cmp.l %a0,%a2\n"
    "	jne 1b\n"
-   "	lea 32000(%a1),%a0\n"
-   "	move.l %a3,%d0\n"
-   "	move.l %a4,%d1\n"
-   "	move.l %a5,%d2\n"
-   "	move.l %a6,%d3\n"
-   "	jra 4b\n");
+   "	move.l %d7,8000(%a1)\n	move.l %a4,(%a1)+\n	move.l %d5,-8004(%a1)\n"
+
+   /* the other half, for planes 4 to 7 */
+   "	movem.l 52(%sp),%a1-%a2\n"
+   "	move.l 60(%sp),%a0\n"
+   "	move.l %a2,%d0\n"
+   "	lsl.l #4,%d0\n"
+   "	lea 4(%a0,%d0.l),%a2\n"
+   "	add.l #40000,%a1\n"
+   "	move.l #0x55555555,%d4\n"
+   "	move.l #0x33333333,%d5\n"
+   "	move.l %a6,%d6\n"
+   "	move.l (%a0)+,%d0\n	move.l (%a0)+,%d1\n	move.l (%a0)+,%d2\n	move.l (%a0)+,%d3\n"
+   WORDS("%d0", "%d2") "	move.w %d7,%d2\n"
+   WORDS("%d1", "%d3") "	move.w %d7,%d3\n"
+   EXCHANGE("%d0", "%d2", "2", "%d5", "%d7")
+   EXCHANGE("%d1", "%d3", "2", "%d5", "%d7")
+   "	jra 4f\n"
+   "	.balign 16\n"
+   "3:	move.l (%a0)+,%d1\n	move.l (%a0)+,%d2\n	move.l (%a0)+,%d3\n"
+   "	move.l %d7,8000(%a1)\n"
+   WORDS("%d0", "%d2") "	move.w %d7,%d2\n"
+   WORDS("%d1", "%d3") "	move.w %d7,%d3\n"
+   "	move.l %d2,%d7\n	lsr.l #2,%d7\n	eor.l %d0,%d7\n"
+   "	move.l %a4,(%a1)+\n"
+   "	and.l %d5,%d7\n	eor.l %d7,%d0\n	lsl.l #2,%d7\n	eor.l %d7,%d2\n"
+   EXCHANGE("%d1", "%d3", "2", "%d5", "%d7")
+   "	move.l %a5,-8004(%a1)\n"
+   "4:\n"
+   EXCHANGE("%d0", "%d1", "8", "%d6", "%d7")
+   "	move.l %d1,%d7\n	lsr.l #1,%d7\n	eor.l %d0,%d7\n	and.l %d4,%d7\n	eor.l %d7,%d0\n"
+   "	add.l %d7,%d7\n	eor.l %d1,%d7\n"
+   "	move.l %d0,16000(%a1)\n"
+   EXCHANGE("%d2", "%d3", "8", "%d6", "%d1")
+   "	move.l %d3,%d1\n	lsr.l #1,%d1\n	eor.l %d2,%d1\n	and.l %d4,%d1\n	eor.l %d1,%d2\n"
+   "	add.l %d1,%d1\n	eor.l %d1,%d3\n"
+   "	move.l (%a0)+,%d0\n"
+   "	move.l %d2,%a4\n"
+   "	move.l %d3,%a5\n"
+   "	cmp.l %a0,%a2\n"
+   "	jne 3b\n"
+   "	move.l %d7,8000(%a1)\n	move.l %a4,(%a1)+\n	move.l %a5,-8004(%a1)\n"
+   "9:	movem.l (%sp)+,%d2-%d7/%a2-%a6\n"
+   "	rts\n");
+
+/* The groups of a list. Starting a run takes longer than converting one group more, so a single one
+   between two others is converted with them: it is the same as before. */
+static void convert(const group *list)
+{
+   static uint8_t half[16 * GROUPS + 4] __attribute__((aligned(4)));
+
+   while (list->from != 0) {
+      const group *first = list;
+      long groups;
+
+      do
+         groups = ((list++)->from - first->from) / 32 + 1;
+      while (list->from != 0 && list->from - first->from <= 32 * (groups + 1));
+      c2p_run(first->from, first->to, groups, half);
+   }
+}
 
 /* The CD32's Akiko chip does it too: 8 longs of pixels written to it come back as one long for each
    plane. Its port isn't kept in the data cache; if it is on some machine, c2p_find_akiko sees that
@@ -168,6 +219,7 @@ asm("	.balign 16\n	.globl c2p_convert\n"
 #define AKIKO_ID ((volatile UWORD *)0xb80002)
 
 static bool akiko, works;
+static ULONG cpu_time, akiko_time;
 
 static void convert_akiko(const group *list)
 {
@@ -193,9 +245,49 @@ static void convert_akiko(const group *list)
                 : "+a" (l) : : "d0", "a1", "cc", "memory");
 }
 
-bool c2p_find_akiko(uint8_t *planes)
+/* The best of some tries, each about 2 ms: 0 if there is no timer. */
+static ULONG time_of(void (*how)(const group *), const group *list)
 {
-   static uint8_t pixels[32 * 8] __attribute__((aligned(4)));
+   ULONG best = ~0UL;
+
+   if (TimerBase == NULL)
+      return 0;
+   for (int i = 0; i < 5; i++) {
+      struct EClockVal from, to;
+
+      Forbid();
+      ReadEClock(&from);
+      how(list);
+      ReadEClock(&to);
+      Permit();
+      if (to.ev_lo - from.ev_lo < best)
+         best = to.ev_lo - from.ev_lo;
+   }
+   return best;
+}
+
+/* Which one is faster depends on the processor and its fast RAM, so both are timed: a 68020 at 14 MHz
+   needs Akiko, a fast 68030 doesn't. */
+static bool akiko_faster(const uint8_t *pixels, uint8_t *planes)
+{
+   group list[GROUPS + 1];
+
+   for (int i = 0; i < GROUPS; i++) {
+      list[i].from = pixels + 32 * i;
+      list[i].to = planes + 4 * i;
+   }
+   list[GROUPS].from = 0;
+   cpu_time = time_of(convert, list);
+   akiko_time = time_of(convert_akiko, list);
+   for (int p = 0; p < 8; p++)
+      for (int i = 0; i < GROUPS; i++)
+         ((uint32_t *)(planes + p * C2P_PLANE))[i] = 0;
+   return cpu_time == 0 || akiko_time < cpu_time;
+}
+
+bool c2p_find_akiko(uint8_t *planes, bool always)
+{
+   static uint8_t pixels[32 * GROUPS + 4] __attribute__((aligned(4)));
    group list[9];
    bool right = true;
 
@@ -205,14 +297,14 @@ bool c2p_find_akiko(uint8_t *planes)
    for (int round = 0; round < 8 && right; round++) {
       uint32_t planar[8][8];
 
-      for (int i = 0; i < sizeof(pixels); i++)
+      for (int i = 0; i < 32 * 8; i++)
          pixels[i] = (i * (37 + 2 * round) >> 3) + 11 * round;
       for (int i = 0; i < 8; i++) {
          list[i].from = pixels + 32 * i;
          list[i].to = planes + 4 * i;
       }
       list[8].from = 0;
-      c2p_convert(list, planes);
+      convert(list);
       for (int p = 0; p < 8; p++)
          for (int i = 0; i < 8; i++) {
             uint32_t *to = (uint32_t *)(planes + p * C2P_PLANE + 4 * i);
@@ -230,7 +322,14 @@ bool c2p_find_akiko(uint8_t *planes)
             *to = 0;
          }
    }
-   return akiko = works = right;
+   works = right;
+   return akiko = right && (akiko_faster(pixels, planes) || always);
+}
+
+void c2p_times(unsigned long *cpu, unsigned long *chip)
+{
+   *cpu = cpu_time;
+   *chip = akiko_time;
 }
 
 bool c2p_use_akiko(bool use)
@@ -271,6 +370,6 @@ void c2p(const uint8_t *pixels, uint8_t *planes, uint8_t *last)
          convert_akiko(list);
          Permit();
       } else
-         c2p_convert(list, planes);
+         convert(list);
    }
 }

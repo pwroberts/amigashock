@@ -1,0 +1,14 @@
+# With --movies: dying for good shows the cyborg conversion, a button ends it, and the menu comes.
+rate 10
+run 5
+hurt 250
+run 200
+shot death1
+run 200
+shot death2
+mouse 100 100 1
+run 1
+mouse 100 100 0
+run 40
+shot menu
+quit

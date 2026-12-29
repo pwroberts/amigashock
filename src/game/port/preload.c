@@ -20,6 +20,7 @@ extern Id critter_id_table[NUM_CRITTER];
 extern Id posture_bases[];
 extern int texture_fnum, critter_fnum, critter_fnum2;
 
+bool preload_off;
 static bool wanted;
 
 void preload_later(void)
@@ -55,7 +56,7 @@ void preload(void)
    if (!wanted)
       return;
    wanted = FALSE;
-   if (platform_memory() < ENOUGH_FOR_LEVEL)
+   if (preload_off || platform_memory() < ENOUGH_FOR_LEVEL)
       return;
    memset(seen, 0, sizeof(seen));
    for (ObjID id = objs[0].headused; id != OBJ_NULL; id = objs[id].next)

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A script has one command per line:
 
-     rate N          N ticks of a 280th of a second go by per frame (10 at first)
+     rate N          N ticks of a 280th of a second go by per frame (10 at first); 0: the real time,
+                     and then N of run and of others is in 28ths of a second
      load FILE       starts a saved game
      run N           N frames
      down KEY, up KEY, press KEY     a character, or a name from the list below
@@ -17,15 +18,18 @@
      turn H          turns the player, in 256ths of a circle
      hear            waits for the end of the spoken log
      meet LEVEL N    goes to where the Nth creature of a level is
+     cutscene N      plays one: 0 death, 1 intro, 2 ending
      say TEXT
      time            prints the milliseconds per frame since the last time
      wide N          wide pixels off or on, until the end
      textures N      64 or 128, from the next loaded game on
      title TEXT      shows it on a black screen until the next frame; | starts a new line
+     hold SECONDS    goes on showing what is on the screen, and stops the time of the game and the script
      caption TEXT    the same on top of the picture
      check 1, check 0   compares the Amiga's bitplanes with the picture, and prints the result
      test N SECONDS  one kind of writing to the screen again and again, see display_test
      quit
+   and those of tour.c, which play by themselves.
 */
 
 #include "player.h"
@@ -42,6 +46,8 @@
 #include "setup.h"
 #include "prefs.h"
 #include "script.h"
+#include "cutscene.h"
+#include "tour.h"
 #include "alogdev.h"
 #include "audiolog.h"
 #include "alogdev.h"
@@ -53,8 +59,12 @@
 extern errtype change_detail_level(byte new_level);
 
 static FILE *file;
-static bool failed;
+static int failed;
 static long ticks, rate = 10, looks, frames_left;
+bool script_curtain;
+long script_loading;
+static long real;                  /* at rate 0: the clock when ticks was last right */
+static long run_until, run_frames; /* run at rate 0: until then by script_ticks, and at least so many frames */
 static long until;                 /* of the real clock: goes on till then */
 static long timed_from, timed_frames;
 static uchar mods;
@@ -80,13 +90,16 @@ static const struct { const char *name; uchar code, ascii, mod; } keys[] = {
    {"shift", 0x38, 0, KB_MOD_SHIFT}, {"alt", 0x3a, 0, KB_MOD_ALT}, {"ctrl", 0x37, 0, KB_MOD_CTRL},
 };
 
-static void fail(const char *what, const char *which)
+void script_fail(const char *what, const char *which)
 {
    printf("script: %s %s\n", what, which);
-   failed = TRUE;
+   failed++;
 }
 
-static void key(const char *name, bool down)
+#define fail script_fail
+#define key  script_key
+
+void key(const char *name, bool down)
 {
    for (int i = 0; i < sizeof(keys) / sizeof(*keys); i++)
       if (strcmp(keys[i].name, name) == 0) {
@@ -186,11 +199,10 @@ static void list_panels(void)
 /* Not RES_mediumTechFont, which the game never uses: in the data, all its characters are one place off. */
 #define TITLE_FONT RES_tinyTechFont
 
-/* Shows a text at once, on a black screen or in the picture as it is. It stays there until the next frame. A | starts
-   a new line. */
-static void title(char *text, bool black)
+void script_title(char *text, bool black)
 {
    uchar *under = malloc(sizeof(shock_screen));
+   bool curtain = script_curtain;
    int y = black ? 75 : 40;
    grs_canvas canvas;
 
@@ -214,7 +226,9 @@ static void title(char *text, bool black)
    }
    ResUnlock(TITLE_FONT);
    gr_pop_canvas();
+   script_curtain = FALSE;
    platform_show();
+   script_curtain = curtain;
    if (getenv("SHOCK_TITLES") != NULL)
       shot(getenv("SHOCK_TITLES"));       /* to look at one */
    if (black)
@@ -223,6 +237,16 @@ static void title(char *text, bool black)
 }
 
 extern int audiologs_started;     /* audiolog.c */
+
+/* Until the real clock says so; the time of the script and the game stands still. */
+void script_wait(long until)
+{
+   long start = platform_ticks();
+
+   while (platform_ticks() - until < 0)
+      platform_poll();
+   real += platform_ticks() - start;
+}
 
 static void command(char *line)
 {
@@ -235,14 +259,18 @@ static void command(char *line)
       *arg++ = 0;
    if (line[0] == 0 || line[0] == '#')
       return;
-   if (strcmp(line, "rate") == 0)
+   if (strcmp(line, "rate") == 0) {
       rate = atoi(arg);
-   else if (strcmp(line, "load") == 0) {
+      real = platform_ticks();
+   } else if (strcmp(line, "load") == 0) {
       if (shock_load_game(arg) != OK)
          fail("can't load", arg);
-   } else if (strcmp(line, "run") == 0)
-      frames_left = atoi(arg);
-   else if (strcmp(line, "down") == 0)
+   } else if (strcmp(line, "run") == 0) {
+      if (rate == 0)
+         run_until = script_ticks() + atoi(arg) * 10, run_frames = 2;
+      else
+         frames_left = atoi(arg);
+   } else if (strcmp(line, "down") == 0)
       key(arg, TRUE);
    else if (strcmp(line, "up") == 0)
       key(arg, FALSE);
@@ -287,6 +315,9 @@ static void command(char *line)
       audiolog_bark_play(atoi(arg));
    else if (strcmp(line, "seconds") == 0)        /* what plays there meanwhile is really heard on an Amiga */
       until = platform_ticks() + atoi(arg) * 280;
+   else if (strcmp(line, "hold") == 0) {
+      script_wait(platform_ticks() + atoi(arg) * 280);
+   }
    else if (strcmp(line, "gaps") == 0) {
       alogdev_busy();
       printf("voices started: %d, fell silent %d times\n", audiologs_started, alogdev_gaps());
@@ -299,6 +330,8 @@ static void command(char *line)
       shot(arg);
    else if (strcmp(line, "where") == 0)
       where();
+   else if (strcmp(line, "cutscene") == 0)
+      play_cutscene(atoi(arg), TRUE);
    else if (strcmp(line, "say") == 0)
       printf("%s\n", arg);
    else if (strcmp(line, "time") == 0) {
@@ -311,9 +344,9 @@ static void command(char *line)
    } else if (strcmp(line, "wide") == 0)
       gShockPrefs.doWidePixels = atoi(arg);
    else if (strcmp(line, "title") == 0)
-      title(arg, TRUE);
+      script_title(arg, TRUE);
    else if (strcmp(line, "caption") == 0)
-      title(arg, FALSE);
+      script_title(arg, FALSE);
    else if (strcmp(line, "test") == 0 && sscanf(arg, "%d %d", &x, &y) == 2)
       platform_test(x, y);
    else if (strcmp(line, "check") == 0)
@@ -335,17 +368,41 @@ static void command(char *line)
       if (num_kept || num_checked)
          printf("%ld kept views shown, %ld checked\n", num_kept, num_checked);
       if (_new_mode == -1)
-         exit(0);                      /* asked before: something waits for a key */
+         exit(failed ? 20 : 0);        /* asked before: something waits for a key */
       _new_mode = -1;
       chg_set_flg(GL_CHG_LOOP);
       frames_left = 100;
-   } else
+   } else if (!tour_command(line, arg))
       fail("what is", line);
    fflush(stdout);
 }
 
+bool script_real_time(void)
+{
+   return rate == 0;
+}
+
+/* At rate 0, reading from disk doesn't count: a scene would be over before much of it was seen. */
+static void loading(bool on)
+{
+   static long from;
+   static int depth;
+
+   if (rate != 0)
+      return;
+   if (on && depth++ == 0)
+      from = platform_ticks();
+   else if (!on && --depth == 0) {
+      real += platform_ticks() - from;
+      script_loading += platform_ticks() - from;
+   }
+}
+
 bool script_open(const char *name)
 {
+   extern void (*ResLoading)(bool on);
+
+   ResLoading = loading;
    file = fopen(name, "r");
    return file != NULL;
 }
@@ -357,11 +414,23 @@ bool script_running(void)
 
 bool script_failed(void)
 {
+   return failed > 0;
+}
+
+int script_fails(void)
+{
    return failed;
 }
 
 long script_ticks(void)
 {
+   if (rate == 0) {
+      long now = platform_ticks();
+
+      ticks += now - real;
+      real = now;
+      return ticks;
+   }
    /* Something waits without a frame. */
    if (++looks > 5000)
       ticks++;
@@ -378,9 +447,17 @@ void script_frame(void)
    if (until != 0 && platform_ticks() - until < 0)
       return;
    until = 0;
+   if (run_frames > 0)
+      run_frames--;
+   if (run_frames > 0 || (run_until != 0 && script_ticks() - run_until < 0)) {
+      tour_frame();
+      return;
+   }
+   run_until = 0;
    if (frames_left > 0)
       frames_left--;
-   while (frames_left == 0 && until == 0) {
+   tour_frame();
+   while (frames_left == 0 && until == 0 && run_until == 0 && !tour_busy()) {
       if (fgets(line, sizeof(line), file) == NULL)
          strcpy(line, "quit");
       command(line);

@@ -28,7 +28,7 @@ static const struct {
    {"keep_view", NULL, &gShockPrefs.doKeepView, 1, 1},
    {"fps", NULL, &gShockPrefs.doFps, 1, 1},
    {"force_15khz_mode", NULL, &gShockPrefs.doForce15kHz, 0, 1},
-   {"use_akiko", NULL, &gShockPrefs.doAkiko, 1, 1},
+   {"use_akiko", &gShockPrefs.doAkiko, NULL, 1, 2},
    {"force_pal_mode", NULL, &gShockPrefs.doForcePal, 0, 1},
 };
 #define NUM_PREFS (sizeof(prefs) / sizeof(*prefs))

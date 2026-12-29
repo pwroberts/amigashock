@@ -85,9 +85,12 @@ $(eval $(call RULES,020))
 $(eval $(call RULES,060))
 
 # The speed test's: one program for all processors.
-build/bench/bench020.exe: tests/bench/main.c tests/bench/c2p_old.c tests/bench/c2p_old.h src/amiga/c2p.c src/amiga/c2p.h Makefile
+build/bench/bench020.exe: tests/bench/main.c tests/bench/c2p_old.c tests/bench/c2p_old.h src/amiga/c2p.c src/amiga/c2p.h build/bench/kalms_c3b1.o Makefile
 	@mkdir -p $(@D)
-	$(CC) -m68020-60 -mcrt=nix20 -O2 -std=gnu99 -w -o $@ $(filter %.c,$^)
+	$(CC) -m68020-60 -mcrt=nix20 -O2 -std=gnu99 -w -o $@ $(filter %.c %.o,$^)
+build/bench/kalms_c3b1.o: tests/bench/kalms_c3b1.s Makefile
+	@mkdir -p $(@D)
+	$(VASM) -quiet -Fhunk -m68030 -I$(NDKINC) -o $@ $<
 
 # The same libraries for the Mac, 64-bit and little-endian, for fast tests.
 build/host/libs/%.o: %.c $(LIBHDR) Makefile
@@ -111,6 +114,7 @@ check060: build/060/smoke.exe build/060/libtest.exe build/060/shock.exe
 	python3 tools/check060.py $(OBJDUMP) build/060/smoke.exe
 	python3 tools/check060.py $(OBJDUMP) build/060/libtest.exe
 	python3 tools/check060.py $(OBJDUMP) build/060/shock.exe
+	python3 tools/check_signmask.py build/020 build/060
 
 # Boots an emulated Amiga once for each configuration.
 test: all

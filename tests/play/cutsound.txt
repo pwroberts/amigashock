@@ -1,0 +1,13 @@
+# With --movies and --save '': a whole cutscene by the real clock, with its sound.
+rate 10
+run 5
+press esc
+run 20
+rate 0
+run 10
+cutscene 0
+run 560
+rate 10
+run 20
+shot menu
+quit

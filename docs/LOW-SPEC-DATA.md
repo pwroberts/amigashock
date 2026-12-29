@@ -35,4 +35,4 @@ textures. There is no reason to take textures from it.
 ## Also noticed
 
 `OBJPROP.DAT` exists twice on the CD, with 8 bytes different: in `HD/DATA` (what the installer copies) and in
-`CDROM/DATA`. We use the second, and the Mac program contains the same one. Which one the PC game reads is not checked.
+`CDROM/DATA`. This was looked at with the second, and the Mac program contains the same one. The PC game reads the first (`STEAM-DATA.md`).

@@ -6,7 +6,7 @@
 
 Two emulated machines run at the same time: a 68030 with Kickstart 3.1 and a 68060. Then
 tests/play/live.txt plays through the Amiga's own keyboard and mouse input, started from a
-Shell and as from an icon, also with 4 MB of fast RAM and Kickstart 3.0.
+Shell and as from an icon, also with 4 MB of fast RAM and Kickstart 3.0. Last comes the tour of all levels (tools/tour.py).
 """
 import os
 import subprocess
@@ -25,7 +25,7 @@ LIVE = [["--cpu", "68030", "--args", "-fast savgam00.dat"],
         ["--cpu", "68060", "--from", "workbench", "--args", "-fast savgam00.dat"],
         ["--cpu", "68030", "--fast", "4", "--kick", "3.0", "--from", "workbench", "--args", "-fast savgam00.dat"]]
 os.environ.setdefault("SHOCK_HIDDEN", "1")      # so many windows would be in the way
-names = sys.argv[1:] or [*SCRIPTS, "live"]
+names = sys.argv[1:] or [*SCRIPTS, "live", "tour"]
 failed = []
 SAVES = {"grid": GRID_SAVES, "lever": LEVER_SAVES}      # made for these
 for n, d in SAVES.items():
@@ -65,4 +65,6 @@ with ThreadPoolExecutor(3) as pool:
     list(pool.map(machine, ["68030", "68060"]))
     if "live" in names:
         list(pool.map(live, range(len(LIVE))))
+    if "tour" in names:
+        job("tour of all levels", ["tools/tour.py", "--on", "host", "--on", "68030", "--on", "68060"])
 sys.exit(f"{len(failed)} failed" if failed else 0)

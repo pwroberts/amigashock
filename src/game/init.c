@@ -54,6 +54,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "rendtool.h"
 #include "saveload.h"
 #include "sideicon.h"
+#include "cutscene.h"
 #include "splash.h"     // for splash screen...
 #include "statics.h"
 #include "textmaps.h"
@@ -115,6 +116,14 @@ grs_screen  *cit_screen;
 
 int mfdart_res_file;
 const char *const mfdart_files[] = { "mfdart.res", "mfdfrn.res", "mfdger.res" };
+
+// The Enhanced Edition has the French and German text, but not these two: then it's the English art.
+int open_mfdart(int lang)
+{
+	int file = ResOpenFile(mfdart_files[lang]);
+
+	return (file < 0 && lang != 0) ? ResOpenFile(mfdart_files[0]) : file;
+}
 
 #define PALETTE_SIZE 768
 uchar ppall[PALETTE_SIZE];
@@ -233,6 +242,7 @@ void init_all(void)
 	fullscreen_init();
 	amap_init();
 	setup_init();
+	cutscene_init();
 	init_side_icon_popups();
 	init_input();						// after uiInit (in screen_init)
 	uiHideMouse(NULL);
@@ -535,7 +545,7 @@ errtype init_load_resources()
 	// The screen art, the 3d objects and their materials
 	if (ResOpenFile("gamescr.res") < 0)
 		critical_error(CRITERR_RES|1);
-	if ((mfdart_res_file=ResOpenFile(mfdart_files[which_lang])) < 0)
+	if ((mfdart_res_file=open_mfdart(which_lang)) < 0)
 		critical_error(CRITERR_RES|2);
 	if (ResOpenFile("obj3d.res") < 0)
 		critical_error(CRITERR_RES|9);

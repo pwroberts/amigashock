@@ -85,7 +85,7 @@ static void open_second(void)
       hidden = 1;
 }
 
-const char *display_open(bool tv, bool pal, bool akiko)
+const char *display_open(bool tv, bool pal, int akiko)
 {
 
    if (GfxBase->LibNode.lib_Version < 39)
@@ -106,8 +106,8 @@ const char *display_open(bool tv, bool pal, bool akiko)
       display_close();
       return "not enough chip RAM for the screen";
    }
-   if (akiko)
-      c2p_find_akiko(planes[0]);
+   if (akiko != 0)
+      c2p_find_akiko(planes[0], akiko == 2);
    screen = OpenScreenTags(NULL, SA_BitMap, (ULONG)&bitmap[0], SA_Width, DISPLAY_W, SA_Height, DISPLAY_H, SA_Depth, 8,
                            SA_DisplayID, choose_mode(tv, pal), SA_Type, CUSTOMSCREEN, SA_Quiet, TRUE,
                            SA_ShowTitle, FALSE, SA_Draggable, FALSE, TAG_DONE);
@@ -255,10 +255,16 @@ void display_check(bool on)
    checking = on;
    if (on)
       checked = wrong_groups = seen_writing = 0;
-   else
-      printf("%d pictures in chip RAM, Akiko %s. %ld checked: %ld groups of 32 pixels wrong, %ld converted while shown\n",
-             buffer[0] != NULL && buffer[1] != NULL ? 2 : 1, c2p_use_akiko(true) ? "used" : "not used", checked, wrong_groups,
+   else {
+      unsigned long cpu, chip;
+      bool used = c2p_use_akiko(false);
+
+      c2p_use_akiko(used);
+      c2p_times(&cpu, &chip);
+      printf("%d pictures in chip RAM, Akiko %s (ticks: processor %lu, Akiko %lu). %ld checked: %ld groups of 32 pixels wrong, %ld converted while shown\n",
+             buffer[0] != NULL && buffer[1] != NULL ? 2 : 1, used ? "used" : "not used", cpu, chip, checked, wrong_groups,
              seen_writing);
+   }
 }
 
 void display_test(int what, int ms, const uint8_t *pixels, const uint8_t *pal)

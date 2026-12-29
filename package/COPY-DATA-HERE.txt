@@ -1,7 +1,16 @@
-Copy the data files of your own System Shock CD (PC version) into this drawer:
+Copy the data files of your own System Shock into this drawer, all into
+this one drawer. They come from one of these:
 
-1. all files of the CD's HD\DATA
-2. all files of the CD's CDROM\DATA, also over those that are there already
+PC CD-ROM
+  1. all files of the CD's CDROM\DATA
+  2. all files of the CD's HD\DATA, over those that are there already
 
-The files FRN*, GER*, LO* and SV* of CDROM\DATA can stay out. So can CITALOG.RES and
-CITBARK.RES (62 MB), but then logs and messages show their text instead of being spoken.
+System Shock: Enhanced Edition (Steam)
+  Make a copy of sshock.kpf, rename it to sshock.zip and unpack it.
+  1. all files of res\pc\cdrom\data
+  2. all files of res\pc\hd\data, over those that are there already
+
+System Shock: Classic (Steam)
+  all files of SSHOCK\DATA
+
+README.txt says which files can stay out to save space.
