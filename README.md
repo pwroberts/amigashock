@@ -15,18 +15,25 @@ Consider this a beta version. The whole game is there, with all levels, cyberspa
 
 ## System requirements
 
-Minimum:
+Bare minimum:
 
-- 50MHz 68030, AGA, Kickstart 3.0, 4 MB Fast RAM 
-  - The game will *run* on an A1200 with 4MB Fast RAM, but it will be unplayably slow. (Bear in mind that the PC version needs a fast 486 and recommends a Pentium!)
+- 50MHz 68030, AGA, Kickstart 3.0, 4 MB Fast RAM
+  - The game will launch on an A1200 with 4MB Fast RAM, but it will be
+    unplayably slow. (Bear in mind that the PC version specifies a 486
+    minimum and really needs a Pentium to play well!)
+- 25 MB hard drive space
+- The PC CD-ROM version or the Enhanced Edition of System Shock, for the
+  game data
 
 Playable:
 
-- 25MHz 68040 (TBC)
+- 25MHz 68040 (probably... TBC)
 
 Recommended:
 
 - 50MHz 68060, 16MB Fast RAM
+- ~100 MB hard drive space for the English cutscenes and audiologs
+  (or about 315 MB if you just copy everything)
 
 Tested so far on:
 

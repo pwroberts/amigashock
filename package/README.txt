@@ -7,6 +7,8 @@ with Claude, and based on the Mac source released by Night Dive Studios.
 There are other existing Amiga ports for PowerPC and AROS x86, but this
 one targets (high-end) 68K and AGA Amigas.
 
+Source code and new versions: https://github.com/pwroberts/amigashock
+
 Important things to know:
 
 - You need your own copy of the original game to play - the game data
@@ -40,11 +42,10 @@ SYSTEM REQUIREMENTS
 Bare minimum:
 
 - 50MHz 68030, AGA, Kickstart 3.0, 4 MB Fast RAM
-  - The game will run on an A1200 with 4MB Fast RAM, but it will be
-    unplayably slow. (Bear in mind that the PC version needs a fast 486
-    and recommends a Pentium!)
-- 25 MB hard drive space, or about 100 MB with the English cutscenes and
-  audiologs (about 315 MB if you copy everything)
+  - The game will launch on an A1200 with 4MB Fast RAM, but it will be
+    unplayably slow. (Bear in mind that the PC version specifies a 486
+    minimum and really needs a Pentium to play well!)
+- 25 MB hard drive space
 - The PC CD-ROM version or the Enhanced Edition of System Shock, for the
   game data
 
@@ -55,6 +56,8 @@ Playable:
 Recommended:
 
 - 50MHz 68060, 16MB Fast RAM
+- ~100 MB hard drive space for the English cutscenes and audiologs
+  (or about 315 MB if you just copy everything)
 
 Tested so far on:
 
@@ -67,18 +70,18 @@ INSTALLING
 
 1. Unpack the archive where you like using your favorite archive tool,
    e.g. lha x SystemShock-{version}.lha Work:
-2. Copy the game data into the drawer SystemShock/data. Where it is
-   depends on your version:
+2. Copy the game data into the drawer SystemShock/data. Where to find
+   the game data depends on your version:
 
    PC CD-ROM: copy everything from the CD-ROM's CDROM\DATA directory, then
    everything from its HD\DATA directory to the same place, overwriting
    existing files.
 
    Enhanced Edition (Steam): make a copy of sshock.kpf, rename it to
-   sshock.zip and unpack it. Copy the files in res\pc\cdrom\data, then
-   those in res\pc\hd\data to the same place, overwriting existing files.
+   sshock.zip and unpack it. Copy everything from res\pc\cdrom\data, then
+   everything from res\pc\hd\data, overwriting existing files.
 
-   System Shock: Classic (Steam): copy the files in SSHOCK\DATA.
+   System Shock: Classic (Steam): copy everything from SSHOCK\DATA.
 
 If you want to save space, you can leave out:
 
@@ -120,19 +123,19 @@ There's a frame rate counter at the top left. To hide it, turn off
   "Plain walls" turns off textures on walls, floors and ceilings at a set
   distance. "Draw dist." limits the draw distance.
 
-With at least 14 MB of fast RAM free, the game loads sounds and all
-pictures of a level's creatures ahead, so that it doesn't stop for the
-disk while you play. That makes the start of a game a little longer.
+With at least 14 MB of fast RAM free, the game preloads sounds and all
+monster sprites at the start of a game, reducing hitches for disk access
+during play. That makes starting a game take a little longer.
 
 SCREEN MODES
 
 System Shock will try to open a 200-line (60Hz) screen, using either a
 15kHz mode or a scan-doubled 31kHz mode depending on what Workbench is
-using. On a PAL Amiga, this needs the NTSC monitor in Devs:Monitors, or
-DblNTSC for 31kHz. Without it, you get a 50Hz screen.
+using. (On a PAL Amiga, 60Hz needs the NTSC monitor in Devs:Monitors or
+DblNTSC for 31kHz - otherwise, you'll get a 50Hz screen.)
 
-"force_pal_mode 1" in shock.cfg will force a 50Hz screen. The picture is
-still 200 lines high, with black below it.
+"force_pal_mode 1" in shock.cfg will force a 256-line / 50Hz screen.
+The game still renders 200 lines, with black below.
 
 "force_15khz_mode 1" will force a 15kHz screen, which gives you the
 full-color mouse pointer (31kHz modes only allow three colors). It's off
