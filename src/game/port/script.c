@@ -169,6 +169,8 @@ static void meet(int level, int which)
    extern void shock_alloc_ipal(void);
    extern ObjLoc recall_objloc;
 
+   if (_current_loop == AUTOMAP_LOOP)            /* time stands still there: no one changes levels */
+      return;
    trap_teleport_func(0x4000, 0x4000, 0x4000, level);
    if (global_fullmap->cyber)
       shock_alloc_ipal();              /* as when going there the proper way */

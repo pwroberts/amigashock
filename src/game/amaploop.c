@@ -605,14 +605,15 @@ bool amap_ms_callback(curAMap *amptr,int x,int y,short action,ubyte )
 		{
 			x -= AMAP_RGT(grd_bm.w)+2*AMAP_BORDER+1; 	// normalize to middle of pan region
 			x -= 38;
-			x *= 2;
-			y -= GET_BTN_TOP(7);
-			y -= 54;
-			y *= 3;
-			
+			// The Mac's numbers were for its box at 640x480: at 320x200 nearly every click went north.
+			int h = AMAP_HGT(grd_bm.h) - BTN_HGT_MUL - AMAP_BORDER - GET_BTN_TOP(7);
+			y -= GET_BTN_TOP(7) + h / 2;
+			x *= h;								// both the same at the box's diagonals
+			y *= 2 * 38;
+
 			map_scrolltime=*tmd_ticks;
 			
-			if ((abs(abs(x)-abs(y)))<3)
+			if ((abs(abs(x)-abs(y)))<3*h/2)
 				return TRUE; // null pan area...
 			if (abs(x)>abs(y))   // ew
 				if (x>0)

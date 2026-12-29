@@ -50,6 +50,8 @@ def script(r, frames):
         else:
             mod = r.choice([None, None, None, "shift", "alt", "ctrl"])
             k = r.choice(KEYS)
+            if r.random() < 0.1:
+                mod, k = "ctrl", "a"       # the map over the whole screen
             if mod == "alt" and k in ("x",):
                 continue
             out += [f"down {mod}"] * bool(mod) + [f"press {k}"] + [f"up {mod}"] * bool(mod)

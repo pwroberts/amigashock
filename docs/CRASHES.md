@@ -70,6 +70,7 @@ say what each would have done on a real Amiga, only that it was wrong.
 | `elevator_use` (`objuse.c`) | Elevators said nothing and went nowhere: all of the function is inside `#ifdef ELEVATOR_PACKRAT`, which nothing in the released Mac source defines. The PC game's elevators work, so it was built with it. | Released source |
 | `wide_finish` (`frsetup.c`) | **The mouse pointer went missing over the 3D view.** With wide pixels on, drawing "what is under the mouse" left the canvas filling everything with black, and the option put that setting back each time. The pointer was drawn black until something else changed it. Seen on a real CD32. | The port |
 | `uiSetCursor` (`cursors.c`) | Chose the pointer's shape for a position that was never filled in. | Original Mac source |
+| `amap_ms_callback` (`amaploop.c`) | **Nearly every click in the map's box with N, W, E and S went north**: the numbers were for the Mac's box at 640x480. The keys were right. Found by `tests/play/map.txt`. | Original Mac source |
 
 ## Caused by the tests
 
@@ -77,3 +78,5 @@ say what each would have done on a real Amiga, only that it was wrong.
   returned into solid rock. The same jump skipped setting up cyberspace's palette table. The game does both itself.
 - Teleporting the player into the rock at the edge of the map makes the view code read outside the map. The game never
   puts the player there.
+- The test's jump to another level (`meet`) while the map was over the whole screen left it without a font. Time stands still
+  there, so the game itself never changes levels then.

@@ -1,0 +1,304 @@
+# With SAVGAM06.DAT: the map over the whole screen. All buttons, the four directions by mouse and by keys, notes, zoom.
+rate 10
+run 3
+down ctrl
+press a
+up ctrl
+run 5
+shot open
+mouse 281 130 0
+run 1
+mouse 281 130 1
+run 8
+mouse 281 130 0
+run 1
+mouse 160 100 0
+run 2
+shot north
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+down upkey
+run 8
+up upkey
+run 2
+shot north-key
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+mouse 281 160 0
+run 1
+mouse 281 160 1
+run 8
+mouse 281 160 0
+run 1
+mouse 160 100 0
+run 2
+shot south
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+down downkey
+run 8
+up downkey
+run 2
+shot south-key
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+mouse 255 146 0
+run 1
+mouse 255 146 1
+run 8
+mouse 255 146 0
+run 1
+mouse 160 100 0
+run 2
+shot west
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+down left
+run 8
+up left
+run 2
+shot west-key
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+mouse 307 146 0
+run 1
+mouse 307 146 1
+run 8
+mouse 307 146 0
+run 1
+mouse 160 100 0
+run 2
+shot east
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+down right
+run 8
+up right
+run 2
+shot east-key
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+mouse 275 19 0
+run 1
+mouse 275 19 1
+run 1
+mouse 275 19 0
+run 1
+mouse 160 100 0
+run 2
+shot b-in
+mouse 275 35 0
+run 1
+mouse 275 35 1
+run 1
+mouse 275 35 0
+run 1
+mouse 160 100 0
+run 2
+shot b-out
+mouse 275 51 0
+run 1
+mouse 275 51 1
+run 1
+mouse 275 51 0
+run 1
+mouse 160 100 0
+run 2
+shot b-center
+mouse 275 67 0
+run 1
+mouse 275 67 1
+run 1
+mouse 275 67 0
+run 1
+mouse 160 100 0
+run 2
+shot b-messages
+mouse 275 83 0
+run 1
+mouse 275 83 1
+run 1
+mouse 275 83 0
+run 1
+mouse 160 100 0
+run 2
+shot b-security
+mouse 275 99 0
+run 1
+mouse 275 99 1
+run 1
+mouse 275 99 0
+run 1
+mouse 160 100 0
+run 2
+shot b-critters
+mouse 275 115 0
+run 1
+mouse 275 115 1
+run 1
+mouse 275 115 0
+run 1
+mouse 160 100 0
+run 2
+shot b-radius
+mouse 60 90 0
+run 1
+mouse 60 90 1
+run 1
+mouse 60 90 0
+run 1
+mouse 160 100 0
+run 2
+press h
+run 1
+press i
+run 1
+shot note1
+press enter
+run 2
+mouse 120 60 0
+run 1
+mouse 120 60 1
+run 1
+mouse 120 60 0
+run 1
+mouse 160 100 0
+run 2
+press a
+run 1
+press enter
+run 2
+mouse 60 90 0
+run 1
+mouse 60 90 1
+run 1
+mouse 60 90 0
+run 1
+mouse 160 100 0
+run 2
+mouse 100 193 0
+run 1
+mouse 100 193 1
+run 1
+mouse 100 193 0
+run 1
+mouse 160 100 0
+run 2
+press x
+run 1
+press backspace
+run 1
+press y
+run 1
+press enter
+run 2
+shot note2
+mouse 120 60 0
+run 1
+mouse 120 60 1
+run 1
+mouse 120 60 0
+run 1
+mouse 160 100 0
+run 2
+press backspace
+run 2
+shot note3
+press pgup
+run 1
+press pgup
+run 1
+press pgup
+run 1
+press pgup
+run 1
+press pgup
+run 1
+press pgup
+run 1
+shot far
+press pgdn
+run 1
+press pgdn
+run 1
+press pgdn
+run 1
+press pgdn
+run 1
+press pgdn
+run 1
+press pgdn
+run 1
+press pgdn
+run 1
+press pgdn
+run 1
+press pgdn
+run 1
+shot near
+mouse 275 180 0
+run 1
+mouse 275 180 1
+run 1
+mouse 275 180 0
+run 1
+mouse 160 100 0
+run 2
+shot done
+down ctrl
+press a
+up ctrl
+run 4
+shot again
+press q
+run 3
+where
+quit
