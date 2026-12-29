@@ -9,14 +9,14 @@ one targets (high-end) 68K and AGA Amigas.
 
 Important things to know:
 
-- **You need your own copy of the original game to play** - the game data
+- You need your own copy of the original game to play - the game data
   is not included in the Mac source release. Either the 1994 PC CD-ROM
   version or the 2015 Enhanced Edition from Steam (not the 2023 full
   remake) will work.
-- **You need a 68060 (or an emulator) to run the game _well_**. It's
+- You need a 68060 (or an emulator) to run the game well. It's
   probably quite playable on a 68040, but I don't have one, so I haven't
   tested it - the fastest real Amiga I have is a 50MHz 68030, where it's
-  _barely_ playable (~3-7 fps) with reduced graphics detail. It will *run*
+  barely playable (~3-7 fps) with reduced graphics detail. It will run
   on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow.
   AGA is required - OCS/ECS and RTG are not currently supported.
 - This isn't an "enhanced edition" with modern controls, etc. - the intent
@@ -33,17 +33,18 @@ STATE
 Consider this a beta version. The whole game is there, with all levels,
 cyberspace, sound effects, cutscenes, spoken logs and saved games
 (compatible with the PC CD-ROM version), but no-one has played it through
-from start to end yet. **Music is not yet implemented.**
+from start to end yet. Music is not yet implemented.
 
 SYSTEM REQUIREMENTS
 
 Bare minimum:
 
 - 50MHz 68030, AGA, Kickstart 3.0, 4 MB Fast RAM
-  - The game will *run* on an A1200 with 4MB Fast RAM, but it will be
+  - The game will run on an A1200 with 4MB Fast RAM, but it will be
     unplayably slow. (Bear in mind that the PC version needs a fast 486
     and recommends a Pentium!)
-- 30 MB hard drive space, or 90 MB with the audiologs
+- 25 MB hard drive space, or about 100 MB with the English cutscenes and
+  audiologs (about 315 MB if you copy everything)
 - The PC CD-ROM version or the Enhanced Edition of System Shock, for the
   game data
 
@@ -65,23 +66,33 @@ Tested so far on:
 INSTALLING
 
 1. Unpack the archive where you like using your favorite archive tool,
-   e.g. lha x SystemShock-0.19.lha Work:
-2. Copy everything from the CD-ROM's CDROM\DATA directory into the drawer
-   SystemShock/data.
-   If you want to save space, you can leave out:
-   - SV*: never used.
-   - LO*: the cutscenes, which are then skipped. In English, only the
-     three LOW* files are used (14 MB).
-   - FRN* and GER*: the French and German speech. Those languages then
-     show logs and messages as text only.
-   - CITALOG.RES and CITBARK.RES (62 MB): English speech
-3. Copy everything from the CD-ROM's HD\DATA directory to the same place,
-   overwriting existing files.
+   e.g. lha x SystemShock-{version}.lha Work:
+2. Copy the game data into the drawer SystemShock/data. Where it is
+   depends on your version:
+
+   PC CD-ROM: copy everything from the CD-ROM's CDROM\DATA directory, then
+   everything from its HD\DATA directory to the same place, overwriting
+   existing files.
+
+   Enhanced Edition (Steam): make a copy of sshock.kpf, rename it to
+   sshock.zip and unpack it. Copy the files in res\pc\cdrom\data, then
+   those in res\pc\hd\data to the same place, overwriting existing files.
+
+   System Shock: Classic (Steam): copy the files in SSHOCK\DATA.
+
+If you want to save space, you can leave out:
+
+- SV*: never used.
+- LO*: the cutscenes, which are then skipped. In English, only the three
+  LOW* files are used (14 MB).
+- FRN* and GER*: the French and German speech. Those languages then show
+  logs and messages as text only.
+- CITALOG.RES and CITBARK.RES (62 MB): English speech
 
 If the game stops with "Could not open string resource", the data files
 aren't in SystemShock/data.
-Only the PC CD version's data has been tested. The original floppy version
-is not supported.
+The PC CD and both Steam versions have been tested. The original floppy
+version is not supported.
 Saved games from the PC CD version (SAVGAM0?.DAT) can be loaded: put them
 in the same directory as the program.
 
@@ -92,9 +103,14 @@ Double-click SystemShock, or SystemShock060 if you have a 68060.
 Keyboard and mouse controls are the same as the original PC version. Alt-X
 quits.
 
+The game can also be played in French or German: Options (Esc) -> Options
+-> Language.
+
 SPEED
 
-There's a frame rate counter at the top left. To make the game run faster:
+There's a frame rate counter at the top left. To hide it, turn off
+"Show fps" in Options (Esc) -> Video. To make the game run faster:
+
 - Run in windowed view, not fullscreen (button on the left column of the
   game UI)
 - Reduce graphics detail: Options (Esc) -> Video -> Detail: Min and/or 3D
@@ -102,8 +118,6 @@ There's a frame rate counter at the top left. To make the game run faster:
 - Options (Esc) -> Options has two additional new graphics detail options:
   "Plain walls" turns off textures on walls, floors and ceilings at a set
   distance. "Draw dist." limits the draw distance.
-- If you're running Workbench in a scan-doubled (31kHz) screen mode, force
-  System Shock to 15kHz mode if your monitor supports it (see below)
 
 With at least 14 MB of fast RAM free, the game loads sounds and all
 pictures of a level's creatures ahead, so that it doesn't stop for the
@@ -113,10 +127,16 @@ SCREEN MODES
 
 System Shock will try to open a 200-line (60Hz) screen, using either a
 15kHz mode or a scan-doubled 31kHz mode depending on what Workbench is
-using. "force_pal_mode 1" in shock.cfg will force a 256-line / 50 Hz
-screen. "force_15khz_mode 1" will force a 15kHz screen, which will improve
-performance if Workbench is running in 31kHz mode, but it's off by default
-in case you're using a monitor that doesn't support 15kHz modes.
+using. On a PAL Amiga, this needs the NTSC monitor in Devs:Monitors, or
+DblNTSC for 31kHz. Without it, you get a 50Hz screen.
+
+"force_pal_mode 1" in shock.cfg will force a 50Hz screen. The picture is
+still 200 lines high, with black below it.
+
+"force_15khz_mode 1" will force a 15kHz screen, which gives you the
+full-color mouse pointer (31kHz modes only allow three colors). It's off
+by default in case you're using a monitor that doesn't support 15kHz
+modes.
 
 On a CD32, System Shock uses the Akiko chip for chunky-to-planar
 conversion if it benchmarks faster than software C2P. You can put

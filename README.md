@@ -70,8 +70,9 @@ Out of scope: Higher resolution modes, modern creature comforts. Play one of the
 
 ## License
 
-[GNU General Public License](LICENSE), version 3, like the Mac source.
+[GNU General Public License](LICENSE), version 3 or (at your option) any later version, like the Mac source.
 
 - Mac source: Copyright (C) 2015-2018 Night Dive Studios, LLC.
+- Modified for the Amiga from December 2026 on.
 
 **Please don't add game data** to issues or pull requests. That includes saved games, which contain the maps of the levels.
