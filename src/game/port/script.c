@@ -21,6 +21,8 @@
      any N, trap N   uses the Nth object of this level, or sets off the Nth trap: for random play
      art             loads the pictures of what the player has: "give" doesn't, and a level only does it at its start
      apply TRIPLE    uses an item, as a double click on its line does; a grenade is then live in the hand
+     story N         the difficulty of the story, 0 to 3: at 0, cards and logs are left out
+     boxes           lists bodies, crates and the like, with what is in them
      games           puts all the minigames into the left panel, with their menu
      cutscene N      plays one: 0 death, 1 intro, 2 ending
      say TEXT
@@ -51,6 +53,7 @@
 #include "prefs.h"
 #include "script.h"
 #include "otrip.h"
+#include "diffq.h"
 #include "wares.h"
 #include "cutscene.h"
 #include "tour.h"
@@ -202,6 +205,26 @@ static void list_panels(void)
       if (objs[id].obclass == CLASS_FIXTURE && objs[id].subclass == FIXTURE_SUBCLASS_PANEL)
          printf("panel %d type %d at %x %x %x heading %d\n", id, objs[id].info.type, objs[id].loc.x,
                 objs[id].loc.y, objs[id].loc.z, objs[id].loc.h);
+}
+
+static void list_boxes(void)
+{
+   extern bool is_container(ObjID id, int **d1, int **d2);
+   int *d1, *d2;
+
+   for (ObjID id = objs[0].headused; id != OBJ_NULL; id = objs[id].next)
+      if (is_container(id, &d1, &d2)) {
+         int in[2] = {*d1, d2 == NULL ? 0 : *d2};
+
+         printf("box %d %x at %d %d:", id, (unsigned)ID2TRIP(id), objs[id].loc.x >> 8, objs[id].loc.y >> 8);
+         for (int i = 0; i < 4; i++) {
+            ObjID what = in[i / 2] >> 16 * (i & 1) & 0xffff;
+
+            if (what != OBJ_NULL)
+               printf(" %x", (unsigned)ID2TRIP(what));
+         }
+         printf("\n");
+      }
 }
 
 /* n goes round, however many there are. */
@@ -404,6 +427,10 @@ static void command(char *line)
       mouse_put(x, y, b);
    else if (strcmp(line, "shot") == 0)
       shot(arg);
+   else if (strcmp(line, "story") == 0)
+      QUESTVAR_SET(MISSION_DIFF_QVAR, atoi(arg));
+   else if (strcmp(line, "boxes") == 0)
+      list_boxes();
    else if (strcmp(line, "art") == 0) {
       extern errtype obj_load_art(bool flush_all);
 

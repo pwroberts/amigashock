@@ -1,0 +1,229 @@
+# A new game: a crate, two briefcases with an access card, a log and a data reader, and a body, emptied by mouse.
+rate 10
+new
+run 3
+story 2
+safe 1
+go 1 38 10 0
+run 4
+use 246
+run 25
+shot card-open
+rate 5
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+rate 10
+run 4
+shot card-hand0
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 25
+shot card-got0
+go 1 26 20 0
+run 4
+use 231
+run 25
+shot log-open
+rate 5
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+rate 10
+run 4
+shot log-hand0
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 25
+shot log-got0
+rate 5
+mouse 61 166 0
+run 1
+mouse 61 166 1
+run 1
+mouse 61 166 0
+run 1
+mouse 61 166 1
+run 1
+mouse 61 166 0
+run 1
+rate 10
+run 4
+shot log-hand1
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 25
+shot log-got1
+go 1 22 10 0
+run 4
+use 521
+run 25
+shot crate-open
+rate 5
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+rate 10
+run 4
+shot crate-hand0
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 25
+shot crate-got0
+rate 5
+mouse 61 166 0
+run 1
+mouse 61 166 1
+run 1
+mouse 61 166 0
+run 1
+mouse 61 166 1
+run 1
+mouse 61 166 0
+run 1
+rate 10
+run 4
+shot crate-hand1
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 25
+shot crate-got1
+go 1 38 14 0
+run 4
+use 281
+run 25
+shot body281
+rate 5
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+rate 10
+run 4
+shot body281-hand
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 8
+go 1 34 38 0
+run 4
+use 272
+run 25
+shot body272
+rate 5
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+rate 10
+run 4
+shot body272-hand
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 8
+go 1 36 25 0
+run 4
+use 459
+run 25
+shot body459
+rate 5
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+mouse 29 166 1
+run 1
+mouse 29 166 0
+run 1
+rate 10
+run 4
+shot body459-hand
+mouse 160 165 0
+run 2
+mouse 160 165 1
+run 2
+mouse 160 165 0
+run 8
+mouse 99 198 0
+run 2
+mouse 99 198 1
+run 2
+mouse 99 198 0
+run 8
+shot page-software
+mouse 123 198 0
+run 2
+mouse 123 198 1
+run 2
+mouse 123 198 0
+run 8
+shot page-hardware
+mouse 147 198 0
+run 2
+mouse 147 198 1
+run 2
+mouse 147 198 0
+run 8
+shot page-general
+mouse 100 155 0
+run 2
+mouse 100 155 1
+run 2
+mouse 100 155 0
+run 8
+shot cards
