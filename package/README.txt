@@ -123,9 +123,9 @@ There's a frame rate counter at the top left. To hide it, turn off
   "Plain walls" turns off textures on walls, floors and ceilings at a set
   distance. "Draw dist." limits the draw distance.
 
-With at least 14 MB of fast RAM free, the game preloads sounds and all
-monster sprites at the start of a game, reducing hitches for disk access
-during play. That makes starting a game take a little longer.
+With at least 14 MB of fast RAM free, the game preloads sounds and
+critter sprites at the start of a level, reducing hitches for disk access
+during play. That makes starting/loading take a little longer.
 
 SCREEN MODES
 
