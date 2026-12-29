@@ -1,0 +1,142 @@
+# With SAVGAM06.DAT: the options, each language in the options and the game, then the software in cyberspace: turbo, fake ID, decoy, recall.
+rate 10
+run 3
+press esc
+run 3
+shot menu
+press o
+run 3
+shot options
+mouse 204 162 0
+run 1
+mouse 204 162 1
+run 1
+mouse 204 162 0
+run 4
+shot french
+press esc
+run 6
+shot french-game
+press esc
+run 3
+mouse 158 170 0
+run 1
+mouse 158 170 1
+run 1
+mouse 158 170 0
+run 4
+run 3
+shot french-back
+mouse 204 162 0
+run 1
+mouse 204 162 1
+run 1
+mouse 204 162 0
+run 4
+shot german
+press esc
+run 6
+shot german-game
+press esc
+run 3
+mouse 158 170 0
+run 1
+mouse 158 170 1
+run 1
+mouse 158 170 0
+run 4
+run 3
+shot german-back
+mouse 204 162 0
+run 1
+mouse 204 162 1
+run 1
+mouse 204 162 0
+run 4
+shot english
+mouse 110 162 0
+run 1
+mouse 110 162 1
+run 1
+mouse 110 162 0
+run 4
+shot textlength
+mouse 158 162 0
+run 1
+mouse 158 162 1
+run 1
+mouse 158 162 0
+run 4
+shot help
+mouse 158 162 0
+run 1
+mouse 158 162 1
+run 1
+mouse 158 162 0
+run 4
+press esc
+run 4
+press esc
+run 3
+mouse 204 155 0
+run 1
+mouse 204 155 1
+run 1
+mouse 204 155 0
+run 4
+shot audio
+press esc
+run 5
+press esc
+run 3
+mouse 110 170 0
+run 1
+mouse 110 170 1
+run 1
+mouse 110 170 0
+run 4
+shot input
+press esc
+run 5
+press esc
+run 3
+mouse 158 186 0
+run 1
+mouse 158 186 1
+run 1
+mouse 158 186 0
+run 4
+shot quit
+press esc
+run 5
+shot back
+new
+safe 1
+run 2
+go 14 58 58 192
+fresh
+give 60004 4
+give 60000 3
+give 60100 3
+give 60200 3
+give 60201 1
+give 60202 2
+give 60203 2
+art
+run 3
+shot space
+apply 60200
+run 12
+shot turbo
+apply 60201
+run 12
+shot fakeid
+apply 60202
+run 12
+shot decoy
+rate 50
+run 30
+rate 10
+apply 60203
+run 20
+shot recall

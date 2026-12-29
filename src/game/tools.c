@@ -481,6 +481,7 @@ errtype message_info(char *info_text)
    if (info_text != NULL)
    {
       strncpy(buf,info_text,MESSAGE_LEN);
+      buf[MESSAGE_LEN-1] = '\0';
       strip_newlines(buf);
    }
    else buf[0] = '\0';

@@ -746,7 +746,7 @@ void check_panel_ref(bool puntme)
       }
       if (punt)
       {
-         bool punt_mfd[NUM_MFDS], punting;
+         bool punt_mfd[NUM_MFDS], punting = FALSE;
          int mfd_id;
 
          for(mfd_id=0;mfd_id<NUM_MFDS;mfd_id++) {

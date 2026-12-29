@@ -18,6 +18,10 @@
      turn H          turns the player, in 256ths of a circle
      hear            waits for the end of the spoken log
      meet LEVEL N    goes to where the Nth creature of a level is
+     any N, trap N   uses the Nth object of this level, or sets off the Nth trap: for random play
+     art             loads the pictures of what the player has: "give" doesn't, and a level only does it at its start
+     apply TRIPLE    uses an item, as a double click on its line does; a grenade is then live in the hand
+     games           puts all the minigames into the left panel, with their menu
      cutscene N      plays one: 0 death, 1 intro, 2 ending
      say TEXT
      time            prints the milliseconds per frame since the last time
@@ -46,6 +50,8 @@
 #include "setup.h"
 #include "prefs.h"
 #include "script.h"
+#include "otrip.h"
+#include "wares.h"
 #include "cutscene.h"
 #include "tour.h"
 #include "alogdev.h"
@@ -198,6 +204,74 @@ static void list_panels(void)
                 objs[id].loc.y, objs[id].loc.z, objs[id].loc.h);
 }
 
+/* n goes round, however many there are. */
+static void use_any(int n, bool trap)
+{
+   extern bool trap_activate(ObjID id, bool *use_message);
+   int count = 0;
+   bool message = FALSE;
+
+   if (_current_loop == AUTOMAP_LOOP)
+      return;
+   /* Hints for creatures are never set off: those on level 1 lead round in a circle. */
+#define FITS(id) ((id) != PLAYER_OBJ && (objs[id].obclass == CLASS_TRAP) == trap && ID2TRIP(id) != AI_HINT_TRIPLE)
+   for (ObjID id = objs[0].headused; id != OBJ_NULL; id = objs[id].next)
+      count += FITS(id);
+   if (count == 0)
+      return;
+   n %= count;
+   for (ObjID id = objs[0].headused; id != OBJ_NULL; id = objs[id].next)
+      if (FITS(id) && n-- == 0) {
+         if (trap)
+            trap_activate(id, &message);
+         else
+            object_use(id, FALSE, OBJ_NULL);
+         return;
+      }
+}
+
+static void apply(int triple)
+{
+   extern ObjID object_on_cursor;
+   extern void drug_use(int n), push_live_grenade_cursor(ObjID obj), activate_grenade(ObjSpecID osid);
+   int n = CPTRIP(triple), type = TRIP2TY(triple);
+   Player *p = &player_struct;
+   ObjID id;
+
+   if (_current_loop == AUTOMAP_LOOP)
+      return;
+   switch (TRIP2CL(triple)) {
+      case CLASS_DRUG: drug_use(n); return;
+      case CLASS_HARDWARE:
+         if (p->hardwarez[n] != 0)
+            use_ware(WARE_HARD, n);
+         return;
+      case CLASS_SOFTWARE:
+         if (!global_fullmap->cyber)
+            return;
+         type += TRIP2SC(triple) == 3 ? NUM_ONESHOT_SOFTWARE : 0;
+         if (TRIP2SC(triple) >= 2 && p->softs.misc[type] != 0)
+            use_ware(WARE_SOFT_MISC, type);
+         return;
+      case CLASS_GRENADE:
+         if (p->grenades[n] == 0 || object_on_cursor != OBJ_NULL || global_fullmap->cyber
+             || (id = obj_create_base(triple)) == OBJ_NULL)
+            return;
+         p->grenades[n]--;
+         push_live_grenade_cursor(id);
+         activate_grenade(objs[id].specID);
+         return;
+      case CLASS_SMALLSTUFF:
+         for (int i = 0; i < NUM_GENERAL_SLOTS; i++)
+            if (p->inventory[i] != OBJ_NULL && ID2TRIP(p->inventory[i]) == triple) {
+               object_use(p->inventory[i], TRUE, OBJ_NULL);
+               return;
+            }
+         return;
+      default: script_fail("apply", "that has no use");
+   }
+}
+
 /* Not RES_mediumTechFont, which the game never uses: in the data, all its characters are one place off. */
 #define TITLE_FONT RES_tinyTechFont
 
@@ -330,7 +404,22 @@ static void command(char *line)
       mouse_put(x, y, b);
    else if (strcmp(line, "shot") == 0)
       shot(arg);
-   else if (strcmp(line, "where") == 0)
+   else if (strcmp(line, "art") == 0) {
+      extern errtype obj_load_art(bool flush_all);
+
+      obj_load_art(FALSE);
+   } else if (strcmp(line, "apply") == 0)
+      apply(strtol(arg, NULL, 16));
+   else if (strcmp(line, "any") == 0)
+      use_any(atoi(arg), FALSE);
+   else if (strcmp(line, "trap") == 0)
+      use_any(atoi(arg), TRUE);
+   else if (strcmp(line, "games") == 0) {
+      extern void mfd_games_turnon(bool visible, bool real_start);
+
+      player_struct.softs.misc[TRIP2TY(GAMES_TRIPLE) + NUM_ONESHOT_SOFTWARE] = 0xff;
+      mfd_games_turnon(TRUE, TRUE);
+   } else if (strcmp(line, "where") == 0)
       where();
    else if (strcmp(line, "cutscene") == 0)
       play_cutscene(atoi(arg), TRUE);

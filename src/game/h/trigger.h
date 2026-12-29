@@ -83,6 +83,7 @@ typedef struct _EmailSchedEvent
    ushort timestamp;
    ushort type;
    short datamunge;
+   short filler;            // as long as a SchedEvent, which is what gets copied
 } EmailSchedEvent;
 
 // Prototypes

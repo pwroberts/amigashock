@@ -53,4 +53,5 @@ extern void long_bark(ObjID speaker_id, uchar mug_id, int string_id, ubyte color
 typedef struct {
    ushort timestamp;
    ushort type;
+   char filler[4];          // as long as a SchedEvent, which is what gets copied
 } BarkSchedEvent;

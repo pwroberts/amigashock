@@ -771,6 +771,7 @@ static bool port_choice_handler(uiEvent* ev, uchar butid)
       begin_wait();
       load_textures();
       end_wait();
+      uiFlush();     // end_wait clicks again if the button is still down: that would go on for ever
    }
    if(which!=2) {
       uiHideMouse(NULL);

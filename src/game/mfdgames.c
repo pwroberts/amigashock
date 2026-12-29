@@ -1381,7 +1381,9 @@ static int guy_loc(int n)
 static void make_random_attacker(void)
 {
   // attacker comes from anywhere on top, targetting any guy
-  make_attacker(rand() % MFD_VIEW_WID, MFD_VIEW_HGT-1, MFD_VIEW_WID*((rand()%8)+1)/9);
+  // one after the other: which argument a compiler works out first is up to it
+  int from = rand() % MFD_VIEW_WID, to = MFD_VIEW_WID*((rand()%8)+1)/9;
+  make_attacker(from, MFD_VIEW_HGT-1, to);
 }
 
 #define SQRD(x) ((x)*(x))
@@ -1529,7 +1531,7 @@ static bool games_handle_mcom(MFD *m, uiEvent* e)
 			  (ms->state == MCOM_PLAY_GAME && (ms->enemies || num_attackers)))
 	{
 		int	left = (mouse->action & MOUSE_LDOWN) && (mouse->modifiers == 0);
-		int	right = (mouse->action & MOUSE_LDOWN) && (mouse->modifiers != 0);
+		int	right = ((mouse->action & MOUSE_LDOWN) && (mouse->modifiers != 0)) || (mouse->action & MOUSE_RDOWN);
 // KLC - no need to worry about left/right hand mouse for Mac version.
 //		if (QUESTVAR_GET(MOUSEHAND_QVAR))
 //		{
@@ -1632,6 +1634,7 @@ static void games_expose_mcom(MFD *, ubyte )
       char buffer[16];
       if (HISCORE > DIEGO_SCORE) {
 	strncpy(buffer, player_struct.name, 8); 
+	buffer[8] = 0;
 		// limited space in hiscore display, so strncpy
 	strtoupper(buffer);
       }
@@ -2288,7 +2291,7 @@ void tictactoe_drawwin(ttt_state* st)
    }
    if(p1.x>0) {
       ss_int_line(p1.x,p1.y,p2.x,p2.y);
-      sprintf(buf,"%S%S",realwin==st->whoplayer?REF_STR_YouHave:REF_STR_ComputerHas,REF_STR_Won);
+      lg_sprintf(buf,"%S%S",realwin==st->whoplayer?REF_STR_YouHave:REF_STR_ComputerHas,REF_STR_Won);
       draw_shadowed_text(buf,MFD_VIEW_WID-gr_string_width(buf)-1,1);
    }
 }
@@ -2350,7 +2353,7 @@ bool games_handle_ttt(MFD *m, uiEvent *e)
    pos.x/=TTT_SQ_WID;
    pos.y/=TTT_SQ_HGT;
 
-   if(pos.x>=TTT_PUZ_WID || pos.y>=TTT_PUZ_HGT)
+   if(pos.x>=3 || pos.y>=3)      // squares by now, not pixels
       return TRUE;
 
    if(st->board.owner[pos.x+3*pos.y] != NOBODY)
@@ -3387,10 +3390,9 @@ static void wing_start_minor_level(void)
   t = WING_BADGUY;
   while (n) {
     for (i=0; i < (n&7); ++i) {
-      j = create_wing_object(t, wing_damage_amount[t],
-	      fix_make(rand()%512 - 256,0), 
-	      fix_make(rand()%64 + 768,0), 
-	      fix_make(rand()%512 - 256,0));
+      fix x = fix_make(rand()%512 - 256,0), y = fix_make(rand()%64 + 768,0), z = fix_make(rand()%512 - 256,0);
+
+      j = create_wing_object(t, wing_damage_amount[t], x, y, z);
       if (j != -1) {
 	wing[j].dx = (rand()%512 - 256) * 256;
 	wing[j].dy = (rand()%512 - 256) * 256;

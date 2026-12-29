@@ -71,6 +71,14 @@ say what each would have done on a real Amiga, only that it was wrong.
 | `wide_finish` (`frsetup.c`) | **The mouse pointer went missing over the 3D view.** With wide pixels on, drawing "what is under the mouse" left the canvas filling everything with black, and the option put that setting back each time. The pointer was drawn black until something else changed it. Seen on a real CD32. | The port |
 | `uiSetCursor` (`cursors.c`) | Chose the pointer's shape for a position that was never filled in. | Original Mac source |
 | `amap_ms_callback` (`amaploop.c`) | **Nearly every click in the map's box with N, W, E and S went north**: the numbers were for the Mac's box at 640x480. The keys were right. Found by `tests/play/map.txt`. | Original Mac source |
+| `tictactoe_drawwin` (`mfdgames.c`) | **The game crashed when somebody won at tic-tac-toe**, one of the minigames from cyberspace: a Mac text format (`%S`) went to the ordinary `sprintf`. Found by `tests/play/games.txt`, like the next three. | Original Mac source |
+| `games_handle_ttt` (`mfdgames.c`) | Compared squares with pixels, so a click beside the tic-tac-toe board could set a wrong square or skip a move. | Original Mac source |
+| Eel Zapper (`mfdgames.c`) | The right mouse button didn't fire the right boat; only Shift or Ctrl with a click did. | Original Mac source |
+| High scores (`mfdgames.c`) | A player's name of 8 letters or more was copied without its end. | Original Mac source |
+| `check_panel_ref` (`gamesys.c`) | Whether to leave a panel open was decided by a variable that was never set. | Original Mac source |
+| `message_info` (`tools.c`) | A message of 80 letters or more was copied without its end, and read on from there. Found by setting off traps at random. | Original Mac source |
+| `EmailSchedEvent`, `BarkSchedEvent` (`trigger.h`, `bark.h`) | Delayed e-mails and spoken messages were shorter than what is copied of every event, so bytes behind them were read. | Original Mac source |
+| Texture choice (`wrapper.c`) | With the mouse button held on "Textures" in the options, the choice kept changing and all textures were loaded again and again until it was let go. | The port |
 
 ## Caused by the tests
 
@@ -80,3 +88,6 @@ say what each would have done on a real Amiga, only that it was wrong.
   puts the player there.
 - The test's jump to another level (`meet`) while the map was over the whole screen left it without a font. Time stands still
   there, so the game itself never changes levels then.
+- Setting off level 1's hints for its creatures' rounds never ended, as they lead round in a circle. The game never sets them off.
+- Things given to the player by a script had no picture until the next level was loaded, and taking one in the hand crashed. In
+  the game, whatever can be picked up has its picture loaded.

@@ -1,0 +1,1891 @@
+# With SAVGAM06.DAT: the minigames from cyberspace, each from the menu; tic-tac-toe until someone has won.
+rate 20
+run 3
+games
+run 3
+mouse 20 156 0
+run 1
+mouse 20 156 1
+run 1
+mouse 20 156 0
+run 1
+run 3
+shot ping1
+mouse 47 180 0
+run 6
+mouse 60 180 0
+run 6
+mouse 18 180 0
+run 6
+mouse 74 180 0
+run 6
+mouse 46 180 0
+run 6
+mouse 21 180 0
+run 6
+mouse 35 180 0
+run 6
+mouse 29 180 0
+run 6
+mouse 62 180 0
+run 6
+mouse 75 180 0
+run 6
+mouse 46 180 0
+run 6
+mouse 63 180 0
+run 6
+mouse 28 180 0
+run 6
+mouse 46 180 0
+run 6
+mouse 16 180 0
+run 6
+mouse 42 180 0
+run 6
+mouse 67 180 0
+run 6
+mouse 50 180 0
+run 6
+mouse 38 180 0
+run 6
+mouse 64 180 0
+run 6
+mouse 35 180 0
+run 6
+mouse 24 180 0
+run 6
+mouse 32 180 0
+run 6
+mouse 71 180 0
+run 6
+mouse 31 180 0
+run 6
+mouse 31 180 0
+run 6
+mouse 15 180 0
+run 6
+mouse 15 180 0
+run 6
+mouse 41 180 0
+run 6
+mouse 42 180 0
+run 6
+mouse 36 180 0
+run 6
+mouse 36 180 0
+run 6
+mouse 52 180 0
+run 6
+mouse 55 180 0
+run 6
+mouse 40 180 0
+run 6
+mouse 41 180 0
+run 6
+mouse 38 180 0
+run 6
+mouse 40 180 0
+run 6
+mouse 64 180 0
+run 6
+mouse 53 180 0
+run 6
+shot ping3
+games
+run 3
+mouse 56 156 0
+run 1
+mouse 56 156 1
+run 1
+mouse 56 156 0
+run 1
+run 3
+shot eel1
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 30
+mouse 17 161 0
+run 1
+mouse 17 161 1
+run 1
+mouse 17 161 0
+run 1
+mouse 68 155 0
+run 1
+mouse 68 155 2
+run 1
+mouse 68 155 0
+run 1
+mouse 33 158 0
+run 1
+mouse 33 158 1
+run 1
+mouse 33 158 0
+run 1
+mouse 23 160 0
+run 1
+mouse 23 160 2
+run 1
+mouse 23 160 0
+run 1
+mouse 53 176 0
+run 1
+mouse 53 176 1
+run 1
+mouse 53 176 0
+run 1
+mouse 15 169 0
+run 1
+mouse 15 169 2
+run 1
+mouse 15 169 0
+run 1
+mouse 58 152 0
+run 1
+mouse 58 152 1
+run 1
+mouse 58 152 0
+run 1
+mouse 54 161 0
+run 1
+mouse 54 161 2
+run 1
+mouse 54 161 0
+run 1
+mouse 54 165 0
+run 1
+mouse 54 165 1
+run 1
+mouse 54 165 0
+run 1
+mouse 55 155 0
+run 1
+mouse 55 155 2
+run 1
+mouse 55 155 0
+run 1
+mouse 76 165 0
+run 1
+mouse 76 165 1
+run 1
+mouse 76 165 0
+run 1
+mouse 37 151 0
+run 1
+mouse 37 151 2
+run 1
+mouse 37 151 0
+run 1
+mouse 47 180 0
+run 1
+mouse 47 180 1
+run 1
+mouse 47 180 0
+run 1
+mouse 17 180 0
+run 1
+mouse 17 180 2
+run 1
+mouse 17 180 0
+run 1
+mouse 60 177 0
+run 1
+mouse 60 177 1
+run 1
+mouse 60 177 0
+run 1
+mouse 66 150 0
+run 1
+mouse 66 150 2
+run 1
+mouse 66 150 0
+run 1
+mouse 68 161 0
+run 1
+mouse 68 161 1
+run 1
+mouse 68 161 0
+run 1
+mouse 63 168 0
+run 1
+mouse 63 168 2
+run 1
+mouse 63 168 0
+run 1
+mouse 16 164 0
+run 1
+mouse 16 164 1
+run 1
+mouse 16 164 0
+run 1
+mouse 20 172 0
+run 1
+mouse 20 172 2
+run 1
+mouse 20 172 0
+run 1
+mouse 38 169 0
+run 1
+mouse 38 169 1
+run 1
+mouse 38 169 0
+run 1
+mouse 40 153 0
+run 1
+mouse 40 153 2
+run 1
+mouse 40 153 0
+run 1
+mouse 46 179 0
+run 1
+mouse 46 179 1
+run 1
+mouse 46 179 0
+run 1
+mouse 74 161 0
+run 1
+mouse 74 161 2
+run 1
+mouse 74 161 0
+run 1
+mouse 80 161 0
+run 1
+mouse 80 161 1
+run 1
+mouse 80 161 0
+run 1
+mouse 47 174 0
+run 1
+mouse 47 174 2
+run 1
+mouse 47 174 0
+run 1
+mouse 74 153 0
+run 1
+mouse 74 153 1
+run 1
+mouse 74 153 0
+run 1
+mouse 62 177 0
+run 1
+mouse 62 177 2
+run 1
+mouse 62 177 0
+run 1
+mouse 52 151 0
+run 1
+mouse 52 151 1
+run 1
+mouse 52 151 0
+run 1
+mouse 70 180 0
+run 1
+mouse 70 180 2
+run 1
+mouse 70 180 0
+run 1
+mouse 26 156 0
+run 1
+mouse 26 156 1
+run 1
+mouse 26 156 0
+run 1
+mouse 58 166 0
+run 1
+mouse 58 166 2
+run 1
+mouse 58 166 0
+run 1
+mouse 61 179 0
+run 1
+mouse 61 179 1
+run 1
+mouse 61 179 0
+run 1
+mouse 33 160 0
+run 1
+mouse 33 160 2
+run 1
+mouse 33 160 0
+run 1
+mouse 50 179 0
+run 1
+mouse 50 179 1
+run 1
+mouse 50 179 0
+run 1
+mouse 26 159 0
+run 1
+mouse 26 159 2
+run 1
+mouse 26 159 0
+run 1
+mouse 55 159 0
+run 1
+mouse 55 159 1
+run 1
+mouse 55 159 0
+run 1
+mouse 37 175 0
+run 1
+mouse 37 175 2
+run 1
+mouse 37 175 0
+run 1
+mouse 25 170 0
+run 1
+mouse 25 170 1
+run 1
+mouse 25 170 0
+run 1
+mouse 34 173 0
+run 1
+mouse 34 173 2
+run 1
+mouse 34 173 0
+run 1
+mouse 54 165 0
+run 1
+mouse 54 165 1
+run 1
+mouse 54 165 0
+run 1
+mouse 35 173 0
+run 1
+mouse 35 173 2
+run 1
+mouse 35 173 0
+run 1
+mouse 21 152 0
+run 1
+mouse 21 152 1
+run 1
+mouse 21 152 0
+run 1
+mouse 66 151 0
+run 1
+mouse 66 151 2
+run 1
+mouse 66 151 0
+run 1
+mouse 45 173 0
+run 1
+mouse 45 173 1
+run 1
+mouse 45 173 0
+run 1
+mouse 59 176 0
+run 1
+mouse 59 176 2
+run 1
+mouse 59 176 0
+run 1
+mouse 47 164 0
+run 1
+mouse 47 164 1
+run 1
+mouse 47 164 0
+run 1
+mouse 68 154 0
+run 1
+mouse 68 154 2
+run 1
+mouse 68 154 0
+run 1
+mouse 22 179 0
+run 1
+mouse 22 179 1
+run 1
+mouse 22 179 0
+run 1
+mouse 19 175 0
+run 1
+mouse 19 175 2
+run 1
+mouse 19 175 0
+run 1
+mouse 78 160 0
+run 1
+mouse 78 160 1
+run 1
+mouse 78 160 0
+run 1
+mouse 41 154 0
+run 1
+mouse 41 154 2
+run 1
+mouse 41 154 0
+run 1
+mouse 31 170 0
+run 1
+mouse 31 170 1
+run 1
+mouse 31 170 0
+run 1
+mouse 67 153 0
+run 1
+mouse 67 153 2
+run 1
+mouse 67 153 0
+run 1
+mouse 36 163 0
+run 1
+mouse 36 163 1
+run 1
+mouse 36 163 0
+run 1
+mouse 62 154 0
+run 1
+mouse 62 154 2
+run 1
+mouse 62 154 0
+run 1
+mouse 22 177 0
+run 1
+mouse 22 177 1
+run 1
+mouse 22 177 0
+run 1
+mouse 68 159 0
+run 1
+mouse 68 159 2
+run 1
+mouse 68 159 0
+run 1
+mouse 33 164 0
+run 1
+mouse 33 164 1
+run 1
+mouse 33 164 0
+run 1
+mouse 36 166 0
+run 1
+mouse 36 166 2
+run 1
+mouse 36 166 0
+run 1
+shot eel2
+run 200
+shot eel3
+games
+run 3
+mouse 20 164 0
+run 1
+mouse 20 164 1
+run 1
+mouse 20 164 0
+run 1
+run 3
+shot road1
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 2
+run 1
+mouse 45 170 0
+run 1
+run 5
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 5
+shot road3
+games
+run 3
+mouse 56 164 0
+run 1
+mouse 56 164 1
+run 1
+mouse 56 164 0
+run 1
+run 3
+shot bot1
+mouse 60 180 0
+run 6
+mouse 19 180 0
+run 6
+mouse 54 180 0
+run 6
+mouse 61 180 0
+run 6
+mouse 50 180 0
+run 6
+mouse 77 180 0
+run 6
+mouse 48 180 0
+run 6
+mouse 52 180 0
+run 6
+mouse 58 180 0
+run 6
+mouse 37 180 0
+run 6
+mouse 16 180 0
+run 6
+mouse 75 180 0
+run 6
+mouse 47 180 0
+run 6
+mouse 56 180 0
+run 6
+mouse 50 180 0
+run 6
+mouse 74 180 0
+run 6
+mouse 51 180 0
+run 6
+mouse 79 180 0
+run 6
+mouse 60 180 0
+run 6
+mouse 59 180 0
+run 6
+mouse 50 180 0
+run 6
+mouse 59 180 0
+run 6
+mouse 67 180 0
+run 6
+mouse 59 180 0
+run 6
+mouse 37 180 0
+run 6
+mouse 72 180 0
+run 6
+mouse 61 180 0
+run 6
+mouse 57 180 0
+run 6
+mouse 33 180 0
+run 6
+mouse 36 180 0
+run 6
+mouse 40 180 0
+run 6
+mouse 61 180 0
+run 6
+mouse 76 180 0
+run 6
+mouse 51 180 0
+run 6
+mouse 25 180 0
+run 6
+mouse 68 180 0
+run 6
+mouse 36 180 0
+run 6
+mouse 68 180 0
+run 6
+mouse 53 180 0
+run 6
+mouse 49 180 0
+run 6
+shot bot3
+games
+run 3
+mouse 20 172 0
+run 1
+mouse 20 172 1
+run 1
+mouse 20 172 0
+run 1
+run 3
+shot fifteen1
+run 300
+mouse 66 146 0
+run 1
+mouse 66 146 1
+run 1
+mouse 66 146 0
+run 1
+run 6
+mouse 32 155 0
+run 1
+mouse 32 155 1
+run 1
+mouse 32 155 0
+run 1
+run 6
+mouse 57 173 0
+run 1
+mouse 57 173 1
+run 1
+mouse 57 173 0
+run 1
+run 6
+mouse 59 186 0
+run 1
+mouse 59 186 1
+run 1
+mouse 59 186 0
+run 1
+run 6
+mouse 31 159 0
+run 1
+mouse 31 159 1
+run 1
+mouse 31 159 0
+run 1
+run 6
+mouse 68 188 0
+run 1
+mouse 68 188 1
+run 1
+mouse 68 188 0
+run 1
+run 6
+mouse 31 185 0
+run 1
+mouse 31 185 1
+run 1
+mouse 31 185 0
+run 1
+run 6
+mouse 65 147 0
+run 1
+mouse 65 147 1
+run 1
+mouse 65 147 0
+run 1
+run 6
+mouse 50 159 0
+run 1
+mouse 50 159 1
+run 1
+mouse 50 159 0
+run 1
+run 6
+mouse 30 148 0
+run 1
+mouse 30 148 1
+run 1
+mouse 30 148 0
+run 1
+run 6
+mouse 77 153 0
+run 1
+mouse 77 153 1
+run 1
+mouse 77 153 0
+run 1
+run 6
+mouse 27 165 0
+run 1
+mouse 27 165 1
+run 1
+mouse 27 165 0
+run 1
+run 6
+mouse 31 175 0
+run 1
+mouse 31 175 1
+run 1
+mouse 31 175 0
+run 1
+run 6
+mouse 32 180 0
+run 1
+mouse 32 180 1
+run 1
+mouse 32 180 0
+run 1
+run 6
+mouse 22 171 0
+run 1
+mouse 22 171 1
+run 1
+mouse 22 171 0
+run 1
+run 6
+mouse 49 167 0
+run 1
+mouse 49 167 1
+run 1
+mouse 49 167 0
+run 1
+run 6
+mouse 44 187 0
+run 1
+mouse 44 187 1
+run 1
+mouse 44 187 0
+run 1
+run 6
+mouse 59 149 0
+run 1
+mouse 59 149 1
+run 1
+mouse 59 149 0
+run 1
+run 6
+mouse 57 158 0
+run 1
+mouse 57 158 1
+run 1
+mouse 57 158 0
+run 1
+run 6
+mouse 35 190 0
+run 1
+mouse 35 190 1
+run 1
+mouse 35 190 0
+run 1
+run 6
+mouse 77 168 0
+run 1
+mouse 77 168 1
+run 1
+mouse 77 168 0
+run 1
+run 6
+mouse 20 167 0
+run 1
+mouse 20 167 1
+run 1
+mouse 20 167 0
+run 1
+run 6
+mouse 45 162 0
+run 1
+mouse 45 162 1
+run 1
+mouse 45 162 0
+run 1
+run 6
+mouse 74 171 0
+run 1
+mouse 74 171 1
+run 1
+mouse 74 171 0
+run 1
+run 6
+mouse 75 152 0
+run 1
+mouse 75 152 1
+run 1
+mouse 75 152 0
+run 1
+run 6
+mouse 64 180 0
+run 1
+mouse 64 180 1
+run 1
+mouse 64 180 0
+run 1
+run 6
+mouse 43 147 0
+run 1
+mouse 43 147 1
+run 1
+mouse 43 147 0
+run 1
+run 6
+mouse 55 184 0
+run 1
+mouse 55 184 1
+run 1
+mouse 55 184 0
+run 1
+run 6
+mouse 39 151 0
+run 1
+mouse 39 151 1
+run 1
+mouse 39 151 0
+run 1
+run 6
+mouse 38 179 0
+run 1
+mouse 38 179 1
+run 1
+mouse 38 179 0
+run 1
+run 6
+shot fifteen3
+games
+run 3
+mouse 56 172 0
+run 1
+mouse 56 172 1
+run 1
+mouse 56 172 0
+run 1
+run 3
+shot toe1
+mouse 27 155 0
+run 1
+mouse 27 155 1
+run 1
+mouse 27 155 0
+run 1
+run 40
+mouse 47 155 0
+run 1
+mouse 47 155 1
+run 1
+mouse 47 155 0
+run 1
+run 40
+mouse 67 155 0
+run 1
+mouse 67 155 1
+run 1
+mouse 67 155 0
+run 1
+run 40
+mouse 27 171 0
+run 1
+mouse 27 171 1
+run 1
+mouse 27 171 0
+run 1
+run 40
+mouse 47 171 0
+run 1
+mouse 47 171 1
+run 1
+mouse 47 171 0
+run 1
+run 40
+mouse 67 171 0
+run 1
+mouse 67 171 1
+run 1
+mouse 67 171 0
+run 1
+run 40
+mouse 27 187 0
+run 1
+mouse 27 187 1
+run 1
+mouse 27 187 0
+run 1
+run 40
+mouse 47 187 0
+run 1
+mouse 47 187 1
+run 1
+mouse 47 187 0
+run 1
+run 40
+mouse 67 187 0
+run 1
+mouse 67 187 1
+run 1
+mouse 67 187 0
+run 1
+run 40
+shot toe3
+games
+run 3
+mouse 20 180 0
+run 1
+mouse 20 180 1
+run 1
+mouse 20 180 0
+run 1
+run 3
+shot none1
+shot none3
+games
+run 3
+mouse 56 180 0
+run 1
+mouse 56 180 1
+run 1
+mouse 56 180 0
+run 1
+run 3
+shot wing1
+mouse 45 170 0
+run 1
+mouse 45 170 1
+run 1
+mouse 45 170 0
+run 1
+run 10
+mouse 51 165 0
+run 1
+mouse 51 165 1
+run 1
+mouse 51 165 0
+run 1
+run 3
+mouse 53 164 0
+run 1
+mouse 53 164 1
+run 1
+mouse 53 164 0
+run 1
+run 3
+mouse 46 159 0
+run 1
+mouse 46 159 1
+run 1
+mouse 46 159 0
+run 1
+run 3
+mouse 48 168 0
+run 1
+mouse 48 168 1
+run 1
+mouse 48 168 0
+run 1
+run 3
+mouse 53 175 0
+run 1
+mouse 53 175 1
+run 1
+mouse 53 175 0
+run 1
+run 3
+mouse 52 166 0
+run 1
+mouse 52 166 1
+run 1
+mouse 52 166 0
+run 1
+run 3
+mouse 49 159 0
+run 1
+mouse 49 159 1
+run 1
+mouse 49 159 0
+run 1
+run 3
+mouse 40 174 0
+run 1
+mouse 40 174 1
+run 1
+mouse 40 174 0
+run 1
+run 3
+mouse 47 173 0
+run 1
+mouse 47 173 1
+run 1
+mouse 47 173 0
+run 1
+run 3
+mouse 50 161 0
+run 1
+mouse 50 161 1
+run 1
+mouse 50 161 0
+run 1
+run 3
+mouse 39 174 0
+run 1
+mouse 39 174 1
+run 1
+mouse 39 174 0
+run 1
+run 3
+mouse 37 166 0
+run 1
+mouse 37 166 1
+run 1
+mouse 37 166 0
+run 1
+run 3
+mouse 56 155 0
+run 1
+mouse 56 155 1
+run 1
+mouse 56 155 0
+run 1
+run 3
+mouse 47 158 0
+run 1
+mouse 47 158 1
+run 1
+mouse 47 158 0
+run 1
+run 3
+mouse 45 173 0
+run 1
+mouse 45 173 1
+run 1
+mouse 45 173 0
+run 1
+run 3
+mouse 54 172 0
+run 1
+mouse 54 172 1
+run 1
+mouse 54 172 0
+run 1
+run 3
+mouse 39 165 0
+run 1
+mouse 39 165 1
+run 1
+mouse 39 165 0
+run 1
+run 3
+mouse 55 173 0
+run 1
+mouse 55 173 1
+run 1
+mouse 55 173 0
+run 1
+run 3
+mouse 47 168 0
+run 1
+mouse 47 168 1
+run 1
+mouse 47 168 0
+run 1
+run 3
+mouse 48 162 0
+run 1
+mouse 48 162 1
+run 1
+mouse 48 162 0
+run 1
+run 3
+mouse 50 164 0
+run 1
+mouse 50 164 1
+run 1
+mouse 50 164 0
+run 1
+run 3
+mouse 50 177 0
+run 1
+mouse 50 177 1
+run 1
+mouse 50 177 0
+run 1
+run 3
+mouse 47 167 0
+run 1
+mouse 47 167 1
+run 1
+mouse 47 167 0
+run 1
+run 3
+mouse 40 174 0
+run 1
+mouse 40 174 1
+run 1
+mouse 40 174 0
+run 1
+run 3
+mouse 54 163 0
+run 1
+mouse 54 163 1
+run 1
+mouse 54 163 0
+run 1
+run 3
+mouse 58 164 0
+run 1
+mouse 58 164 1
+run 1
+mouse 58 164 0
+run 1
+run 3
+mouse 50 163 0
+run 1
+mouse 50 163 1
+run 1
+mouse 50 163 0
+run 1
+run 3
+mouse 48 155 0
+run 1
+mouse 48 155 1
+run 1
+mouse 48 155 0
+run 1
+run 3
+mouse 45 164 0
+run 1
+mouse 45 164 1
+run 1
+mouse 45 164 0
+run 1
+run 3
+mouse 50 164 0
+run 1
+mouse 50 164 1
+run 1
+mouse 50 164 0
+run 1
+run 3
+mouse 39 170 0
+run 1
+mouse 39 170 1
+run 1
+mouse 39 170 0
+run 1
+run 3
+mouse 35 158 0
+run 1
+mouse 35 158 1
+run 1
+mouse 35 158 0
+run 1
+run 3
+mouse 56 174 0
+run 1
+mouse 56 174 1
+run 1
+mouse 56 174 0
+run 1
+run 3
+mouse 49 162 0
+run 1
+mouse 49 162 1
+run 1
+mouse 49 162 0
+run 1
+run 3
+mouse 44 156 0
+run 1
+mouse 44 156 1
+run 1
+mouse 44 156 0
+run 1
+run 3
+mouse 60 159 0
+run 1
+mouse 60 159 1
+run 1
+mouse 60 159 0
+run 1
+run 3
+mouse 47 155 0
+run 1
+mouse 47 155 1
+run 1
+mouse 47 155 0
+run 1
+run 3
+mouse 50 172 0
+run 1
+mouse 50 172 1
+run 1
+mouse 50 172 0
+run 1
+run 3
+mouse 52 163 0
+run 1
+mouse 52 163 1
+run 1
+mouse 52 163 0
+run 1
+run 3
+mouse 42 170 0
+run 1
+mouse 42 170 1
+run 1
+mouse 42 170 0
+run 1
+run 3
+mouse 60 156 0
+run 1
+mouse 60 156 1
+run 1
+mouse 60 156 0
+run 1
+run 3
+mouse 42 170 0
+run 1
+mouse 42 170 1
+run 1
+mouse 42 170 0
+run 1
+run 3
+mouse 43 159 0
+run 1
+mouse 43 159 1
+run 1
+mouse 43 159 0
+run 1
+run 3
+mouse 58 164 0
+run 1
+mouse 58 164 1
+run 1
+mouse 58 164 0
+run 1
+run 3
+mouse 44 170 0
+run 1
+mouse 44 170 1
+run 1
+mouse 44 170 0
+run 1
+run 3
+mouse 54 170 0
+run 1
+mouse 54 170 1
+run 1
+mouse 54 170 0
+run 1
+run 3
+mouse 51 175 0
+run 1
+mouse 51 175 1
+run 1
+mouse 51 175 0
+run 1
+run 3
+mouse 54 178 0
+run 1
+mouse 54 178 1
+run 1
+mouse 54 178 0
+run 1
+run 3
+mouse 38 155 0
+run 1
+mouse 38 155 1
+run 1
+mouse 38 155 0
+run 1
+run 3
+mouse 59 159 0
+run 1
+mouse 59 159 1
+run 1
+mouse 59 159 0
+run 1
+run 3
+mouse 44 164 0
+run 1
+mouse 44 164 1
+run 1
+mouse 44 164 0
+run 1
+run 3
+mouse 52 177 0
+run 1
+mouse 52 177 1
+run 1
+mouse 52 177 0
+run 1
+run 3
+mouse 45 174 0
+run 1
+mouse 45 174 1
+run 1
+mouse 45 174 0
+run 1
+run 3
+mouse 44 178 0
+run 1
+mouse 44 178 1
+run 1
+mouse 44 178 0
+run 1
+run 3
+mouse 51 155 0
+run 1
+mouse 51 155 1
+run 1
+mouse 51 155 0
+run 1
+run 3
+mouse 49 166 0
+run 1
+mouse 49 166 1
+run 1
+mouse 49 166 0
+run 1
+run 3
+mouse 46 176 0
+run 1
+mouse 46 176 1
+run 1
+mouse 46 176 0
+run 1
+run 3
+mouse 58 173 0
+run 1
+mouse 58 173 1
+run 1
+mouse 58 173 0
+run 1
+run 3
+mouse 39 156 0
+run 1
+mouse 39 156 1
+run 1
+mouse 39 156 0
+run 1
+run 3
+mouse 35 163 0
+run 1
+mouse 35 163 1
+run 1
+mouse 35 163 0
+run 1
+run 3
+mouse 52 169 0
+run 1
+mouse 52 169 1
+run 1
+mouse 52 169 0
+run 1
+run 3
+mouse 56 158 0
+run 1
+mouse 56 158 1
+run 1
+mouse 56 158 0
+run 1
+run 3
+mouse 56 172 0
+run 1
+mouse 56 172 1
+run 1
+mouse 56 172 0
+run 1
+run 3
+mouse 41 155 0
+run 1
+mouse 41 155 1
+run 1
+mouse 41 155 0
+run 1
+run 3
+mouse 48 179 0
+run 1
+mouse 48 179 1
+run 1
+mouse 48 179 0
+run 1
+run 3
+mouse 60 168 0
+run 1
+mouse 60 168 1
+run 1
+mouse 60 168 0
+run 1
+run 3
+mouse 54 173 0
+run 1
+mouse 54 173 1
+run 1
+mouse 54 173 0
+run 1
+run 3
+mouse 57 177 0
+run 1
+mouse 57 177 1
+run 1
+mouse 57 177 0
+run 1
+run 3
+mouse 55 175 0
+run 1
+mouse 55 175 1
+run 1
+mouse 55 175 0
+run 1
+run 3
+mouse 50 167 0
+run 1
+mouse 50 167 1
+run 1
+mouse 50 167 0
+run 1
+run 3
+mouse 50 167 0
+run 1
+mouse 50 167 1
+run 1
+mouse 50 167 0
+run 1
+run 3
+mouse 56 178 0
+run 1
+mouse 56 178 1
+run 1
+mouse 56 178 0
+run 1
+run 3
+mouse 41 164 0
+run 1
+mouse 41 164 1
+run 1
+mouse 41 164 0
+run 1
+run 3
+mouse 49 179 0
+run 1
+mouse 49 179 1
+run 1
+mouse 49 179 0
+run 1
+run 3
+mouse 37 164 0
+run 1
+mouse 37 164 1
+run 1
+mouse 37 164 0
+run 1
+run 3
+mouse 35 177 0
+run 1
+mouse 35 177 1
+run 1
+mouse 35 177 0
+run 1
+run 3
+mouse 59 168 0
+run 1
+mouse 59 168 1
+run 1
+mouse 59 168 0
+run 1
+run 3
+mouse 53 164 0
+run 1
+mouse 53 164 1
+run 1
+mouse 53 164 0
+run 1
+run 3
+mouse 55 179 0
+run 1
+mouse 55 179 1
+run 1
+mouse 55 179 0
+run 1
+run 3
+mouse 50 164 0
+run 1
+mouse 50 164 1
+run 1
+mouse 50 164 0
+run 1
+run 3
+mouse 39 160 0
+run 1
+mouse 39 160 1
+run 1
+mouse 39 160 0
+run 1
+run 3
+mouse 50 177 0
+run 1
+mouse 50 177 1
+run 1
+mouse 50 177 0
+run 1
+run 3
+mouse 52 170 0
+run 1
+mouse 52 170 1
+run 1
+mouse 52 170 0
+run 1
+run 3
+mouse 45 172 0
+run 1
+mouse 45 172 1
+run 1
+mouse 45 172 0
+run 1
+run 3
+mouse 39 168 0
+run 1
+mouse 39 168 1
+run 1
+mouse 39 168 0
+run 1
+run 3
+mouse 53 172 0
+run 1
+mouse 53 172 1
+run 1
+mouse 53 172 0
+run 1
+run 3
+mouse 60 156 0
+run 1
+mouse 60 156 1
+run 1
+mouse 60 156 0
+run 1
+run 3
+mouse 37 178 0
+run 1
+mouse 37 178 1
+run 1
+mouse 37 178 0
+run 1
+run 3
+mouse 42 163 0
+run 1
+mouse 42 163 1
+run 1
+mouse 42 163 0
+run 1
+run 3
+mouse 37 180 0
+run 1
+mouse 37 180 1
+run 1
+mouse 37 180 0
+run 1
+run 3
+mouse 37 176 0
+run 1
+mouse 37 176 1
+run 1
+mouse 37 176 0
+run 1
+run 3
+mouse 35 165 0
+run 1
+mouse 35 165 1
+run 1
+mouse 35 165 0
+run 1
+run 3
+mouse 58 168 0
+run 1
+mouse 58 168 1
+run 1
+mouse 58 168 0
+run 1
+run 3
+mouse 37 167 0
+run 1
+mouse 37 167 1
+run 1
+mouse 37 167 0
+run 1
+run 3
+mouse 57 170 0
+run 1
+mouse 57 170 1
+run 1
+mouse 57 170 0
+run 1
+run 3
+mouse 36 158 0
+run 1
+mouse 36 158 1
+run 1
+mouse 36 158 0
+run 1
+run 3
+mouse 38 162 0
+run 1
+mouse 38 162 1
+run 1
+mouse 38 162 0
+run 1
+run 3
+mouse 54 175 0
+run 1
+mouse 54 175 1
+run 1
+mouse 54 175 0
+run 1
+run 3
+mouse 38 177 0
+run 1
+mouse 38 177 1
+run 1
+mouse 38 177 0
+run 1
+run 3
+mouse 39 164 0
+run 1
+mouse 39 164 1
+run 1
+mouse 39 164 0
+run 1
+run 3
+mouse 57 169 0
+run 1
+mouse 57 169 1
+run 1
+mouse 57 169 0
+run 1
+run 3
+mouse 39 160 0
+run 1
+mouse 39 160 1
+run 1
+mouse 39 160 0
+run 1
+run 3
+mouse 54 160 0
+run 1
+mouse 54 160 1
+run 1
+mouse 54 160 0
+run 1
+run 3
+mouse 48 180 0
+run 1
+mouse 48 180 1
+run 1
+mouse 48 180 0
+run 1
+run 3
+mouse 40 157 0
+run 1
+mouse 40 157 1
+run 1
+mouse 40 157 0
+run 1
+run 3
+mouse 54 161 0
+run 1
+mouse 54 161 1
+run 1
+mouse 54 161 0
+run 1
+run 3
+mouse 36 172 0
+run 1
+mouse 36 172 1
+run 1
+mouse 36 172 0
+run 1
+run 3
+mouse 38 176 0
+run 1
+mouse 38 176 1
+run 1
+mouse 38 176 0
+run 1
+run 3
+mouse 47 178 0
+run 1
+mouse 47 178 1
+run 1
+mouse 47 178 0
+run 1
+run 3
+mouse 37 163 0
+run 1
+mouse 37 163 1
+run 1
+mouse 37 163 0
+run 1
+run 3
+mouse 36 173 0
+run 1
+mouse 36 173 1
+run 1
+mouse 36 173 0
+run 1
+run 3
+mouse 53 158 0
+run 1
+mouse 53 158 1
+run 1
+mouse 53 158 0
+run 1
+run 3
+mouse 58 167 0
+run 1
+mouse 58 167 1
+run 1
+mouse 58 167 0
+run 1
+run 3
+mouse 54 159 0
+run 1
+mouse 54 159 1
+run 1
+mouse 54 159 0
+run 1
+run 3
+mouse 35 168 0
+run 1
+mouse 35 168 1
+run 1
+mouse 35 168 0
+run 1
+run 3
+mouse 37 165 0
+run 1
+mouse 37 165 1
+run 1
+mouse 37 165 0
+run 1
+run 3
+mouse 56 174 0
+run 1
+mouse 56 174 1
+run 1
+mouse 56 174 0
+run 1
+run 3
+mouse 50 170 0
+run 1
+mouse 50 170 1
+run 1
+mouse 50 170 0
+run 1
+run 3
+mouse 46 175 0
+run 1
+mouse 46 175 1
+run 1
+mouse 46 175 0
+run 1
+run 3
+mouse 46 156 0
+run 1
+mouse 46 156 1
+run 1
+mouse 46 156 0
+run 1
+run 3
+shot wing2
+mouse 45 150 2
+run 30
+mouse 45 170 3
+run 3
+mouse 45 170 0
+run 1
+run 200
+shot wing3
+where
+quit

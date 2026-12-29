@@ -1,0 +1,232 @@
+# With SAVGAM06.DAT: patches, hardware, a grenade of each kind thrown and a mine laid, batteries and first aid, until all wears off.
+rate 10
+run 3
+fresh
+give 101 5
+give 3 4
+give 301 0
+give 402 0
+give 2 6
+give 201 4
+give 200 9
+give 10201 7
+give 10301 2
+give 10501 4
+give 30000 4
+give 30001 8
+give 30002 3
+give 30003 8
+give 30004 8
+give 30100 5
+give 30101 3
+give 40000 6
+give 40001 4
+give 40002 4
+give 40003 10
+give 40004 4
+give 40005 4
+give 40006 7
+give 50000 1
+give 50100 2
+give 50101 3
+give 50103 1
+give 50002 2
+give 50109 1
+give 50001 4
+give 50102 3
+give 50104 3
+give 50106 3
+give 50107 2
+give 50108 3
+give 80303 5
+give 80305 5
+give 80301 3
+give 80300 1
+art
+run 2
+apply 40000
+run 6
+shot staminup
+apply 40001
+run 6
+shot sight
+apply 40002
+run 6
+shot berserk
+rate 50
+run 45
+shot berserk2
+rate 10
+apply 40003
+run 6
+shot medipatch
+apply 40004
+run 6
+shot reflex
+apply 40005
+run 6
+shot genius
+apply 40006
+run 6
+shot detox
+apply 50000
+run 5
+shot infrared
+apply 50000
+run 2
+apply 50001
+run 5
+shot target
+apply 50001
+run 2
+apply 50002
+run 5
+shot sensaround
+apply 50002
+run 2
+apply 50100
+run 5
+shot bio
+apply 50100
+run 2
+apply 50102
+run 5
+shot shield
+apply 50102
+run 2
+apply 50104
+run 5
+shot lantern
+apply 50104
+run 2
+apply 50106
+run 5
+shot enviro
+apply 50106
+run 2
+apply 50107
+run 5
+shot booster
+apply 50107
+run 2
+apply 50108
+run 5
+shot jumpjet
+apply 50108
+run 2
+apply 50109
+run 5
+shot analyzer
+apply 50109
+run 2
+apply 50103
+run 5
+shot reader
+apply 50103
+run 2
+apply 80303
+run 3
+shot aidkit
+apply 80305
+run 3
+shot battery
+apply 80301
+run 3
+shot bigbattery
+apply 80300
+run 3
+shot probe
+safe 1
+apply 30000
+run 2
+shot frag-hand
+mouse 160 60 0
+run 1
+mouse 160 60 2
+run 1
+mouse 160 60 0
+run 3
+shot frag-air
+run 25
+shot frag-after
+safe 1
+apply 30001
+run 2
+shot emp-hand
+mouse 160 60 0
+run 1
+mouse 160 60 2
+run 1
+mouse 160 60 0
+run 3
+shot emp-air
+run 25
+shot emp-after
+safe 1
+apply 30002
+run 2
+shot gas-hand
+mouse 160 60 0
+run 1
+mouse 160 60 2
+run 1
+mouse 160 60 0
+run 3
+shot gas-air
+run 25
+shot gas-after
+safe 1
+apply 30003
+run 2
+shot concussion-hand
+mouse 160 60 0
+run 1
+mouse 160 60 2
+run 1
+mouse 160 60 0
+run 3
+shot concussion-air
+run 25
+shot concussion-after
+safe 1
+apply 30004
+run 2
+shot mine-hand
+mouse 160 60 0
+run 1
+mouse 160 60 2
+run 1
+mouse 160 60 0
+run 3
+shot mine-air
+run 25
+shot mine-after
+safe 1
+apply 30100
+run 2
+shot nitro-hand
+mouse 160 60 0
+run 1
+mouse 160 60 2
+run 1
+mouse 160 60 0
+run 3
+shot nitro-air
+run 25
+shot nitro-after
+safe 1
+apply 30101
+run 2
+shot earth-hand
+mouse 160 60 0
+run 1
+mouse 160 60 2
+run 1
+mouse 160 60 0
+run 3
+shot earth-air
+run 25
+shot earth-after
+rate 100
+run 450
+shot wornoff

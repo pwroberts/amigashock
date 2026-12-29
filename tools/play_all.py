@@ -20,7 +20,7 @@ SCRIPTS = {"walk": "SAVGAM00.DAT", "newgame": "", "continue": "", "log": "SAVGAM
            "sound": "SAVGAM06.DAT", "panels": "SAVGAM06.DAT", "die": "SAVGAM06.DAT",
            "reload": "SAVGAM00.DAT", "names": "SAVGAM03.DAT",
            "video": "SAVGAM03.DAT", "grid": "SAVGAM00.DAT", "far": "SAVGAM02.DAT", "drag": "SAVGAM00.DAT", "keep": "SAVGAM04.DAT",
-           "voice": "SAVGAM04.DAT", "map": "SAVGAM06.DAT", "lever": "SAVGAM07.DAT", "space": "SAVGAM04.DAT"}
+           "voice": "SAVGAM04.DAT", "map": "SAVGAM06.DAT", "games": "SAVGAM06.DAT", "items": "SAVGAM06.DAT", "options": "SAVGAM06.DAT", "lever": "SAVGAM07.DAT", "space": "SAVGAM04.DAT"}
 LIVE = [["--cpu", "68030", "--args", "-fast savgam00.dat"],
         ["--cpu", "68060", "--from", "workbench", "--args", "-fast savgam00.dat"],
         ["--cpu", "68030", "--fast", "4", "--kick", "3.0", "--from", "workbench", "--args", "-fast savgam00.dat"]]
