@@ -21,9 +21,11 @@ Important things to know:
 
 **Videos:** a tour of all 16 levels, cyberspace included, with sound:
 
-| [![Watch the emulator tour on YouTube](https://i.ytimg.com/vi/6ecX4AouiGw/hqdefault.jpg)](https://youtu.be/6ecX4AouiGw) | [![Watch the CD32 tour on YouTube](https://i.ytimg.com/vi/h-j6Af6yvwg/hqdefault.jpg)](https://youtu.be/h-j6Af6yvwg) |
-|:---:|:---:|
-| [FS-UAE emulator, max speed](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4)) | [Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/h-j6Af6yvwg) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4)) - the frame rate sucks, but this is the fastest real Amiga I have :-) |
+<a href="https://youtu.be/6ecX4AouiGw"><img src="https://i.ytimg.com/vi/6ecX4AouiGw/hqdefault.jpg" width="49%" alt="Watch the emulator tour on YouTube"></a>
+<a href="https://youtu.be/h-j6Af6yvwg"><img src="https://i.ytimg.com/vi/h-j6Af6yvwg/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a>
+
+- Left: [FS-UAE emulator, max speed](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4))
+- Right: [Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/h-j6Af6yvwg) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4)) - the frame rate sucks, but this is the fastest real Amiga I have :-)
 
 ## State
 
