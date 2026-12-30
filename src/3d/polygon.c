@@ -279,7 +279,7 @@ draw_poly_common_raw:
 // copy to temp buffer for clipping
 	BlockMove(p,vbuf,n_verts*sizeof(g3s_phandle));
 	
-	n_verts = g3_clip_polygon(n_verts,vbuf,_vbuf2);
+	_n_verts = n_verts = g3_clip_polygon(n_verts,vbuf,_vbuf2);	// star_poly reads _n_verts too
 	if (!n_verts)
  		return CLIP_ALL;
 

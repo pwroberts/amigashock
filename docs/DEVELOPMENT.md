@@ -48,7 +48,8 @@ What differs from the Mac source, apart from repairs for 64-bit and byte order:
   button jumps while the left one is held (`view3d_rightbutton_handler`; seen by at least one `physics_run`).
 - Bugs fixed: polygons clipped by `2d` had random shading in new corners; colored lines used uninitialized numbers;
   `quad_sqrt` and the arctangent went wrong for some small numbers; `array_grow` lost its free list; LZW wrote one
-  byte too many; `g3_interpret_object` left lighting switched on after an overflow.
+  byte too many; `g3_interpret_object` left lighting switched on after an overflow;
+  `draw_poly_common` didn't set `_n_verts`, so the stars were gone when a window onto space filled the view.
 
 ## Library tests
 

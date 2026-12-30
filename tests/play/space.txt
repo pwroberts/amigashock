@@ -1,5 +1,6 @@
 # Space through the windows of level 2 is black with stars, and left and right mouse button together
-# jump, even when the right one is let go within the same frame.
+# jump, even when the right one is let go within the same frame. Close to the big window of level 5, with nothing but
+# space in view (g3), the stars are there too.
 run 1
 level 2 13 45 0
 run 40
@@ -24,4 +25,14 @@ run 40
 where
 mouse 160 95 0
 run 2
+level 5 8 22 0
+run 40
+face 139
+run 1
+down s
+run 60
+up s
+run 20
+where
+shot g3
 quit
