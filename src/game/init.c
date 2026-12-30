@@ -418,6 +418,7 @@ errtype init_pal_fx()
 	i=1;
 	
 	gr_clear(0);
+	platform_show();		// or the title picture would be seen in the game's colors
 	
 	// Initialize the palette
 	load_da_palette();

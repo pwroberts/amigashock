@@ -1051,8 +1051,9 @@ void setup_start()
    static_change_copy();
    message_info("");
 
-   // clear the screen
+   // clear the screen, before the palette changes below
    gr_clear(0);
+   platform_show();
 
    HotkeyContext = SETUP_CONTEXT;
    uiSetCurrentSlab(&setup_slab);
