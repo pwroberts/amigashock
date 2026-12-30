@@ -19,10 +19,13 @@ Important things to know:
 | ![Cyberspace](docs/screenshots/cyberspace.png) | ![Cyberdogs](docs/screenshots/cyberspace-fight.png) | ![The full-screen map](docs/screenshots/map.png) |
 | Cyberspace | Cyberdogs | The full-screen map |
 
-**Video:** [a tour of all 16 levels, cyberspace included](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4) (7 minutes, with sound)
+**Videos:** a tour of all 16 levels, cyberspace included, with sound:
 
-The screenshots and the video were made on an emulated Amiga with a 68060; a real CD32 with a 68030 draws exactly the same
-screenshots. The video runs at 23 to 53 fps, but that says little about a
+- [On an emulated 68060](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4) (7 minutes)
+- [On a real CD32 with a 50MHz 68030](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4) (12 minutes, loading included, at 2 to 5 fps). The capture card
+  made black look gray, so the colors were corrected to match the game's.
+
+The screenshots were made on an emulated Amiga with a 68060; the real CD32 draws exactly the same ones. The emulator's video runs at 23 to 53 fps, but that says little about a
 real Amiga: a 50MHz 68030 reaches ~3-7 fps. They show the original game's art, which isn't covered by this repository's license.
 
 ## State
