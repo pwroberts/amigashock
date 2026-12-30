@@ -9,7 +9,7 @@ Important things to know:
 - This isn't an "enhanced edition" with modern controls, etc. - the intent is more like "what if 68K Amigas had hung on a bit longer and Looking Glass had released an Amiga port of Shock in 1995?" If you want creature comforts like modern mouselook, play the Enhanced Edition on Steam 😅 Where controls or game balance diverged between PC and Mac versions, we tried to follow the PC version, because that will always be the canonical version for me :-)
 - This is an unofficial project, not made or supported by Night Dive Studios.
 
-## Screenshots
+## Screenshots (emulated)
 
 | ![Research](docs/screenshots/science.png) | ![A maintenance robot, Research](docs/screenshots/repair-bot.png) | ![Cyborg warriors, Storage](docs/screenshots/cyborgs.png) |
 |:---:|:---:|:---:|
@@ -19,13 +19,15 @@ Important things to know:
 | ![Cyberspace](docs/screenshots/cyberspace.png) | ![Cyberdogs](docs/screenshots/cyberspace-fight.png) | ![The full-screen map](docs/screenshots/map.png) |
 | Cyberspace | Cyberdogs | The full-screen map |
 
-**Videos:** a tour of all 16 levels, cyberspace included, with sound:
+## Videos
 
-<a href="https://youtu.be/6ecX4AouiGw"><img src="https://i.ytimg.com/vi/6ecX4AouiGw/hqdefault.jpg" width="49%" alt="Watch the emulator tour on YouTube"></a>
-<a href="https://youtu.be/h-j6Af6yvwg"><img src="https://i.ytimg.com/vi/h-j6Af6yvwg/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a>
+A tour of all levels and groves, plus cyberspace:
 
-- Left: [FS-UAE emulator, max speed](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4))
-- Right: [Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/h-j6Af6yvwg) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4)) - the frame rate sucks, but this is the fastest real Amiga I have :-)
+<a href="https://youtu.be/6ecX4AouiGw"><img src="https://i.ytimg.com/vi/6ecX4AouiGw/hqdefault.jpg" width="49%" alt="Watch the emulator tour on YouTube"></a><br>
+[FS-UAE emulator, max speed/full frame rate](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4))
+
+<a href="https://youtu.be/h-j6Af6yvwg"><img src="https://i.ytimg.com/vi/h-j6Af6yvwg/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a><br>
+[Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/h-j6Af6yvwg) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4)) - the frame rate sucks, but I wanted to show the game running on a real Amiga, and this is the highest spec I have :-)
 
 ## State
 
