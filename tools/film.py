@@ -28,7 +28,8 @@ OUT = ROOT / "build/film"
 HEAD, PAL, BITS = 8, 768, 64000
 RATE = 50                                    # pictures per second of the film
 # Each pixel is exactly 5 by 6, which is the 4:3 of the monitors of the time.
-LOOK = "scale=1600:1200:flags=neighbor:out_color_matrix=bt709:out_range=tv,setsar=1"
+LOOK = ("scale=1600:1200:flags=neighbor+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=tv,setsar=1,"
+        "setparams=color_primaries=bt709:color_trc=bt709")
 CODE = ["-c:v", "libx264", "-crf", "21", "-preset", "medium", "-tune", "animation", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "160k",
         "-movflags", "+faststart"]

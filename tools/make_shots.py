@@ -37,6 +37,7 @@ SHOTS = [
     (14, "fight", "cyberspace-fight", "Cyberspace 2", 40),
 ]
 # In front of a terminal to map 14, for each of the pictures there: level, tile and heading.
+AWAY = "48 12 0"
 TERMINALS = {"look": (2, 46, 19, 128), "fight": (6, 32, 45, 0)}
 
 
@@ -72,7 +73,10 @@ def shots(folder="Pictures/"):
         else:
             out += FULL if what == "look" else WINDOW
         # In long frames until the messages are gone, which would take a slow Amiga a minute.
-        out += f"rate 50\nrun 34\nrate 10\nrun {frames}\n" if what == "look" else f"run 4\nfight {frames}\nrun 3\n"
+        # In cyberspace, somewhere else: the creatures would come and go meanwhile.
+        away = level in CYBER and what == "look"
+        out += f"go {level} {AWAY}\n" if away else ""
+        out += f"rate 50\nrun 34\nrate 10\n" + (f"go {at}\n" if away else "") + f"run {frames}\n" if what == "look" else f"run 4\nfight {frames}\nrun 3\n"
         out += f"picture {folder}{file}.iff\n"
         if level == 4:
             south_west = "".join(f"mouse {at} {b}\nrun {9 if b else 1}\n" for at in ("275 157", "256 146") for b in (0, 1, 0))

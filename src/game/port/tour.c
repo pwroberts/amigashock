@@ -5,7 +5,7 @@
      go LEVEL X Y H    puts the player on a tile of a level, looking to H (0 north, 64 east, 128 south, 192 west)
      arm WEAPON        gives a loaded weapon and takes it in hand, see the list below; or "pulser", for cyberspace, or
                        "lantern", which it switches on
-     safe N            1: the player stays healthy, whatever happens
+     safe N            1: the player can be wounded, but not killed (see damage_player), and has energy
      scene NAME TITLE  ends the scene before, and shows the title on black until roll
      roll              the scene really starts: its time counts from here, and the Mac films it (SHOCK_FILM)
      walk X Y [N]      walks to a tile by the keys; fails if it takes more than N 28ths of a second (300)
@@ -54,6 +54,7 @@
 #include "hud.h"
 #include "mfdext.h"
 #include "newmfd.h"
+#include "miscqvar.h"
 #include "tour.h"
 
 static void check_fresh(void);
@@ -132,6 +133,10 @@ static void roll(void)
       script_wait(title_from + 560);          /* time to read the title, if loading took less */
    title_time = platform_ticks() - title_from;
    script_curtain = FALSE;
+   if (tour_safe) {                           /* a creature may have been quicker than the title */
+      player_struct.hit_points = max(player_struct.hit_points, PLAYER_MAX_HP * 5 / 6);
+      player_struct.cspace_hp = PLAYER_MAX_HP;
+   }
    check_fresh();
    scene_frames = 0;
    scene_from = script_ticks();
@@ -241,6 +246,7 @@ static void new_game(void)
 {
    extern bool clear_player_data;
    extern bool create_initial_game_func(short, ulong, void *);
+   extern void new_game_options(void), gamma_dealfunc(uint gamma_qvar);
 
    clear_player_data = TRUE;
    object_data_load();
@@ -250,6 +256,8 @@ static void new_game(void)
       player_struct.difficulty[i] = 2;
    player_struct.level = 0xFF;
    create_initial_game_func(0, 0, 0);
+   new_game_options();                 /* without them, the picture is too dark */
+   gamma_dealfunc(QUESTVAR_GET(GAMMACOR_QVAR));
    olh_overlay_on = FALSE;             /* the help that comes with a new game */
    if (olh_active) {
       toggle_olh_func(0, 0, NULL);
@@ -681,11 +689,8 @@ void tour_frame(void)
    if (tour_safe && player_struct.dead && !was_dead)
       script_fail("tour", "the player died");
    was_dead = player_struct.dead;
-   if (tour_safe && !player_struct.dead) {
-      player_struct.hit_points = max(player_struct.hit_points, 200);
-      player_struct.cspace_hp = max(player_struct.cspace_hp, 200);
+   if (tour_safe && !player_struct.dead)
       player_struct.energy = max(player_struct.energy, 200);
-   }
    scene_frames++;
    check_view();
    if (doing == NOTHING)

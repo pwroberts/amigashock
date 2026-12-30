@@ -675,14 +675,11 @@ errtype journey_continue_func(bool draw_stuff)
    return(OK);
 }
 
-
-
-#define SECRET_MISSION_DIFFICULTY_QB      0xB0
 char diff_qvars[4] = { COMBAT_DIFF_QVAR, MISSION_DIFF_QVAR, PUZZLE_DIFF_QVAR, CYBER_DIFF_QVAR};
 
-void go_and_start_the_game_already()
+/* The options that belong to a game, as each new one has them. Also for the tour, which starts one without the menu. */
+void new_game_options(void)
 {
-   char i;
    extern char curr_vol_lev;
    extern char curr_sfx_vol;
    extern bool fullscrn_vitals;
@@ -690,17 +687,7 @@ void go_and_start_the_game_already()
    extern bool map_notes_on;
    extern uchar audiolog_setting;
    extern char curr_alog_vol;
-   
-   if (strlen(start_name)==0)
-      { flash_username(); return; }
-   uiHideMouse(NULL);
-   gr_set_fcolor(SELECTED_COLOR);
-   res_draw_string(RES_citadelFont, DIFF_START, DIFF_DONE_X1 + 13, DIFF_DONE_Y1 + 2);
-   uiShowMouse(NULL);
-   begin_wait();
 
-
-   journey_newgame_func();
    QUESTVAR_SET(MUSIC_VOLUME_QVAR, (curr_vol_lev*curr_vol_lev)/100);
    QUESTVAR_SET(SFX_VOLUME_QVAR, (curr_sfx_vol*curr_sfx_vol)/100);
    QUESTVAR_SET(ALOG_VOLUME_QVAR, (curr_alog_vol*curr_alog_vol)/100);
@@ -716,13 +703,32 @@ void go_and_start_the_game_already()
       extern char hack_digi_channels;
       QUESTVAR_SET(DIGI_CHANNELS_QVAR, hack_digi_channels);
    }
-   for (i=0; i < 4; i++)
+   for (int i=0; i < 4; i++)
       QUESTVAR_SET(diff_qvars[i], player_struct.difficulty[i]);
    if (QUESTVAR_GET(MISSION_DIFF_QVAR) == 3)
       hud_set(HUD_GAMETIME);
    if (player_struct.difficulty[QUEST_DIFF_INDEX] == 1)
       player_struct.terseness=TRUE;
    strncpy(player_struct.version, SYSTEM_SHOCK_VERSION,6);
+}
+
+
+
+#define SECRET_MISSION_DIFFICULTY_QB      0xB0
+
+void go_and_start_the_game_already()
+{
+   if (strlen(start_name)==0)
+      { flash_username(); return; }
+   uiHideMouse(NULL);
+   gr_set_fcolor(SELECTED_COLOR);
+   res_draw_string(RES_citadelFont, DIFF_START, DIFF_DONE_X1 + 13, DIFF_DONE_Y1 + 2);
+   uiShowMouse(NULL);
+   begin_wait();
+
+
+   journey_newgame_func();
+   new_game_options();
 
    if (setup_bio_started)
    {
