@@ -6,7 +6,7 @@ Important things to know:
 
 - **You need your own copy of the original game to play** - the game data is not included in the Mac source release. Either the 1994 PC CD-ROM version or the 2015 Enhanced Edition from Steam (not the 2023 full remake) will work. 
 - **You need a 68060 (or an emulator) to run the game _well_**. It's probably quite playable on a 68040, but I don't have one, so I haven't tested it - the fastest real Amiga I have is a 50MHz 68030, where it's _barely_ playable (~3-7 fps) with reduced graphics detail. It will *run* on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow. AGA is required - OCS/ECS and RTG are not currently supported.
-- This isn't an "enhanced edition" with modern controls, etc. - the intent is more like "what if 68K Amigas had hung on a bit longer and Looking Glass had released an Amiga port of Shock in 1995?" If you want creature comforts like modern mouselook, play the Enhanced Edition on Steam 😅 Where controls or game balance differ between the Mac and PC versions, we tried to follow the PC version.
+- This isn't an "enhanced edition" with modern controls, etc. - the intent is more like "what if 68K Amigas had hung on a bit longer and Looking Glass had released an Amiga port of Shock in 1995?" If you want creature comforts like modern mouselook, play the Enhanced Edition on Steam 😅 Where controls or game balance diverged between PC and Mac versions, we tried to follow the PC version, because that will always be the canonical version for me :-)
 - This is an unofficial project, not made or supported by Night Dive Studios.
 
 ## State

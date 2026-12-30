@@ -25,8 +25,9 @@ Important things to know:
   is more like "what if 68K Amigas had hung on a bit longer and Looking
   Glass had released an Amiga port of Shock in 1995?" If you want creature
   comforts like modern mouselook, play the Enhanced Edition on Steam :-)
-  Where controls or game balance differ between the Mac and PC versions,
-  we tried to follow the PC version.
+  Where controls or game balance diverged between PC and Mac versions, we
+  tried to follow the PC version, because that will always be the
+  canonical version for me :-)
 - This is an unofficial project, not made or supported by Night Dive
   Studios.
 
