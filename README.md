@@ -9,6 +9,22 @@ Important things to know:
 - This isn't an "enhanced edition" with modern controls, etc. - the intent is more like "what if 68K Amigas had hung on a bit longer and Looking Glass had released an Amiga port of Shock in 1995?" If you want creature comforts like modern mouselook, play the Enhanced Edition on Steam 😅 Where controls or game balance diverged between PC and Mac versions, we tried to follow the PC version, because that will always be the canonical version for me :-)
 - This is an unofficial project, not made or supported by Night Dive Studios.
 
+## Screenshots
+
+| ![Research](docs/screenshots/science.png) | ![A maintenance robot, Research](docs/screenshots/repair-bot.png) | ![Cyborg warriors, Storage](docs/screenshots/cyborgs.png) |
+|:---:|:---:|:---:|
+| Research | A maintenance robot, Research | Cyborg warriors, Storage |
+| ![Beta grove](docs/screenshots/grove.png) | ![A fight in a grove](docs/screenshots/grove-fight.png) | ![A mutated cyborg on the bridge](docs/screenshots/bridge-fight.png) |
+| Beta grove | A fight in a grove | A mutated cyborg on the bridge |
+| ![Cyberspace](docs/screenshots/cyberspace.png) | ![Cyberdogs](docs/screenshots/cyberspace-fight.png) | ![The full-screen map](docs/screenshots/map.png) |
+| Cyberspace | Cyberdogs | The full-screen map |
+
+**Video:** [a tour of all 16 levels, cyberspace included](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4) (6 minutes, with sound)
+
+The screenshots and the video aren't from a real Amiga. They come from the port's test build, which runs the same game code on a modern
+computer. The video has a steady 28 fps, which is much smoother than the ~3-7 fps of a 50MHz 68030. They show the original game's art, which
+isn't covered by this repository's license.
+
 ## State
 
 Consider this a beta version. The whole game is there, with all levels, cyberspace, sound effects, cutscenes, spoken logs and saved games (compatible with the PC CD-ROM version), but no-one has played it through from start to end yet. **Music is not yet implemented.**
