@@ -183,6 +183,16 @@ static void DrawSplashScreen(Ref ref)
 	platform_show();
 }
 
+//  A key or a button shortens this, but only this: the next picture isn't skipped too.
+static void fade_splash_down(void)
+{
+	if (!pal_fx_on)
+		return;
+	palfx_fade_down();
+	kb_flush();
+	mouse_flush();
+}
+
 //  Initialize everything!
 void init_all(void)
 {
@@ -251,12 +261,12 @@ void init_all(void)
 	// Put up splash screens
 	uiFlush();
 	splash_file = shock_fast_start ? -1 : ResOpenFile(SPLASH_RES_FILE);
+	palfx_hurry = TRUE;
 	DrawSplashScreen(REF_IMG_bmOriginSplash);
 	if (splash_file >= 0)
 	{
 		pause_for_input(*tmd_ticks + SPLASH_TIME);
-		if (pal_fx_on)
-			palfx_fade_down();
+		fade_splash_down();
 	}
 	DrawSplashScreen(REF_IMG_bmLGSplash);
 	pause_time = *tmd_ticks + SPLASH_TIME;
@@ -279,8 +289,7 @@ void init_all(void)
 	if (splash_file >= 0)
 	{
 		speed_splash = pause_for_input(pause_time);
-		if (pal_fx_on)
-			palfx_fade_down();
+		fade_splash_down();
 	}
 	uiFlush();
 	DrawSplashScreen(REF_IMG_bmSystemShockTitle);
@@ -290,10 +299,10 @@ void init_all(void)
 	if (splash_file >= 0)
 	{
 		pause_for_input(pause_time);
-		if (pal_fx_on)
-			palfx_fade_down();
+		fade_splash_down();
 		ResCloseFile(splash_file);
 	}
+	palfx_hurry = FALSE;
 	init_pal_fx();
 	uiFlush();
 	init_done = TRUE;

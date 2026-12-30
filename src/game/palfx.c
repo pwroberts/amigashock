@@ -27,28 +27,76 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 #include "init.h"
 #include "palfx.h"
+#include "platform.h"
+#include "script.h"
+#include "faketime.h"
+#include "memdev.h"
+#include "kb.h"
+#include "mouse.h"
+#include "palette.h"
+
+extern PAL_TABLE_ENTRY *Palette_Effects_Table;
 
 
 byte pal_fade_id;
 byte cyc_id0, cyc_id1, cyc_id2, cyc_id3, cyc_id4, cyc_id5;
 
+#define FADE_STEPS        30
+#define FADE_TICKS        (CIT_CYCLE * 6 / 10)
+
+bool palfx_hurry = FALSE;        // a key or a button ends a fade at once
+
 #define FADE_DOWN_DELAY   3
-#define FADE_DOWN_STEPS   30
+#define FADE_DOWN_STEPS   FADE_STEPS
 
 #define FADE_UP_DELAY   0
-#define FADE_UP_STEPS   30
+#define FADE_UP_STEPS   FADE_STEPS
 
 // Internal Prototypes
 void finish_pal_effect(byte id);
 byte palfx_start_fade_up(uchar *new_pal);
 
 
+// Whether a key or a button was pressed, which stays in its queue.
+static bool input_waiting(void)
+{
+   mouse_event e;
+
+   while (mouse_look_next(&e) == OK)
+   {
+      if (e.type & (MOUSE_LDOWN|MOUSE_RDOWN))
+         return TRUE;
+      mouse_next(&e);
+   }
+   return kb_look_next().code != KBC_NONE;
+}
+
 //-------------------------------------
 void finish_pal_effect(byte id)
 {
+   // On the PC a fade takes 0.6 seconds.  This one goes by the clock, so a slow machine
+   // takes bigger steps, not longer.  Scripts have no time for it.
+   long start, stage, done = 0;
+
    platform_show();
-   while (palette_query_effect(id) == ACTIVE) 
-      palette_advance_effect(id, 1);
+   start = *tmd_ticks;
+   while (palette_query_effect(id) == ACTIVE)
+   {
+      stage = (*tmd_ticks - start) * FADE_STEPS / FADE_TICKS;
+      if (script_running() || stage > FADE_STEPS || (palfx_hurry && input_waiting()))
+         stage = FADE_STEPS;
+      if (stage > done)
+      {
+         palette_advance_effect(id, (stage - done) * (Palette_Effects_Table[id].dsteps + 1));
+         done = stage;
+      }
+      else if (done == FADE_STEPS)
+      {
+         palette_advance_effect(id, Palette_Effects_Table[id].dsteps + 1);     // the last rest, if any
+      }
+   }
+   if (grd_memory_pal_changed)
+      platform_palette();
 }
 
 
