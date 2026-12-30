@@ -21,7 +21,7 @@ Important things to know:
 
 **Video:** [a tour of all 16 levels, cyberspace included](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4) (7 minutes, with sound)
 
-The screenshots and the video were made on an emulated Amiga with a 68060. The video runs at 24 to 53 fps, but that says little about a
+The screenshots and the video were made on an emulated Amiga with a 68060. The video runs at 23 to 53 fps, but that says little about a
 real Amiga: a 50MHz 68030 reaches ~3-7 fps. They show the original game's art, which isn't covered by this repository's license.
 
 ## State
