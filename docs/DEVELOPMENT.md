@@ -234,6 +234,9 @@ machines.
   Before each scene, `fresh` makes the player new (`init_player`, after ending what is active) and `give` fills the inventory by `KIT` in
   `make_tour.py`: about what one would have found by that level, from the objects in the game's own maps. In 0.15 and 0.16 radiation
   poisoning stayed from scene to scene, as only a new game had reset the player and there was just one. `check_fresh` fails a scene for that.
+- `tools/film.py` films the tour on an emulated Amiga, with its title cards and the emulator's sound: the video of the releases.
+- `tools/make_shots.py` makes eight saved games and takes the README's pictures from them, the same on every machine. The game doesn't
+  save in cyberspace and crashes when it loads a game saved there, so two of them stand at a terminal.
 - `tools/clips.py` films the tour with the Mac build (`SHOCK_FILM`) as 48 videos and one of all, in `build/clips`. They run at 28
   frames per second, more than a real Amiga does, and show the game's own art.
 - `tools/monkey.py` plays at random on the Mac build, with AddressSanitizer looking for bad memory accesses.

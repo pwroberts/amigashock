@@ -7,6 +7,8 @@
   tools/package.py --private      PRIVATE-*.lha with the game's data, saved games and the speed test, for a
                                   machine of your own. Never publish these.
   tools/package.py --tour         SystemShock-Tour.lha, the tour of all levels (make_tour.py) with an icon
+  tools/package.py --shots        PRIVATE-Screenshots.lha, the program that takes the README's pictures (make_shots.py). It has
+                                  saved games, and so the levels, in it: never publish it.
 
 SOURCE.txt in the archive to publish says from which commit it was made. The archive gets only the files
 listed here, and they are searched for game data (nodata.py).
@@ -18,6 +20,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 from pathlib import Path
 
 import nodata
@@ -188,6 +191,22 @@ def private():
     pack("PRIVATE-Cutscenes.lha", [f"SystemShock/data/{n.lower()}" for n in MOVIES])
 
 
+def pack_shots():
+    subprocess.run([sys.executable, ROOT / "tools/make_shots.py"], check=True)
+    subprocess.run(["make", "-s", "-j6", "build/020/shock.exe"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    shutil.rmtree(STAGE, ignore_errors=True)
+    game = STAGE / "SystemShock"
+    (game / "shots").mkdir(parents=True)
+    for q in [*(ROOT / "build/shots").glob("savgam0?.dat"), ROOT / "build/shots/shots.txt"]:
+        shutil.copyfile(q, game / "shots" / q.name)
+    shutil.copyfile(SRC / "Screenshots", game / "Screenshots")
+    shutil.copy(ROOT / "build/020/shock.exe", game / "SystemShockShots")
+    subprocess.run([BIN / "m68k-amigaos-strip", game / "SystemShockShots"], check=True)
+    icon(game / "Screenshots.info", PROJECT, SRC / "shots.svg", (430, 12), tool="C:IconX",
+         tooltypes=["WINDOW=" + CONSOLE + "Screenshots" + QUIET], stack=16384)
+    pack("PRIVATE-Screenshots.lha", [f"SystemShock/{n}" for n in ["SystemShockShots", "Screenshots", "Screenshots.info", "shots"]])
+
+
 def pack_tour():
     """The tour has a program of its own, the same as the game but for its name, so that it works with any version that is there."""
     subprocess.run(["make", "-s", "-j6", "build/020/shock.exe"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
@@ -211,6 +230,7 @@ if __name__ == "__main__":
     p.add_argument("--draft", action="store_true")
     p.add_argument("--private", action="store_true")
     p.add_argument("--tour", action="store_true")
+    p.add_argument("--shots", action="store_true")
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    pack_tour() if a.tour else private() if a.private else public(a.draft)
+    pack_shots() if a.shots else pack_tour() if a.tour else private() if a.private else public(a.draft)

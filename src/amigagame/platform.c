@@ -14,6 +14,7 @@
 #include "startup.h"
 #include "profile.h"
 #include "prefs.h"
+#include <proto/dos.h>
 
 #define NOKEY 0xff
 
@@ -60,6 +61,32 @@ static uchar ascii_of(const input_event *e)
    return e->ascii;
 }
 
+/* Each picture and each palette that is shown, with its time in milliseconds, for tools/film.py: 'F' or 'P', three more
+   bytes, the time, 768 bytes of the palette, and for 'F' the picture. */
+static BPTR film;
+static struct shown { char what[4]; ulong ms; uchar pal[768], bits[SCREEN_W * SCREEN_H]; } *one;
+
+void platform_film(const char *path)
+{
+   if (film != 0)
+      Close(film);
+   film = 0;
+   if (path[0] != 0 && (one != NULL || (one = calloc(1, sizeof(*one))) != NULL))
+      film = Open((STRPTR)path, MODE_NEWFILE);
+}
+
+static void film_it(char what)
+{
+   if (film == 0)
+      return;
+   one->what[0] = what;
+   one->ms = display_time();
+   memcpy(one->pal, grd_memory_pal, 768);
+   if (what == 'F')
+      memcpy(one->bits, shock_screen, sizeof(one->bits));
+   Write(film, one, what == 'F' ? sizeof(*one) : sizeof(*one) - sizeof(one->bits));      /* at once: fwrite is slow */
+}
+
 static int pointer_colors;
 
 const char *platform_open(void)
@@ -89,6 +116,7 @@ void platform_palette(void)
       return;
    grd_memory_pal_changed = FALSE;
    display_palette(grd_memory_pal);
+   film_it('P');
 }
 
 extern int MouseLock;
@@ -198,6 +226,7 @@ void platform_show(void)
    if (mouse_sprite)
       show_pointer();
    display_show(shock_screen);
+   film_it('F');
 }
 
 void platform_test(int what, int seconds)

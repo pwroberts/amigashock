@@ -8,6 +8,10 @@
      down KEY, up KEY, press KEY     a character, or a name from the list below
      mouse X Y B     B: 0, 1 left button, 2 right, 3 both
      shot NAME       writes the picture to NAME.raw, and prints its checksum
+     picture FILE    writes it as an IFF picture, for people; and prints its checksum
+     film FILE       on the Amiga: writes all that is shown from now on, for tools/film.py; without a name it ends
+     hints N         on or off, until a game is loaded; the setting stays as it is
+     seen            marks the whole map of this level as seen
      where           prints the player's place
      level N X Y Z   goes to another level, as a teleporter does
      profile start   starts noting where the time goes, on the Amiga (tools/profile.py)
@@ -42,6 +46,7 @@
 #include "objects.h"
 #include "objcrit.h"
 #include "tilename.h"
+#include "mapflags.h"
 #include "objsim.h"
 #include "objgame.h"
 #include "objuse.h"
@@ -295,6 +300,43 @@ static void apply(int triple)
    }
 }
 
+static void put32(uchar *p, ulong n)
+{
+   p[0] = n >> 24, p[1] = n >> 16, p[2] = n >> 8, p[3] = n;
+}
+
+/* An ILBM with 256 colours, without compression, which everything on the Amiga that shows pictures can read. */
+static void picture(const char *path)
+{
+   static const uchar head[] = {
+      'F', 'O', 'R', 'M', 0, 0, 0, 0, 'I', 'L', 'B', 'M',
+      'B', 'M', 'H', 'D', 0, 0, 0, 20, SCREEN_W >> 8, SCREEN_W & 255, SCREEN_H >> 8, SCREEN_H & 255, 0, 0, 0, 0, 8, 0, 0, 0,
+         0, 0, 5, 6, SCREEN_W >> 8, SCREEN_W & 255, SCREEN_H >> 8, SCREEN_H & 255,
+      'C', 'A', 'M', 'G', 0, 0, 0, 4, 0, 1, 0x10, 0,     /* low resolution, NTSC: its pixels are as high as they should be */
+      'C', 'M', 'A', 'P', 0, 0, 3, 0};
+   uchar start[sizeof(head)], body[8] = {'B', 'O', 'D', 'Y'}, row[8][SCREEN_W / 8];
+   FILE *f = fopen(path, "wb");
+   bool good;
+
+   memcpy(start, head, sizeof(head));
+   put32(start + 4, sizeof(head) - 8 + 768 + 8 + SCREEN_W * SCREEN_H);
+   put32(body + 4, SCREEN_W * SCREEN_H);
+   good = f != NULL && fwrite(start, 1, sizeof(start), f) == sizeof(start) && fwrite(grd_memory_pal, 1, 768, f) == 768
+      && fwrite(body, 1, 8, f) == 8;
+   for (int y = 0; y < SCREEN_H && good; y++) {
+      memset(row, 0, sizeof(row));
+      for (int x = 0; x < SCREEN_W; x++)
+         for (int p = 0; p < 8; p++)
+            row[p][x >> 3] |= (shock_screen[y * SCREEN_W + x] >> p & 1) << (7 - (x & 7));
+      good = fwrite(row, 1, sizeof(row), f) == sizeof(row);
+   }
+   if (f != NULL && fclose(f) != 0)
+      good = FALSE;
+   if (!good)
+      fail("can't write", path);
+   printf("picture %s %08x\n", path, (unsigned)crc32(shock_screen, sizeof(shock_screen)));
+}
+
 /* Not RES_mediumTechFont, which the game never uses: in the data, all its characters are one place off. */
 #define TITLE_FONT RES_tinyTechFont
 
@@ -427,7 +469,21 @@ static void command(char *line)
       mouse_put(x, y, b);
    else if (strcmp(line, "shot") == 0)
       shot(arg);
-   else if (strcmp(line, "story") == 0)
+   else if (strcmp(line, "picture") == 0)
+      picture(arg);
+   else if (strcmp(line, "film") == 0) {
+      extern void platform_film(const char *path);
+
+      platform_film(arg);
+   } else if (strcmp(line, "hints") == 0) {
+      extern bool olh_active;
+
+      olh_active = atoi(arg);
+   } else if (strcmp(line, "seen") == 0) {
+      for (y = 0; y < MAP_YSIZE; y++)
+         for (x = 0; x < MAP_XSIZE; x++)
+            me_bits_seen_set(MAP_GET_XY(x, y));
+   } else if (strcmp(line, "story") == 0)
       QUESTVAR_SET(MISSION_DIFF_QVAR, atoi(arg));
    else if (strcmp(line, "boxes") == 0)
       list_boxes();

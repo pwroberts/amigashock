@@ -178,3 +178,7 @@ long alogdev_wait(void) { return 0; }
 int alogdev_gaps(void) { return 0; }
 void platform_complain(const char *text) { printf("%s\n", text); }
 void platform_profile(const char *path) { }
+
+void platform_film(const char *path)
+{
+}

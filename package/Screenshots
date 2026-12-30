@@ -1,0 +1,12 @@
+FailAt 100
+Echo "The game now loads eight saved games and writes nine pictures into the drawer Pictures."
+Echo "This takes some minutes. Please leave the mouse and keyboard alone."
+If NOT EXISTS Pictures
+  MakeDir Pictures
+EndIf
+Version >shots.txt full
+Echo >>shots.txt "Memory:"
+Avail >>shots.txt
+SystemShockShots >>shots.txt -script shots/shots.txt
+Echo >>shots.txt "END"
+Echo "Done. The pictures are in the drawer Pictures. You can close this window now."
