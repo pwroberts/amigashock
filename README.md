@@ -5,7 +5,7 @@ A native port of [System Shock](https://en.wikipedia.org/wiki/System_Shock) (Loo
 Important things to know:
 
 - **You need your own copy of the original game to play** - the game data is not included in the Mac source release. Either the 1994 PC CD-ROM version or the 2015 Enhanced Edition from Steam (not the 2023 full remake) will work. 
-- **You need a 68060 (or an emulator) to run the game _well_**. It's probably quite playable on a 68040, but I don't have one, so I haven't tested it - the fastest real Amiga I have is a 50MHz 68030, where it's _barely_ playable (~3-7 fps) with reduced graphics detail. It will *run* on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow. AGA is required - OCS/ECS and RTG are not currently supported.
+- **You need a 68060 (or an emulator) to run the game _reasonably well_**. It's probably quite playable on a 68040, but I don't have one, so I haven't tested it - the fastest real Amiga I have is a 50MHz 68030, where it's _barely_ playable (~3-7 fps) with reduced graphics detail. It will *run* on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow. AGA is required - OCS/ECS and RTG are not currently supported.
 - This isn't an "enhanced edition" with modern controls, etc. - the intent is more like "what if 68K Amigas had hung on a bit longer and Looking Glass had released an Amiga port of Shock in 1995?" If you want creature comforts like modern mouselook, play the Enhanced Edition on Steam 😅 Where controls or game balance diverged between PC and Mac versions, we tried to follow the PC version, because that will always be the canonical version for me :-)
 - This is an unofficial project, not made or supported by Night Dive Studios.
 
@@ -21,12 +21,8 @@ Important things to know:
 
 **Videos:** a tour of all 16 levels, cyberspace included, with sound:
 
-- [On an emulated 68060](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4) (7 minutes)
-- [On a real CD32 with a 50MHz 68030](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4) (12 minutes, loading included, at 2 to 5 fps). The capture card
-  made black look gray, so the colors were corrected to match the game's.
-
-The screenshots were made on an emulated Amiga with a 68060; the real CD32 draws exactly the same ones. The emulator's video runs at 23 to 53 fps, but that says little about a
-real Amiga: a 50MHz 68030 reaches ~3-7 fps. They show the original game's art, which isn't covered by this repository's license.
+- [FS-UAE emulator, max speed](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4)
+- [Analog capture from real CD32 with TF330 (50MHz 68030)](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4) - the frame rate sucks, but this is the fastest real Amiga I have :-)
 
 ## State
 
@@ -37,14 +33,14 @@ Consider this a beta version. The whole game is there, with all levels, cyberspa
 Bare minimum:
 
 - 50MHz 68030, AGA, Kickstart 3.0, 4 MB Fast RAM
-  - The game will launch on an A1200 with 4MB Fast RAM, but it will be
+  - The game will launch on an unaccelerated A1200 with 4MB Fast RAM, but it will be
     unplayably slow. (Bear in mind that the PC version specifies a 486
     minimum and really needs a Pentium to play well!)
 - 25 MB hard drive space
 - The PC CD-ROM version or the Enhanced Edition of System Shock, for the
   game data
 
-Playable:
+Playable-ish:
 
 - 25MHz 68040 (probably... TBC)
 
@@ -53,12 +49,6 @@ Recommended:
 - 50MHz 68060, 16MB Fast RAM
 - ~100 MB hard drive space for the English cutscenes and audiologs
   (or about 315 MB if you just copy everything)
-
-Tested so far on:
-
-- CD32 with TF330 (50MHz 68030, 64MB Fast RAM)
-- Emulated A1200 w/4MB Fast RAM
-- Emulated 68060 system
 
 ## Install
 

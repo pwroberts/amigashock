@@ -15,10 +15,10 @@ Important things to know:
   is not included in the Mac source release. Either the 1994 PC CD-ROM
   version or the 2015 Enhanced Edition from Steam (not the 2023 full
   remake) will work.
-- You need a 68060 (or an emulator) to run the game well. It's
-  probably quite playable on a 68040, but I don't have one, so I haven't
+- You need a 68060 (or an emulator) to run the game reasonably well. It's
+  probably playable on a 68040, but I don't have one, so I haven't
   tested it - the fastest real Amiga I have is a 50MHz 68030, where it's
-  barely playable (~3-7 fps) with reduced graphics detail. It will run
+  barely playable (~5 fps) with reduced graphics detail. It will launch
   on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow.
   AGA is required - OCS/ECS and RTG are not currently supported.
 - This isn't an "enhanced edition" with modern controls, etc. - the intent
@@ -50,7 +50,7 @@ Bare minimum:
 - The PC CD-ROM version or the Enhanced Edition of System Shock, for the
   game data
 
-Playable:
+Playable-ish:
 
 - 25MHz 68040 (probably... TBC)
 
@@ -62,10 +62,10 @@ Recommended:
 
 Tested so far on:
 
-- CD32 with TF330 (50MHz 68030, 64MB Fast RAM) - barely playable on low
-  detail
 - Emulated A1200 w/4MB Fast RAM - runs, not playable
-- Emulated 68060 system - nice!
+- CD32 with TF330 (50MHz 68030, 64MB Fast RAM) - runs, barely playable
+  on low detail
+- Emulated >100MHz 68060 system - runs well
 
 INSTALLING
 
