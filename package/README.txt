@@ -18,7 +18,7 @@ Important things to know:
 - You need a 68060 (or an emulator) to run the game reasonably well. It's
   probably playable on a 68040, but I don't have one, so I haven't
   tested it - the fastest real Amiga I have is a 50MHz 68030, where it's
-  barely playable (~5 fps) with reduced graphics detail. It will launch
+  barely playable (~2-7 fps) with reduced graphics detail. It will launch
   on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow.
   AGA is required - OCS/ECS and RTG are not currently supported.
 - This isn't an "enhanced edition" with modern controls, etc. - the intent
