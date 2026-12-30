@@ -93,7 +93,8 @@ has no window.
   about being promoted, so its `MonitorSpec` is looked at.
 - **Two pictures in chip RAM**: converting one that is being shown gave short lines in wrong colours, as the monitor caught
   groups of 32 pixels with only some of their bitplanes written. Each picture has its own copy of what it holds, so still
-  only the differences are converted. With less than 4.5 MB of fast RAM free there is one, as before. **Up to 0.8 there was
+  only the differences are converted. There is only one if less than 400 KB of chip RAM is free. Up to 0.22 there was
+  also only one with less than 4.5 MB of fast RAM free, so an A1200 with 4 MB showed each picture unfinished for about three frames. **Up to 0.8 there was
   always only one**: `AllocScreenBuffer` with `SB_SCREEN_BITMAP` fails for a screen with a bitmap of our own (`SA_BitMap`),
   and the game went on without a word. The script command `check` tells how many there are and compares the bitplanes.
 - **A view that doesn't change is kept** (`src/game/port/keepview.c`, option `keep_view`): the camera, the settings, the map around

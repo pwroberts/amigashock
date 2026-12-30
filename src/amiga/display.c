@@ -66,10 +66,11 @@ static ULONG choose_mode(bool tv, bool pal)
    return tv && ModeNotAvailable(mode | LORES_KEY) == 0 ? mode | LORES_KEY : LORES_KEY;
 }
 
-/* A second picture, unless memory is short: textures need it more. */
+/* A second picture, unless chip RAM is short. Fast RAM doesn't matter: with 4 MB, the game leaves most of the chip RAM
+   free, and with only one picture a slow processor shows each one unfinished for several frames. */
 static void open_second(void)
 {
-   if (AvailMem(MEMF_CHIP) < 400000 || AvailMem(MEMF_FAST) < 4500000)
+   if (AvailMem(MEMF_CHIP) < 400000)
       return;
    planes[1] = AllocMem(8 * C2P_PLANE, MEMF_CHIP | MEMF_CLEAR);
    last[1] = AllocMem(C2P_LAST, MEMF_ANY | MEMF_CLEAR);
@@ -216,6 +217,8 @@ void display_palette(const uint8_t *pal)
 /* For the search for lines that flash on a real machine. */
 static bool checking;
 static long checked, wrong_groups, seen_writing;
+static ULONG least_chip, least_fast;    /* free while checking */
+static long shown_unfinished;           /* frames of the monitor with a picture that was being converted */
 
 /* The first bitplane that the chipset reads, from its copper list. */
 static ULONG shown_plane(void)
@@ -254,7 +257,7 @@ void display_check(bool on)
 {
    checking = on;
    if (on)
-      checked = wrong_groups = seen_writing = 0;
+      checked = wrong_groups = seen_writing = 0, least_chip = least_fast = ~0UL, shown_unfinished = 0;
    else {
       unsigned long cpu, chip;
       bool used = c2p_use_akiko(false);
@@ -264,6 +267,7 @@ void display_check(bool on)
       printf("%d pictures in chip RAM, Akiko %s (ticks: processor %lu, Akiko %lu). %ld checked: %ld groups of 32 pixels wrong, %ld converted while shown\n",
              buffer[0] != NULL && buffer[1] != NULL ? 2 : 1, used ? "used" : "not used", cpu, chip, checked, wrong_groups,
              seen_writing);
+      printf("least memory free: chip %lu, fast %lu. %ld frames shown unfinished\n", least_chip, least_fast, shown_unfinished);
    }
 }
 
@@ -300,8 +304,20 @@ void display_test(int what, int ms, const uint8_t *pixels, const uint8_t *pal)
 
 void display_show(const uint8_t *pixels)
 {
+   if (checking) {
+      ULONG chip = AvailMem(MEMF_CHIP), fast = AvailMem(MEMF_FAST);
+
+      least_chip = chip < least_chip ? chip : least_chip;
+      least_fast = fast < least_fast ? fast : least_fast;
+   }
    if (buffer[1] == NULL || buffer[0] == NULL) {
+      ULONG from = GfxBase->VBCounter;
+
       c2p(pixels, planes[0], last[0]);
+      if (checking) {
+         checked++;
+         shown_unfinished += GfxBase->VBCounter - from;
+      }
       return;
    }
    /* The change shows from the next frame on. A picture of the game takes longer than that. */
