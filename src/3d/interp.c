@@ -720,7 +720,7 @@ uchar *do_getvscolor(uchar *opcode)
  	short		temp;
  	
 
- 	temp = (byte) _vcolor_tab[* (unsigned short *) (opcode+2)];
+ 	temp = _vcolor_tab[* (unsigned short *) (opcode+2)];
  	temp |= (* (short *) (opcode+4)) << 8;
  	gr_set_fcolor(gr_get_light_tab()[temp]);
  	return opcode+6;
