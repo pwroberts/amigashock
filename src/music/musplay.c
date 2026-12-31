@@ -5,6 +5,7 @@
 #include "musplay.h"
 
 #define QUEUE     4
+#define GAP       10              /* ticks: a layer's note has to have so many before the piece needs the voice */
 #define MOST_WAIT 12              /* so that mus_time is never far behind */
 
 /* Where each voice is heard, if nothing else is there: channels 0 and 3 are left, 1 and 2 right. A spoken log takes 0 and 1,
@@ -13,16 +14,19 @@ static const unsigned char home[MUS_VOICES] = { 2, 3, 0, 1 };
 
 static struct track {            /* a sequence that is being played */
    const unsigned char *at;
-   int left, voices, shift;      /* shift: its voice 0 is that voice */
+   int left;
    int from;                     /* when it began, in the piece's time */
 } piece, layer;
 
 static struct voice {
    signed char channel;          /* where it sounds, or -1 */
    bool on;                      /* a note was begun that hasn't been let go */
+   bool guest;                   /* and it is the layer's */
    int volume, release;          /* volume in quarters */
    int period;
 } voices[MUS_VOICES];
+
+static int host[MUS_VOICES];     /* the voice that a voice of the layer has now, or -1 */
 
 static const struct mus_machine *hw;
 static const struct mus *theme;
@@ -84,8 +88,6 @@ static int open_track(struct track *t, int seq, int from)
    s = theme->seqs + seq * MUS_SEQ;
    t->at = theme->events + get32(s) * MUS_EVENT;
    t->left = get16(s + 4);
-   t->voices = get16(s + 8);
-   t->shift = 0;
    t->from = from;
    return true;
 }
@@ -97,32 +99,36 @@ static int length_of(int seq)
    return n > 0 ? n : 4 * MUS_RATE;
 }
 
-/* A layer gets the voices that the piece doesn't have, or else its last one. */
+static void end_guests(void)
+{
+   for (int i = 0; i < MUS_VOICES; i++) {
+      if (voices[i].on && voices[i].guest && !voices[i].release)
+         voices[i].release = 16;
+      host[i] = -1;
+   }
+}
+
+/* The PC played layers on top of a piece. Here the piece keeps all of its notes, and a layer has the gaps between them. */
 static void begin_layer(int seq, int from)
 {
    layer.left = 0;
-   if (seq == MUS_NONE || !open_track(&layer, seq, from))
-      return;
-   layer.shift = piece.voices < MUS_VOICES ? piece.voices : MUS_VOICES - 1;
-   for (int i = layer.shift; i < MUS_VOICES; i++)
-      quiet(&voices[i]);
+   end_guests();
+   if (seq != MUS_NONE)
+      open_track(&layer, seq, from);
 }
 
 static void begin(int seq, int with)
 {
-   int was = layer.left > 0 || layer.shift ? layer.shift : MUS_VOICES;
-
    open_track(&piece, seq, 0);
    mus_playing = seq;
    mus_length = length_of(seq);
    mus_time = 0;
    mus_begun++;
    next_layer = MUS_NONE;
-   for (int i = was; i < MUS_VOICES; i++)          /* a layer's note doesn't go on */
-      if (!voices[i].release && voices[i].on)
-         voices[i].release = 16;
-   layer.shift = 0;
    begin_layer(with, 0);
+   for (int i = 0; i < MUS_VOICES; i++)            /* drums aren't let go: they end by themselves */
+      if (voices[i].on && !voices[i].release)
+         voices[i].on = false;
 }
 
 void mus_start(const struct mus_machine *machine, const struct mus *m, int seq, int with)
@@ -131,7 +137,6 @@ void mus_start(const struct mus_machine *machine, const struct mus *m, int seq, 
    hw = machine;
    theme = m;
    before = 0;
-   layer.shift = 0;
    begin(seq, with);
    mus_started = 1;
 }
@@ -193,32 +198,78 @@ static int channel_for(int v, unsigned free)
    return have[v];
 }
 
-static void event(const unsigned char *e, int shift, int most, unsigned free)
+static void play(const unsigned char *e, int v, unsigned free, bool guest)
 {
-   int v = (e[2] & 15) + shift, c;
+   struct voice *x = &voices[v];
+   int c = channel_for(v, free);
+
+   if (x->channel >= 0 && x->channel != c)
+      hw->stop(x->channel);
+   for (int i = 0; i < MUS_VOICES; i++)
+      if (i != v && c >= 0 && voices[i].channel == c)
+         voices[i].channel = -1;
+   x->channel = c;
+   x->on = true;
+   x->guest = guest;
+   x->release = 0;
+   x->volume = e[6] * 4;
+   x->period = get16(e + 4);
+   if (c >= 0 && e[3] < theme->samples)
+      hw->note(c, &theme->sample[e[3]], x->period, scaled(x->volume));
+}
+
+/* Whether a note of the layer can have a voice: the piece doesn't need it, and nothing else is on its channel. */
+static bool idle(int v, unsigned free)
+{
+   const unsigned char *p = piece.at;
+
+   if ((voices[v].on && !voices[v].release && !voices[v].guest) || !(free & 1 << home[v]))
+      return false;
+   for (int i = 0; i < MUS_VOICES; i++)
+      if ((i != v && voices[i].channel == home[v]) || (host[i] == v && voices[v].on && !voices[v].release))
+         return false;
+   for (int i = 0; i < piece.left && get16(p) < mus_time + GAP; i++, p += MUS_EVENT)
+      if (p[2] == (MUS_NOTE << 4 | v))
+         return false;
+   return true;
+}
+
+static void event(const unsigned char *e, bool guest, unsigned free)
+{
+   int v = e[2] & 15, own = v;
    struct voice *x;
 
-   if (v >= most)
+   if (v >= MUS_VOICES)
       return;
+   if (guest) {
+      v = host[own];
+      if (v >= 0 && !(voices[v].on && voices[v].guest))
+         v = host[own] = -1;                        /* the piece took it back */
+      if (e[2] >> 4 == MUS_NOTE) {
+         host[own] = -1;                            /* so that it is idle, as far as this voice goes */
+         if (v < 0 || !idle(v, free)) {
+            if (v >= 0 && !voices[v].release)
+               voices[v].release = 16;
+            for (v = MUS_VOICES - 1; v >= 0 && !idle(v, free); v--)
+               ;
+         }
+         if (v < 0)
+            return;
+         for (int i = 0; i < MUS_VOICES; i++)
+            if (host[i] == v)
+               host[i] = -1;
+         host[own] = v;
+      }
+      if (v < 0)
+         return;
+   }
    x = &voices[v];
    switch (e[2] >> 4) {
       case MUS_NOTE:
-         c = channel_for(v, free);
-         if (x->channel >= 0 && x->channel != c)
-            hw->stop(x->channel);
-         for (int i = 0; i < MUS_VOICES; i++)
-            if (i != v && c >= 0 && voices[i].channel == c)
-               voices[i].channel = -1;
-         x->channel = c;
-         x->on = true;
-         x->release = 0;
-         x->volume = e[6] * 4;
-         x->period = get16(e + 4);
-         if (c >= 0 && e[3] < theme->samples)
-            hw->note(c, &theme->sample[e[3]], x->period, scaled(x->volume));
+         play(e, v, free, guest);
          break;
       case MUS_CHANGE:
-         if (!x->on || x->release)
+         if (!x->on || x->release || x->guest != guest)
             break;
          x->volume = e[6] * 4;
          x->period = get16(e + 4);
@@ -226,18 +277,20 @@ static void event(const unsigned char *e, int shift, int most, unsigned free)
             hw->change(x->channel, x->period, scaled(x->volume));
          break;
       case MUS_RELEASE:
-         if (x->on)
+         if (x->on && x->guest == guest)
             x->release = e[7];
          break;
    }
 }
 
-static void run_track(struct track *t, int most, unsigned free)
+static void run_track(struct track *t, unsigned free)
 {
    while (t->left > 0 && get16(t->at) + t->from <= mus_time) {
-      event(t->at, t->shift, most, free);
+      const unsigned char *e = t->at;
+
       t->at += MUS_EVENT;
       t->left--;
+      event(e, t == &layer, free);
    }
 }
 
@@ -268,8 +321,8 @@ int mus_tick(int ticks)
       begin_layer(next_layer, mus_length / 2);
       next_layer = MUS_NONE;
    }
-   run_track(&piece, layer.left > 0 || layer.shift ? layer.shift : MUS_VOICES, free);
-   run_track(&layer, MUS_VOICES, free);
+   run_track(&piece, free);
+   run_track(&layer, free);
    if (mus_time >= mus_length) {
       int over = mus_time - mus_length;
 
@@ -283,8 +336,8 @@ int mus_tick(int ticks)
       } else                                       /* the game had no time to choose */
          begin(mus_playing, MUS_NONE);
       mus_time = over;
-      run_track(&piece, layer.left > 0 || layer.shift ? layer.shift : MUS_VOICES, free);
-      run_track(&layer, MUS_VOICES, free);
+      run_track(&piece, free);
+      run_track(&layer, free);
    }
    wait = mus_length - mus_time;
    if (next_layer != MUS_NONE && mus_length / 2 - mus_time < wait)

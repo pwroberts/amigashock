@@ -183,8 +183,8 @@ static int wanted_score(void)
    return (mlimbs_peril > PERIL_THRESHOLD) || mlimbs_combat ? PERIL_SCORE : WALKING_SCORE;
 }
 
-// What goes over a half (0 or 1) of a piece, or 255. The PC played all of these at once; here there are channels for one,
-// so it is the one that says most.
+// What goes over a half (0 or 1) of a piece, or 255. The PC played all of these at once; here one gets the gaps that the
+// piece leaves (see musplay.c), so it is the one that says most.
 uchar music_layer(int piece, int half)
 {
    int key, trans = -1, want = wanted_score();
