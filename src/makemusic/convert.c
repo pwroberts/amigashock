@@ -14,6 +14,7 @@
 #include "musfile.h"
 #include "fm.h"
 #include "convert.h"
+#include "plans.h"
 #include <stdbool.h>
 
 #ifndef M_PI
@@ -30,6 +31,7 @@
 #define DRUMS      9             /* the drums' channel */
 #define KIT_MOST   6             /* drums in one sample */
 #define DRUM_PERIOD 127
+#define LEGATO     14            /* ticks that notes of one part may overlap without needing two voices */
 #define HERE(x)    ((int)(sizeof(x) / sizeof((x)[0])))
 
 
@@ -57,6 +59,7 @@ struct key {                     /* a sample of an instrument */
    short level;                  /* its peak */
    double rise;                  /* seconds until it is loud */
    bool slow;                    /* that is long */
+   int way;                      /* how it is made */
    int sample;
 };
 
@@ -64,8 +67,11 @@ struct kit {                     /* a sample of the drums */
    unsigned char now, tail, drum[KIT_MOST], rest[KIT_MOST], ago[KIT_MOST];
    long level[KIT_MOST], rest_level[KIT_MOST];
    int count, gap, use, peak, order;
+   int need;                     /* the longest gap of all that use it */
    int sample;
 };
+
+struct plan;
 
 struct drum { bool there; short ring; float loud; };   /* ring: ticks until it can't be heard */
 
@@ -89,8 +95,9 @@ struct work {
    long pcm_len, pcm_size;
    int *buf;                     /* BUF samples of the chip */
    int *low;
-   short *filter;
-   int filter_period, taps;
+   const short *filter;
+   int taps;
+   const struct plan *plan;      /* what was found out about this theme before, or NULL */
    double bar;
    double loop_from, loop_time;  /* seconds: a longer note is a loop, if it still sounds then */
    bool failed;
@@ -109,6 +116,18 @@ static int db16(double x)        /* a level as 1/16 dB */
 }
 
 static double undb16(int d) { return exp(d / 320. * 2.302585093); }
+
+/* 2 to the power of n / 12. */
+static double half_tones(int n)
+{
+   static double table[256];
+
+   if (n < -128 || n > 127)
+      return exp(n / 12. * log(2.));
+   if (table[n + 128] == 0)
+      table[n + 128] = exp(n / 12. * log(2.));
+   return table[n + 128];
+}
 
 /* ---- reading ---- */
 
@@ -390,7 +409,7 @@ static void loudness(struct work *w, int prog)
    if (w->loud[prog] != 0 || w->instrument[prog] == NULL)
       return;
    memset(w->buf, 0, n * sizeof(int));
-   fm_note(w->instrument[prog], 57, n, w->buf);
+   fm_note(w->instrument[prog], 57, n, w->buf, 0);
    for (long i = 0; i < n; i += 5)
       sum += (double)w->buf[i] * w->buf[i];
    w->loud[prog] = db16(sqrt(sum / (n / 5.)) + 1);
@@ -475,8 +494,18 @@ static void share(struct work *w, struct seq *s, int voices, bool two)
             home = r < n_free ? r : -1;
 #define ON(f) on[free_voice[f]]
 #define IDLE(f) (ON(f).end <= x->t + 2 && !(ON(f).note >= 0 && s->note[ON(f).note].t == x->t))
-            if (home >= 0 && IDLE(home))
-               v = home;
+            if (home >= 0 && (IDLE(home) || (ON(home).rank > r && ON(home).end <= x->t + LEGATO)))
+               v = home;                                     /* also when a guest is only just ending */
+            for (int f = n_free - 1; v < 0 && f >= 0; f--) { /* not one whose own part has a note now, too */
+               bool wanted = false;
+
+               for (int j = i; j < to; j++)
+                  wanted |= s->note[j].ch != DRUMS && rank[s->note[j].ch] == f && f > r;
+               if (IDLE(f) && !wanted)
+                  v = f;
+            }
+            if (v < 0 && home >= 0 && ON(home).rank == r && ON(home).end <= x->t + LEGATO && s->note[ON(home).note].t < x->t)
+               v = home;                                     /* its own last note is only just ending */
             for (int f = n_free - 1; v < 0 && f >= 0; f--)
                if (IDLE(f))
                   v = f;
@@ -534,7 +563,7 @@ static struct drum *drum(struct work *w, int d)
       return r;
    r->there = true;
    memset(w->buf, 0, n * sizeof(int));
-   fm_note(w->drum[d], 0, n, w->buf);
+   fm_note(w->drum[d], 0, n, w->buf, 0);
    for (long at = 0; at + block <= n; at += block) {
       double sum = 0;
 
@@ -715,46 +744,63 @@ static bool arrange(struct work *w, struct seq *s, int voices)
 
 /* ---- samples ---- */
 
-/* A low-pass filter for a period of Paula, as PHASES sets of taps. */
-static bool make_filter(struct work *w, int period)
-{
-   double rate = (double)CLOCK / period, cut = .46 * rate / FM_RATE;
-   int half;
+/* The ways to make a sample, the best one first, and then cheaper ones that will do for sounds with less treble. */
+static const struct way { int coarse; double reach; } ways[] = { { 0, 3.5 }, { 0, 1.6 }, { 1, 3.5 }, { 1, 1.6 } };
 
-   if (w->filter_period == period)
-      return true;
+/* A low-pass filter for a period of Paula, as PHASES sets of taps. False if this way isn't for this period. */
+static bool make_filter(struct work *w, int period, int way)
+{
+   static struct { int period, way, taps; short *filter; } made[31];      /* for all themes */
+   double rate = (double)CLOCK / period, from = (double)FM_RATE / (1 << ways[way].coarse), cut = .46 * rate / from;
+   short *filter;
+   int half, n;
+
+   if (from < rate)
+      return false;
+   for (n = 0; n < HERE(made) - 1 && made[n].period != 0; n++)
+      if (made[n].period == period && made[n].way == way) {
+         w->filter = made[n].filter;
+         w->taps = made[n].taps;
+         return true;
+      }
    if (cut > .46)
       cut = .46;
-   half = (int)ceil(3.5 / cut);
+   half = (int)ceil(ways[way].reach / cut);
    w->taps = half * 2;
-   free(w->filter);
-   w->filter = malloc(w->taps * PHASES * sizeof(short));
-   if (w->filter == NULL)
+   free(made[n].filter);
+   made[n].period = 0;
+   made[n].filter = filter = malloc(w->taps * PHASES * sizeof(short));
+   if (filter == NULL)
       return false;
    for (int p = 0; p < PHASES; p++)
       for (int i = 0; i < w->taps; i++) {
          double x = i - half + 1 - (double)p / PHASES, y = x * M_PI * 2 * cut;
 
-         w->filter[p * w->taps + i] = (short)floor(16384 * 2 * cut * (fabs(y) < 1e-6 ? 1 : sin(y) / y)
+         filter[p * w->taps + i] = (short)floor(16384 * 2 * cut * (fabs(y) < 1e-6 ? 1 : sin(y) / y)
                                                    * (.5 + .5 * cos(M_PI * x / half)) + .5);
       }
-   w->filter_period = period;
+   made[n].period = period;
+   made[n].way = way;
+   made[n].taps = w->taps;
+   w->filter = filter;
    return true;
 }
 
 /* n samples of the chip in w->buf become samples for a period, in w->low. Returns how many. */
-static long resample(struct work *w, long n, int period)
+static long resample(struct work *w, long n, int period, int coarse)
 {
-   double rate = (double)CLOCK / period;
-   unsigned step = (unsigned)(FM_RATE / rate * 65536 + .5), part = 0;
-   long at = 0, out = 0, most = (long)(n * rate / FM_RATE), half = w->taps / 2;
+   double rate = (double)CLOCK / period, from_rate = (double)FM_RATE / (1 << coarse);
+   unsigned step = (unsigned)(from_rate / rate * 65536 + .5), part = 0;
+   long at = 0, out = 0, most = (long)(n * rate / from_rate), half = w->taps / 2;
    int slow = 0;
+   typedef short __attribute__((may_alias)) half_word;
+   half_word *in = (half_word *)w->buf;     /* the samples move together in place, which is quicker to read */
 
-   for (long i = 0; i < n; i++)
-      if (w->buf[i] > 32767)
-         w->buf[i] = 32767;
-      else if (w->buf[i] < -32767)
-         w->buf[i] = -32767;
+   for (long i = 0; i < n; i++) {
+      int v = w->buf[i];
+
+      in[i] = v > 32767 ? 32767 : v < -32767 ? -32767 : v;
+   }
    for (; out < most; out++) {
       const short *f = w->filter + (part >> 12) * w->taps;
       long from = at - half + 1;
@@ -764,8 +810,20 @@ static long resample(struct work *w, long n, int period)
          i = -from;
       if (from + to > n)
          to = n - from;
-      for (const int *b = w->buf + from + i; i < to; i++)
-         sum += (short)*b++ * f[i];
+      f += i;
+      to -= i;
+      {
+         const half_word *b = in + from + i;
+
+         for (; to >= 4; to -= 4) {
+            sum += *b++ * *f++;
+            sum += *b++ * *f++;
+            sum += *b++ * *f++;
+            sum += *b++ * *f++;
+         }
+         for (; to > 0; to--)
+            sum += *b++ * *f++;
+      }
       v = sum >> 10;                       /* 16 times as big */
       slow += (v - slow) >> 7;             /* takes off what is below 30 Hz */
       w->low[out] = v - slow;
@@ -845,7 +903,7 @@ static double rise(struct work *w, int prog)
    if (w->rise[prog] != 0)
       return w->rise[prog];
    memset(w->buf, 0, n * sizeof(int));
-   fm_note(patch, 57, n, w->buf);
+   fm_note(patch, 57, n, w->buf, 0);
    for (int b = 0; b < 30; b++) {
       level[b] = 0;
       for (long i = 0; i < block; i += 7)
@@ -872,54 +930,60 @@ static double key_seconds(struct work *w, const struct key *k)
    return t > 1.9 ? 1.9 : t;
 }
 
-static void make_key(struct work *w, struct key *k)
+/* Makes the sample in w->low in one of the ways. Returns its length, or 0. */
+static long render_key(struct work *w, const struct key *k, int way, long *at, long *len)
 {
-   int period = TOP_PERIOD(k);
-   double rate = (double)CLOCK / period, t = key_seconds(w, k), f = 440 * exp((k->top - 69) / 12. * log(2.));
+   int period = TOP_PERIOD(k), coarse = ways[way].coarse;
+   double rate = (double)CLOCK / period, t = key_seconds(w, k), f = 440 * half_tones(k->top - 69);
    bool loop = k->ticks / (double)MUS_RATE > t && sustains(w->instrument[k->prog]);
-   long n = (long)(t * FM_RATE) + 100, m, len = 0, at = 0;
+   long n = ((long)(t * FM_RATE) + 100) >> coarse, m;
 
-   if (!make_filter(w, period)) {
-      w->failed = true;
-      return;
-   }
+   *at = *len = 0;
+   if (!make_filter(w, period, way))
+      return 0;
    memset(w->buf, 0, n * sizeof(int));
-   fm_note(w->instrument[k->prog], k->top, n, w->buf);
+   fm_note(w->instrument[k->prog], k->top, n, w->buf, coarse);
    for (int i = 0; i < k->more; i++)
-      fm_note(w->instrument[k->prog], k->top + k->chord[i], n, w->buf);
-   m = resample(w, n, period);
+      fm_note(w->instrument[k->prog], k->top + k->chord[i], n, w->buf, coarse);
+   m = resample(w, n, period, coarse);
    if (loop) {                             /* a whole number of turns, the end faded into the start */
-      len = (long)(floor(w->loop_time * f) / f * rate / 2 + .5) * 2;
-      at = m - len & ~1L;
-      for (long i = 0; i < len; i++) {
-         int p = (int)(i * 256 / len);
+      *len = (long)(floor(w->loop_time * f) / f * rate / 2 + .5) * 2;
+      *at = m - *len & ~1L;
+      for (long i = 0; i < *len; i++) {
+         int p = (int)(i * 256 / *len);
 
-         w->low[at + i] = (w->low[at + i] * (256 - p) + w->low[at - len + i] * p) / 256;
+         w->low[*at + i] = (w->low[*at + i] * (256 - p) + w->low[*at - *len + i] * p) / 256;
       }
-      m = at + len;
+      m = *at + *len;
    }
-   k->level = keep(w, m, at, len, &k->sample);
+   return m;
 }
 
-static void make_kit(struct work *w, struct kit *k)
+static void make_key(struct work *w, struct key *k)
+{
+   long at, len, m = render_key(w, k, k->way, &at, &len);
+
+   if (m == 0)
+      w->failed = true;
+   else
+      k->level = keep(w, m, at, len, &k->sample);
+}
+
+static long render_kit(struct work *w, struct kit *k)
 {
    long n, most = 0;
-   int all = 0;
 
-   if (!make_filter(w, DRUM_PERIOD)) {
-      w->failed = true;
-      return;
-   }
    for (int d = 0; d < k->now; d++) {
       if (drum(w, k->drum[d])->ring > most)
          most = w->drums[k->drum[d]].ring;
-      all += k->level[d] / k->count;
    }
-   if (most > k->gap)
-      most = k->gap;
+   if (most > k->need)
+      most = k->need;
    if (most > 40)
       most = 40;
    n = most * FM_RATE / MUS_RATE + 200;
+   if (!make_filter(w, DRUM_PERIOD, 1))     /* they have too much treble for less */
+      return 0;
    memset(w->buf, 0, n * sizeof(int));
    for (int d = 0; d < k->now + k->tail; d++) {
       int x = d < k->now ? k->drum[d] : k->rest[d - k->now];
@@ -929,11 +993,60 @@ static void make_kit(struct work *w, struct kit *k)
       int *one = w->buf + BUF - (n + skip);
 
       memset(one, 0, (n + skip) * sizeof(int));
-      fm_note(w->drum[x], 0, n + skip, one);
+      fm_note(w->drum[x], 0, n + skip, one, 0);
       for (long i = 0; i < n; i++)
          w->buf[i] += one[skip + i] * by >> 12;
    }
-   k->peak = keep(w, resample(w, n, DRUM_PERIOD), 0, 0, &k->sample) + all / k->now;
+   return resample(w, n, DRUM_PERIOD, 0);
+}
+
+static void make_kit(struct work *w, struct kit *k)
+{
+   long n = render_kit(w, k);
+   int all = 0;
+
+   if (n == 0) {
+      w->failed = true;
+      return;
+   }
+   for (int d = 0; d < k->now; d++)
+      all += k->level[d] / k->count;
+   k->peak = keep(w, n, 0, 0, &k->sample) + all / k->now;
+}
+
+/* The cheapest way that sounds the same: what it does wrong is 30 dB below the sound. That takes longer than it saves, so
+   it is for plans.h. For files that has nothing about, the shorter filter does: it is never more than a little off. */
+static int choose_way(struct work *w, const struct key *k)
+{
+   static const int cheap[] = { 3, 2 };
+   long at, len, n;
+   int *best;
+   int found = 1;
+
+   if (w->how->verbose != 2 && !w->how->no_plans)
+      return 1;
+   n = render_key(w, k, 0, &at, &len);
+   best = malloc((n + 1) * sizeof(*w->low));
+   if (n == 0 || best == NULL) {
+      free(best);
+      return 1;
+   }
+   memcpy(best, w->low, n * sizeof(*w->low));
+   for (int i = 0; i < HERE(cheap) && found == 1; i++) {
+      long m = render_key(w, k, cheap[i], &at, &len);
+      double all = 0, wrong = 0;
+
+      for (long j = 0; j < m && j < n; j++) {
+         double a = best[j], d = a - w->low[j];
+
+         all += a * a;
+         wrong += d * d;
+      }
+      if (m > 0 && wrong * 1000 < all)
+         found = cheap[i];
+   }
+   free(best);
+   return found;
 }
 
 /* The samples of the instruments: each covers some notes, from its top one down. */
@@ -981,7 +1094,7 @@ static bool plan_keys(struct work *w, int span)
             t = x->dur + fm_release(w->instrument[x->prog]) * (long)MUS_RATE / 1000 / 2;
             if (t > x->dur + 40)
                t = x->dur + 40;
-            t = (long)(t * exp((x->pitch - k.top) / 12. * log(2.))) + 2;
+            t = (long)(t * half_tones(x->pitch - k.top)) + 2;
             if (t > k.ticks)
                k.ticks = t;
             if (x->pitch < k.low)
@@ -1061,8 +1174,8 @@ static bool order_kits(struct work *w)
 static void plan_kits(struct work *w, int most)
 {
    for (int i = 0; i < w->kits; i++)
-      w->kit[i].use = w->kit[i].order < most ? i : -1;
-   for (int i = 0; i < w->kits; i++) {
+      w->kit[i].use = w->plan != NULL ? w->plan->use[i] : w->kit[i].order < most ? i : -1;
+   for (int i = 0; i < w->kits && w->plan == NULL; i++) {
       struct kit *k = &w->kit[i];
       int best = -1;
       float away = 0;
@@ -1079,8 +1192,14 @@ static void plan_kits(struct work *w, int most)
             }
          }
       k->use = best;
-      if (best >= 0 && k->gap > w->kit[best].gap)
-         w->kit[best].gap = k->gap;
+   }
+   for (int i = 0; i < w->kits; i++)
+      w->kit[i].need = w->kit[i].gap;
+   for (int i = 0; i < w->kits; i++) {
+      struct kit *k = &w->kit[i];
+
+      if (k->use >= 0 && k->gap > w->kit[k->use].need)
+         w->kit[k->use].need = k->gap;
    }
 }
 
@@ -1097,8 +1216,8 @@ static long planned(struct work *w)
          for (int d = 0; d < w->kit[i].now; d++)
             if (drum(w, w->kit[i].drum[d])->ring > most)
                most = w->drums[w->kit[i].drum[d]].ring;
-         if (most > w->kit[i].gap)
-            most = w->kit[i].gap;
+         if (most > w->kit[i].need)
+            most = w->kit[i].need;
          sum += (most > 40 ? 40 : most) / (double)MUS_RATE * CLOCK / DRUM_PERIOD;
       }
    return (long)sum;
@@ -1147,7 +1266,8 @@ static int by_event(const void *a, const void *b)
 
 static int period_at(int top_period, int top, int cents)
 {
-   double p = top_period * exp((top * 100 - cents) / 1200. * log(2.));
+   int up = top * 100 - cents;
+   double p = top_period * (up % 100 == 0 ? half_tones(up / 100) : exp(up / 1200. * log(2.)));
 
    return p < 124 ? 124 : p > 65535 ? 65535 : (int)(p + .5);
 }
@@ -1237,16 +1357,30 @@ static int events(struct work *w, const struct seq *s, struct event *e)
 
 static long write_file(struct work *w, const unsigned char *table, long table_len, unsigned char **out)
 {
-   struct event *e = malloc(MAX_EVENTS * sizeof(*e));
+   struct event *e = malloc(MAX_EVENTS * sizeof(*e)), *each[MAX_SEQS] = { NULL };
+   int count[MAX_SEQS];
    unsigned char *file, *p, *dir;
    long all = 0, size;
 
-   for (int s = 1; s < w->seqs; s++)
-      if (e != NULL)
-         all += events(w, &w->seq[s], e);
+   for (int s = 1; s < w->seqs && e != NULL; s++) {
+      struct event *mine;
+
+      count[s] = events(w, &w->seq[s], e);
+      mine = malloc((count[s] + 1) * sizeof(*e));
+      if (mine == NULL) {
+         free(e);
+         e = NULL;
+         break;
+      }
+      memcpy(mine, e, count[s] * sizeof(*e));
+      each[s] = mine;
+      all += count[s];
+   }
    size = MUS_HEADER + MUS_TABLE + (long)w->samples * MUS_SAMPLE + (long)(w->seqs - 1) * MUS_SEQ + all * MUS_EVENT + w->pcm_len;
    *out = file = malloc(size);
    if (file == NULL || e == NULL) {
+      for (int s = 0; s < MAX_SEQS; s++)
+         free(each[s]);
       free(e);
       free(file);
       return 0;
@@ -1274,7 +1408,8 @@ static long write_file(struct work *w, const unsigned char *table, long table_le
    p += (w->seqs - 1) * MUS_SEQ;
    all = 0;
    for (int s = 1; s < w->seqs; s++) {
-      int n = events(w, &w->seq[s], e);
+      const struct event *e = each[s];
+      int n = count[s];
 
       dir = put32(dir, all);
       dir = put16(dir, n);
@@ -1292,6 +1427,8 @@ static long write_file(struct work *w, const unsigned char *table, long table_le
       }
    }
    memcpy(p, w->pcm, w->pcm_len);
+   for (int s = 0; s < MAX_SEQS; s++)
+      free(each[s]);
    free(e);
    return size;
 }
@@ -1350,12 +1487,74 @@ static bool go_on(struct work *w, int done, int of)
    return !w->failed;
 }
 
+/* When the samples are too much: a little less of everything in turn. */
+static void less(struct work *w, int step, int *most, int *span)
+{
+   switch (step % 3) {
+      case 0:
+         --*most;
+         break;
+      case 1:
+         ++*span;
+         break;
+      case 2:
+         w->loop_from *= .87;
+         w->loop_time *= .9;
+   }
+}
+
+/* Tells files apart: whether plans.h knows them. */
+static unsigned checksum(unsigned sum, const unsigned char *p, long n)
+{
+   while (n-- > 0)
+      sum = (sum << 5 | sum >> 27) + *p++;
+   return sum;
+}
+
+static void known(struct work *w, unsigned check, unsigned instruments_check)
+{
+   if (instruments_check != MEASURED_CHECK)
+      return;
+   for (int i = 0; i < HERE(plans); i++)
+      if (plans[i].check == check)
+         w->plan = &plans[i];
+   if (w->plan == NULL)
+      return;
+   for (int i = 0; i < HERE(measured); i++) {
+      w->loud[measured[i].prog] = measured[i].loud;
+      w->rise[measured[i].prog] = (float)(measured[i].rise / 10.);
+   }
+   for (int i = 0; i < HERE(measured_drums); i++) {
+      w->drums[measured_drums[i].drum].there = true;
+      w->drums[measured_drums[i].drum].ring = measured_drums[i].ring;
+   }
+}
+
+/* For tools/make_plans.py. */
+static void print_plan(struct work *w, unsigned check, int steps)
+{
+   printf("\nplan %u %d", check, steps);
+   for (int i = 0; i < w->kits; i++)
+      printf(" %d", w->kit[i].use);
+   printf("\nways ");
+   for (int i = 0; i < w->keys; i++)
+      printf("%d", w->key[i].way);
+   for (int i = 0; i < 128; i++) {
+      if (w->loud[i] != 0)
+         printf("\ninstrument %d %d %d", i, w->loud[i], (int)(rise(w, i) * 10 + .5));
+      if (w->drums[i].there)
+         printf("\ndrum %d %d", i, w->drums[i].ring);
+   }
+   printf("\n");
+}
+
 long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *table, long table_len,
                  const unsigned char *opl, long opl_len, const struct mus_settings *how, unsigned char **out)
 {
    struct work *w = calloc(1, sizeof(*w));
    int span = 7, most = 26, step = 0, done = 0, of;
    long size = 0, count = 0, total = 0, part = 0;
+   unsigned check, instruments_check;
    struct loud *levels = NULL;
 
    *out = NULL;
@@ -1364,6 +1563,14 @@ long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *ta
    if (table_len < 405)
       table = NULL;
    w->how = how;
+   instruments_check = checksum(0, opl, opl_len);
+   check = checksum(instruments_check + how->room, xmi, xmi_len);
+   if (table != NULL)
+      check = checksum(check, table, 405);
+   if (how->verbose == 2)
+      printf("\ninstruments %u", instruments_check);
+   else if (!how->no_plans)
+      known(w, check, instruments_check);
    w->loop_from = .72;
    w->loop_time = .28;
    w->key = malloc(MAX_KEYS * sizeof(struct key));
@@ -1385,9 +1592,15 @@ long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *ta
       if (!go_on(w, 0, 100))
          goto end;
    }
-   if (!order_kits(w))
+   if (w->plan != NULL && w->plan->kits != w->kits)
+      w->plan = NULL;                       /* can't be, but then it is all worked out here */
+   if (w->plan == NULL && !order_kits(w))
       goto end;
    for (;;) {
+      if (w->plan != NULL && step < w->plan->steps) {
+         less(w, step++, &most, &span);
+         continue;
+      }
       for (int s = 1; s < w->seqs; s++)
          for (int i = 0; i < w->seq[s].notes; i++)
             if (w->seq[s].note[i].ch != DRUMS)
@@ -1395,21 +1608,16 @@ long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *ta
       if (!plan_keys(w, span))
          goto end;
       plan_kits(w, most);
-      if (planned(w) <= how->room || step == 15)
+      if (w->plan != NULL || planned(w) <= how->room || step == 15)
          break;
-      /* Too much: a little less of everything in turn. */
-      switch (step++ % 3) {
-         case 0:
-            most--;
-            break;
-         case 1:
-            span++;
-            break;
-         case 2:
-            w->loop_from *= .87;
-            w->loop_time *= .9;
-      }
+      less(w, step++, &most, &span);
    }
+   if (w->plan != NULL && w->plan->keys != w->keys)
+      w->plan = NULL;
+   for (int i = 0; i < w->keys; i++)
+      w->key[i].way = w->plan != NULL ? w->plan->key_way[i] - '0' : choose_way(w, &w->key[i]);
+   if (how->verbose == 2)
+      print_plan(w, check, step);
    of = w->keys + most + 2;
    for (int i = 0; i < w->keys; i++) {
       make_key(w, &w->key[i]);
@@ -1469,7 +1677,6 @@ end:
    free(w->kit);
    free(w->buf);
    free(w->low);
-   free(w->filter);
    free(w->pcm);
    free(w);
    return size;
@@ -1497,7 +1704,7 @@ int mus_ideal(const unsigned char *xmi, long xmi_len, const unsigned char *opl, 
          if (m > n - at)
             m = n - at;
          memset(one, 0, m * sizeof(int));
-         fm_note(patch, x->ch == DRUMS ? 0 : x->pitch, m, one);
+         fm_note(patch, x->ch == DRUMS ? 0 : x->pitch, m, one, 0);
          for (long j = 0; j < m; j++)
             out[at + j] += (int)(one[j] * by * (m - j < 300 ? (m - j) / 300. : 1));
       }

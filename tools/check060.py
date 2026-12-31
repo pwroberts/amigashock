@@ -27,9 +27,9 @@ bad, ours, sources = [], [], set()
 
 # " .text  0x000000d8  0x20 build/060/smoke/body.cpp.o", or "...libcore.a(fix.o)".
 found = re.findall(r"^ \.text\S*\s+0x([0-9a-f]+)\s+0x([0-9a-f]+) (\S.*)$", Path(program + ".map").read_text(), re.M)
-# The tables for C++ exceptions are among the code as well, and aren't code.
+# The tables for C++ exceptions and of what to call at the start and the end are among the code as well, and aren't code.
 tables = [range(int(a, 16), int(a, 16) + int(n, 16)) for a, n in
-          re.findall(r"^ \.eh_frame\s+0x([0-9a-f]+)\s+0x([0-9a-f]+) \S", Path(program + ".map").read_text(), re.M)]
+          re.findall(r"^ \.(?:eh_frame|list_\w+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+) \S", Path(program + ".map").read_text(), re.M)]
 for start, size, name in found:
     if not name.startswith(build) or name.endswith(".s.o"):
         continue

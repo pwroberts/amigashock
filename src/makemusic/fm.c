@@ -11,7 +11,8 @@
 
 struct op {
    unsigned step, phase;         /* a turn is 2^32 */
-   int am, vib, egt, ws, tl, ksl, ar, dr, sl, rr, rks, env, state, out, before;
+   int am, vib, egt, ws, tl, ksl, ar, dr, sl, rr, rks, env, state;
+   int out, before;              /* its last two, for the feedback */
    int every, rate;              /* the envelope's present state: when it moves, and by which row */
 };
 
@@ -22,6 +23,8 @@ static const unsigned char kslrom[16] = { 0, 32, 40, 45, 48, 51, 53, 55, 56, 58,
 static const unsigned char steps[4][8] = {
    { 0, 1, 0, 1, 0, 1, 0, 1 }, { 0, 1, 0, 1, 1, 1, 0, 1 }, { 0, 1, 1, 1, 0, 1, 1, 1 }, { 0, 1, 1, 1, 1, 1, 1, 1 } };
 
+static void more_tables(void);
+
 static void tables(void)
 {
    if (power[255])
@@ -31,6 +34,7 @@ static void tables(void)
       power[i] = (short)floor((exp(i / 256. * log(2.)) - 1) * 1024 + .5);
       waving[i] = (short)floor(sin(i * M_PI / 128) * 256 + .5);
    }
+   more_tables();
 }
 
 static void set_state(struct op *o, int state)
@@ -101,37 +105,122 @@ static void envelope(struct op *o, unsigned c)
    }
 }
 
-#define QUARTER(p) logsin[(p) & 256 ? ~(p) & 255 : (p) & 255]
+/* Blocks are as long as the tremolo and the vibrato stand still. One operator does a whole block before the next one. */
+#define BLOCK 64
+#define SILENT 511
 
-static inline int run(struct op *o, int mod, unsigned c, int tremolo, int vibrato)
+/* Both tables have the sign in the lowest bit: wave has 256ths of an octave down from the loudest, level what they come to. */
+static unsigned short wave[8][1024];
+static short level[2 * (4096 + 4096)];
+
+static int quarter(int p) { return logsin[p & 256 ? ~p & 255 : p & 255]; }
+
+static void more_tables(void)
 {
-   int p, w, neg = 0, e;
+   for (int ws = 0; ws < 8; ws++)
+      for (int p = 0; p < 1024; p++) {
+         int w, neg = 0;
 
-   if (o->every >= 0 && (c & o->every) == 0)
-      envelope(o, c);
-   else if (o->state == 0 && o->env <= 0)
-      set_state(o, 1);
-   o->phase += o->vib ? o->step + (int)(o->step >> 16) * vibrato : o->step;
-   o->before = o->out;
-   if (o->env >= 511)
-      return o->out = 0;
-   p = ((o->phase >> 22) + mod) & 1023;
-   switch (o->ws) {
-      case 0: neg = p >> 9; w = QUARTER(p); break;
-      case 1: w = p & 512 ? 4096 : QUARTER(p); break;
-      case 2: w = QUARTER(p); break;
-      case 3: w = p & 256 ? 4096 : QUARTER(p); break;
-      case 4: neg = (p >> 8 & 3) == 1; w = p & 512 ? 4096 : QUARTER(p * 2); break;
-      case 5: w = p & 512 ? 4096 : QUARTER(p * 2); break;
-      case 6: neg = p >> 9; w = 0; break;
-      default: neg = p >> 9; w = (neg ? ~p & 511 : p & 511) << 3;
+         switch (ws) {
+            case 0: neg = p >> 9; w = quarter(p); break;
+            case 1: w = p & 512 ? 4096 : quarter(p); break;
+            case 2: w = quarter(p); break;
+            case 3: w = p & 256 ? 4096 : quarter(p); break;
+            case 4: neg = (p >> 8 & 3) == 1; w = p & 512 ? 4096 : quarter(p * 2); break;
+            case 5: w = p & 512 ? 4096 : quarter(p * 2); break;
+            case 6: neg = p >> 9; w = 0; break;
+            default: neg = p >> 9; w = (neg ? ~p & 511 : p & 511) << 3;
+         }
+         wave[ws][p] = w << 1 | neg;
+      }
+   for (int w = 0; w < 8192; w++) {
+      int v = ((power[~w & 255] | 1024) << 1) >> (w >> 8);
+
+      level[2 * w] = v;
+      level[2 * w + 1] = -v;
    }
-   e = o->env + o->tl + o->ksl + (o->am ? tremolo : 0);
-   w += (e > 511 ? 511 : e) << 3;
-   if (w > 8191)
-      w = 8191;
-   w = ((power[~w & 255] | 1024) << 1) >> (w >> 8);
-   return o->out = neg ? -w : w;
+}
+
+/* A block of an operator. c: the time at its start, + 1. in: what bends its phase, or NULL. feedback: by how much it does so
+   itself, or 0. out gets what it says, and add too, if it is there. The time goes 1 << coarse ahead with each sample. */
+static void run(struct op *o, unsigned c, int n, int tremolo, int vibrato, const short *in, int feedback, short *out, int *add, int coarse)
+{
+   const unsigned short *shape = wave[o->ws];
+   unsigned step = (o->vib ? o->step + (int)(o->step >> 16) * vibrato : o->step) << coarse, phase = o->phase;
+
+   while (n > 0) {
+      int len = n, e;
+      const short *loud;
+
+      for (int i = 0; i < 1 << coarse; i++)
+         if (o->every >= 0 && (c + i & o->every) == 0)
+            envelope(o, c + i);
+         else if (o->state == 0 && o->env <= 0)
+            set_state(o, 1);
+      if (o->state == 0 && o->env <= 0)              /* it changes at the next one */
+         len = 1;
+      else if (o->every >= 0) {
+         int until = ((o->every - ((c + (1 << coarse) - 1) & o->every)) >> coarse) + 1;
+
+         if (until < len)
+            len = until;
+      }
+      c += len << coarse;
+      n -= len;
+      if (o->env >= SILENT) {
+         phase += step * (unsigned)len;
+         memset(out, 0, len * sizeof(short));
+         out += len;
+         if (in != NULL)
+            in += len;
+         if (add != NULL)
+            add += len;
+         o->before = len > 1 ? 0 : o->out;
+         o->out = 0;
+         continue;
+      }
+      e = o->env + o->tl + o->ksl + (o->am ? tremolo : 0);
+      loud = level + ((e > 511 ? 511 : e) << 4);
+      if (feedback) {
+         int now = o->out, before = o->before, shift = 9 - feedback;
+
+         for (int i = len; i > 0; i--) {
+            int m = (coarse ? now * 2 : now + before) >> shift;
+
+            phase += step;
+            before = now;
+            *out++ = now = loud[shape[((phase >> 22) + m) & 1023]];
+         }
+         o->out = now;
+         o->before = before;
+         if (add != NULL)
+            for (int i = -len; i < 0; i++)
+               *add++ += out[i];
+         if (in != NULL)
+            in += len;
+         continue;
+      }
+      if (add != NULL && in != NULL)
+         for (int i = len; i > 0; i--) {
+            phase += step;
+            *add++ += *out++ = loud[shape[((phase >> 22) + *in++) & 1023]];
+         }
+      else if (in != NULL)
+         for (int i = len; i > 0; i--) {
+            phase += step;
+            *out++ = loud[shape[((phase >> 22) + *in++) & 1023]];
+         }
+      else {
+         for (int i = len; i > 0; i--) {
+            phase += step;
+            *out++ = loud[shape[phase >> 22]];
+         }
+         if (add != NULL)
+            for (int i = -len; i < 0; i++)
+               *add++ += out[i];
+      }
+   }
+   o->phase = phase;
 }
 
 static double pitch(int note)
@@ -139,7 +228,7 @@ static double pitch(int note)
    return 440 * exp((note - 69) / 12. * log(2.));
 }
 
-void fm_note(const unsigned char *patch, int note, long n, int *out)
+void fm_note(const unsigned char *patch, int note, long n, int *out, int coarse)
 {
    struct op o[4];
    int four = patch[0] > 14, block = 0, fnum, feedback = patch[8] >> 1 & 7, c1 = patch[8] & 1, c2 = patch[8] >> 7 & 1;
@@ -156,27 +245,25 @@ void fm_note(const unsigned char *patch, int note, long n, int *out)
       set_op(&o[2], patch + 14, f, fnum, block);
       set_op(&o[3], patch + 20, f, fnum, block);
    }
-   for (long i = 0; i < n; i++) {
+   for (int i = 0; i < 4 && coarse; i++)
+      if (i < 2 || four)
+         o[i].phase = -(o[i].step * ((1u << coarse) - 1));     /* so that the first sample is the same */
+   n <<= coarse;
+   for (long i = 0; i < n; i += BLOCK, out += BLOCK >> coarse) {
+      static short a[BLOCK], b[BLOCK], d[BLOCK];
       unsigned c = i + 1;
-      int m, a, b, v;
+      int len = (n - i < BLOCK ? (int)(n - i) : BLOCK) >> coarse;
 
-      if ((i & 63) == 0) {                /* 3.7 Hz, and 6.07 Hz by 0.4% */
-         tremolo = (int)((13 * (256 + waving[(i * 5 >> 8) & 255])) >> 9) / 2;
-         vibrato = waving[(i >> 5) & 255];
+      /* 3.7 Hz, and 6.07 Hz by 0.4% */
+      tremolo = (int)((13 * (256 + waving[(i * 5 >> 8) & 255])) >> 9) / 2;
+      vibrato = waving[(i >> 5) & 255];
+      /* the ways to connect them: which ones are heard, and which one goes into which */
+      run(&o[0], c, len, tremolo, vibrato, NULL, feedback, a, c1 ? out : NULL, coarse);
+      run(&o[1], c, len, tremolo, vibrato, c1 ? NULL : a, 0, b, four ? (!c1 && c2 ? out : NULL) : out, coarse);
+      if (four) {
+         run(&o[2], c, len, tremolo, vibrato, !c1 && c2 ? NULL : b, 0, d, c1 && c2 ? out : NULL, coarse);
+         run(&o[3], c, len, tremolo, vibrato, c1 && c2 ? NULL : d, 0, b, out, coarse);
       }
-      m = feedback ? (o[0].out + o[0].before) >> (9 - feedback) : 0;
-      a = run(&o[0], m, c, tremolo, vibrato);
-      b = run(&o[1], c1 ? 0 : a, c, tremolo, vibrato);
-      if (!four)
-         v = c1 ? a + b : b;
-      else {
-         int d, e;
-
-         d = run(&o[2], !c1 && c2 ? 0 : b, c, tremolo, vibrato);
-         e = run(&o[3], c1 && c2 ? 0 : d, c, tremolo, vibrato);
-         v = !c1 && !c2 ? e : c1 && !c2 ? a + e : !c1 ? b + e : a + d + e;
-      }
-      out[i] += v;
    }
 }
 

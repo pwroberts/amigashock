@@ -7,7 +7,8 @@ struct mus_settings {
    long room;                                   /* for the samples, in bytes: they go to chip RAM */
    void (*progress)(int done, int of);          /* or NULL */
    int (*allowed)(void);                        /* or NULL; 0 stops it */
-   int verbose;
+   int verbose;                                 /* 2: prints what plans.h is made from */
+   int no_plans;                                /* works everything out itself */
 };
 
 /* xmi: the theme's Sound Blaster version. table: THMn.BIN, or NULL. opl: CIT.OPL. Writes the file to *out (malloc).

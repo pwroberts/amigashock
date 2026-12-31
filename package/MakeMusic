@@ -4,7 +4,7 @@ If NOT EXISTS timing/makemusic
   Quit 10
 EndIf
 Echo "This turns the music of your copy of System Shock into what the Amiga's sound chip can"
-Echo "play. It is needed only once. On a 68030 it takes a while."
+Echo "play. It is needed only once, and takes some minutes on a 68030."
 Echo ""
 timing/makemusic data
 If WARN

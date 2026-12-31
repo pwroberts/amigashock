@@ -85,10 +85,10 @@ $(eval $(call RULES,020))
 $(eval $(call RULES,060))
 
 # Converts the game's music on the player's machine: one program for all processors.
-build/bench/makemusic.exe: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/fm.h src/music/musfile.h Makefile
+build/bench/makemusic.exe: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/plans.h src/makemusic/fm.h src/music/musfile.h Makefile
 	@mkdir -p $(@D)
 	$(CC) -m68020-60 -mcrt=nix20 -O2 -std=gnu99 -Isrc/music -o $@ $(filter %.c,$^) -lm
-build/host/makemusic: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/fm.h src/music/musfile.h Makefile
+build/host/makemusic: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/plans.h src/makemusic/fm.h src/music/musfile.h Makefile
 	@mkdir -p $(@D)
 	$(HOSTCC) -O2 -Wall -Isrc/music -o $@ $(filter %.c,$^)
 

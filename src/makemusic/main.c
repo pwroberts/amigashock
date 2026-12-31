@@ -2,7 +2,8 @@
 /* MakeMusic: turns the music of the player's own copy of the game into what the Amiga's sound chip can play.
    Reads THM*.XMI, THM*.BIN, TITLOOP.XMI, ENDLOOP.XMI and CIT.OPL, and writes thm*.mus, titloop.mus and endloop.mus beside them.
 
-   makemusic [-f] [-v] [directory]        without -f, only what isn't there yet */
+   makemusic [-f] [-v] [directory]        without -f, only what isn't there yet
+                                          -n: without plans.h, -p: prints what it is made from */
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -99,6 +100,10 @@ int main(int argc, char **argv)
          force = true;
       else if (strcmp(argv[i], "-v") == 0)
          how.verbose = 1;
+      else if (strcmp(argv[i], "-p") == 0)
+         how.verbose = 2;
+      else if (strcmp(argv[i], "-n") == 0)
+         how.no_plans = 1;
       else
          dir = argv[i];
    opl = load("cit", "opl", &opl_len);

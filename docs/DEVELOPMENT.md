@@ -136,6 +136,12 @@ them. It can't be published, so the player's own machine converts it: `src/makem
 (`THM*.XMI`, `THM*.BIN`, `CIT.OPL`), computes samples of its FM instruments, fits every piece into four channels, and writes
 `data/thm*.mus`. Those aren't MODs: the format is in `src/music/musfile.h`, with times of 1/120 s, so that no theme's rhythm gets bent.
 
+- Working out what fits took most of the time, so `src/makemusic/plans.h` has the results as numbers: how loud and slow the instruments
+  are, which drum sample stands in for which, how much to shorten, and which samples can be made in a quicker way. It has no notes and no
+  samples, and is of no use without the files. `tools/make_plans.py` writes it, and has to be run again when `convert.c` decides something
+  differently. For files it doesn't know (a checksum), everything is worked out as before; `makemusic -n` does that always, and has to give
+  the same files.
+
 - `src/music/musplay.c` plays them, the same on the Mac and the Amiga. `src/amigagame/music.c` is Paula's side, in a software interrupt of
   `timer.device`; `src/game/port/mactune.c` loads the themes and stands between it and the game.
 - Who gets a channel: speech first (0 and 1, nothing takes them), then effects, then the music on what is left.

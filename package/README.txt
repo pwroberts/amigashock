@@ -104,8 +104,8 @@ If you want to save space, you can leave out:
 
    Then double-click MakeMusic. It turns the original's Sound Blaster music
    into something the Amiga's sound chip can play, and only needs to run
-   once. It takes a few minutes on a 68060, and maybe half an
-   hour on a 50MHz 68030.
+   once. That should take a minute or two on a 68060, and about five
+   minutes on a 50MHz 68030.
    You can delete data/SOUND afterwards. The game works without this step,
    but then it has no music.
 
