@@ -29,6 +29,7 @@
      boxes           lists bodies, crates and the like, with what is in them
      games           puts all the minigames into the left panel, with their menu
      cutscene N      plays one: 0 death, 1 intro, 2 ending
+     music N         1: plays the music, which scripts don't have otherwise, and only at rate 0; 2: prints what it does; 0: off
      say TEXT
      time            prints the milliseconds per frame since the last time
      wide N          wide pixels off or on, until the end
@@ -63,6 +64,9 @@
 #include "cutscene.h"
 #include "tour.h"
 #include "alogdev.h"
+#include "musicai.h"
+#include "mactune.h"
+#include "musdev.h"
 #include "audiolog.h"
 #include "alogdev.h"
 #include "damage.h"
@@ -389,6 +393,34 @@ void script_wait(long until)
    real += platform_ticks() - start;
 }
 
+static void music(int what)
+{
+   extern bool start_setup_sound(int credits);
+   extern void start_music(void), stop_music(void);
+
+   if (what == 2) {
+      MacTunePoll();
+      printf("time of the music: piece %d, %d of %d, %d waiting, %u begun\n", mus_playing, mus_time, mus_length, mus_waiting, mus_begun);
+      if (_current_loop != SETUP_LOOP)
+         printf("theme here: %d\n", global_fullmap->cyber ? 10 : me_bits_music(MAP_GET_XY(PLAYER_BIN_X, PLAYER_BIN_Y)));
+   } else if (what == 0) {
+      if (music_on)
+         stop_music();
+   } else {
+      music_in_scripts = TRUE;
+      music_card = MacTuneInit() == 0;     /* as at the start of a game for a player */
+      if (MacTuneInit() != 0) {
+         printf("time of the music: there is none\n");      /* without the files, a tour goes on in silence */
+         return;
+      }
+      music_on = mlimbs_on = TRUE;
+      if (_current_loop == SETUP_LOOP)
+         start_setup_sound(FALSE);
+      else
+         start_music();
+   }
+}
+
 static void command(char *line)
 {
    char *arg, name[32], text[32];
@@ -506,6 +538,8 @@ static void command(char *line)
       where();
    else if (strcmp(line, "cutscene") == 0)
       play_cutscene(atoi(arg), TRUE);
+   else if (strcmp(line, "music") == 0)
+      music(atoi(arg));
    else if (strcmp(line, "say") == 0)
       printf("%s\n", arg);
    else if (strcmp(line, "time") == 0) {

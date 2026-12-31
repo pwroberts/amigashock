@@ -55,6 +55,7 @@
 #include "mfdext.h"
 #include "newmfd.h"
 #include "miscqvar.h"
+#include "musicai.h"
 #include "tour.h"
 
 static void check_fresh(void);
@@ -242,12 +243,19 @@ static void sweep_frame(void)
       finish("sweep", abs((short)(facing() - to_angle)) > 0x200 ? "didn't turn" : NULL);
 }
 
+bool tour_music_later;                     /* the menu's music plays on until the first place is there */
+#define music_later tour_music_later
+
 static void new_game(void)
 {
    extern bool clear_player_data;
    extern bool create_initial_game_func(short, ulong, void *);
    extern void new_game_options(void), gamma_dealfunc(uint gamma_qvar);
 
+   if (music_on && gShockPrefs.soBackMusic) {
+      music_later = TRUE;
+      music_on = gShockPrefs.soBackMusic = FALSE;
+   }
    clear_player_data = TRUE;
    object_data_load();
    if (PLAYER_OBJ != OBJ_NULL && objs[PLAYER_OBJ].obclass == CLASS_CRITTER)
@@ -265,6 +273,8 @@ static void new_game(void)
       SavePrefs();
    }
    change_mode_func(0, 0, (void *)GAME_LOOP);
+   if (music_later)
+      gShockPrefs.soBackMusic = TRUE;
 }
 
 /* The player as at the start of a new game, in the same place of the same world. As a saved game is loaded,
@@ -471,6 +481,10 @@ static void go(int level, int x, int y, int h)
       at.z = obj_height_from_fix((standard_pelvis.height >> 1) + fix_from_map_height(me_height_flr(tile)));
    obj_move_to(PLAYER_OBJ, &at, TRUE);
    recall_objloc = at;
+   if (music_later) {
+      music_later = FALSE;
+      start_music();
+   }
 }
 
 static void arm(const char *name)

@@ -248,7 +248,8 @@ errtype interpret_qvars(void)
    gamma_dealfunc(QUESTVAR_GET(GAMMACOR_QVAR));
 
    dclick_dealfunc(QUESTVAR_GET(DCLICK_QVAR));
-   recompute_music_level(QUESTVAR_GET(MUSIC_VOLUME_QVAR));
+   if (gShockPrefs.soBackMusic)               // else it stays off
+      recompute_music_level(QUESTVAR_GET(MUSIC_VOLUME_QVAR));
    recompute_digifx_level(QUESTVAR_GET(SFX_VOLUME_QVAR));
 #ifdef AUDIOLOGS
    recompute_audiolog_level(QUESTVAR_GET(ALOG_VOLUME_QVAR));

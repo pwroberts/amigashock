@@ -63,7 +63,7 @@ It needs the PC game's data, and copies files from it to `build/run`.
 
 ## The game
 
-The whole game is there in plain C, apart from music. It builds into `build/020/shock.exe` (68020 to
+The whole game is there in plain C. It builds into `build/020/shock.exe` (68020 to
 68040, tuned for the 68030) and `build/060/shock.exe`, and for the Mac into `build/host/shock`, which is for testing and
 has no window.
 
@@ -111,6 +111,7 @@ has no window.
 - **Joining tiles isn't worth it**: 46 to 76 strips fewer of 540 to 1,050 in a frame, about 1%, as the light differs from tile to tile.
 - **Planar panels neither**: only groups of 32 pixels that changed are converted, and all panels together cost 4 to 5 ms in a window.
 - `tools/make_speed.py` writes the scripts of SpeedTest. Its first round is full screen, the same in all versions; the others are in a window.
+  The one to publish starts from a new game (`package/public`), the private one from saved games, so only results of the same one compare.
 - **Loading ahead** (`src/game/port/preload.c`): with 8 MB free, the creatures and doors of a level come with the level; with
   14 MB also all sounds and panels, and creatures stay in memory between levels.
 - **The pointer can't leave the 3D view while a button is held**, as on the PC. The Mac source had that commented out (`input.c`).
@@ -128,7 +129,19 @@ Where things are:
 - **The Mac source leaves some names undefined that the PC version was built with.** `ELEVATOR_PACKRAT` is one: without it,
   elevators don't move. If something from the PC game does nothing, look for an `#ifdef` around it.
 
-Not there yet: music.
+### Music
+
+The game's music is in short pieces that `src/game/airupt.c` and `musicai.c` choose from by what happens, with layers of half a piece over
+them. It can't be published, so the player's own machine converts it: `src/makemusic` (MakeMusic) reads the Sound Blaster version
+(`THM*.XMI`, `THM*.BIN`, `CIT.OPL`), computes samples of its FM instruments, fits every piece into four channels, and writes
+`data/thm*.mus`. Those aren't MODs: the format is in `src/music/musfile.h`, with times of 1/120 s, so that no theme's rhythm gets bent.
+
+- `src/music/musplay.c` plays them, the same on the Mac and the Amiga. `src/amigagame/music.c` is Paula's side, in a software interrupt of
+  `timer.device`; `src/game/port/mactune.c` loads the themes and stands between it and the game.
+- Who gets a channel: speech first (0 and 1, nothing takes them), then effects, then the music on what is left.
+- The low-pass filter is off while the game runs, and as it was afterwards.
+- In scripts there is no music, as it uses random numbers and would change what happens, unless they say `music 1` and run in real time.
+  `tools/play.py --music` takes the files from `build/music`, where `build/host/makemusic build/music` makes them from the game's.
 
 ### Cutscenes
 
@@ -216,7 +229,7 @@ machines.
 - **They were made with one set of eight saved games**, which can't be published. Each has to be the same on the Mac and on the
   Amigas with any saves, but `panels`, `log` and `sound` press things at certain places, so with other saves they may test less.
   `grid` and `lever` need a save of their own (`local.cfg.example`), and are skipped without it.
-- `tools/package.py` packs a release, and with `--private` also the game's data, saved games and SpeedTest for a machine of your
+- `tools/package.py` packs a release, and with `--private` also the game's data and saved games for a machine of your
   own (`package/` has the icons' drawings and the texts). SpeedTest writes `speed.txt` and `turning.prof`; decode that with
   `tools/profile.py --file` and the program with symbols that `package.py` keeps for each version in `build/package`.
   `tools/wb.py` unpacks an archive on an emulated Workbench 3.1 and clicks the icons (`tests/wb`).

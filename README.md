@@ -31,7 +31,7 @@ A tour of all levels and groves, plus cyberspace:
 
 ## State
 
-Consider this a beta version. The whole game is there, with all levels, cyberspace, sound effects, cutscenes, spoken logs and saved games (compatible with the PC CD-ROM version), but no-one has played it through from start to end yet. **Music is not yet implemented.**
+Consider this a beta version. The whole game is there, with all levels, cyberspace, sound effects, cutscenes, spoken logs and saved games (compatible with the PC CD-ROM version), but no-one has played it through from start to end yet. The music is new, and has only been tried in an emulator so far.
 
 ## System requirements
 
@@ -82,7 +82,6 @@ On a Mac with Apple Silicon, with Xcode's command line tools:
 
 ## Future work
 
-- Music (either 4ch MOD conversions or 8-bit PCM recordings of the original MIDI)
 - OCS/ECS support for A500, A2000 etc. with 68030+ accelerators
 - Maybe RTG support for PiStorm
 - Playtest start-to-finish on real hardware (I need to buy a 68060 card first!)

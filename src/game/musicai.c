@@ -175,6 +175,9 @@ void mlimbs_do_ai()
 
 	if (music_on)
 	{
+		if (MacTunePlaying() < 0)			// a level was loaded: that only chooses the theme
+			MacTuneStartCurrentTheme();
+		MacTunePoll();
 		if (mlimbs_combat != 0)
 		{
 			if (mlimbs_combat < player_struct.game_time)
@@ -237,20 +240,27 @@ void mlimbs_do_ai()
 		// If the gReadyToQueue flag is set, that means the 6-second timer has
 		// fired.  So we call check_asynch_ai() to determine the next tune to play
 		// then queue it up.
-		// ••• Does not handle layering.  Just one music track!
 		if (gReadyToQueue)
 		{
 			if (!global_fullmap->cyber)
 				check_asynch_ai(TRUE);
 			int	pid = current_request[0].pieceID;
-			if (pid != 255)										// If there is a theme to play,
 			{
-				MacTuneQueueTune(pid);						// Queue it up.
+				MacTuneQueue(pid, global_fullmap->cyber ? 255 : current_request[1].pieceID);	// Queue it up. 255 is silence.
 				mlimbs_counter++;							// Tell mlimbs we've queued another tune.
 				gReadyToQueue = FALSE;
 			}
 		}
 		
+		if (gReadyForLayer)
+		{
+			extern uchar music_layer(int piece, int half);
+
+			if (!global_fullmap->cyber && score_playing != ELEVATOR_ZONE && current_transition != TRANS_DEATH)
+				MacTuneLayer(music_layer(MacTunePlaying(), 1));
+			gReadyForLayer = FALSE;
+		}
+
 		// If a tune has finished playing, then another has just started, so prime the
 		// timer to do the next tune calc.
 		if (gTuneDone)
@@ -605,8 +615,10 @@ errtype music_init()
 	sfx_on = sfx_card && gShockPrefs.soSoundFX;
 	audiolog_init();
 
-	music_card = gShockPrefs.soBackMusic && MacTuneInit() == 0;
-	music_on = mlimbs_on = music_card;
+	music_card = MacTuneInit() == 0;
+	if (music_card && !gShockPrefs.soBackMusic)
+		MacTuneShutdown();
+	music_on = mlimbs_on = music_card && gShockPrefs.soBackMusic;
 	if (music_on)
 		mlimbs_AI_init();
 	return(OK);

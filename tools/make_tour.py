@@ -148,7 +148,9 @@ def tour(levels=None, rate=10):
                    + "".join(f"{word} {x} {y}\n" for x, y in corners) + f"run 8\nshot {level}-move\nrun 14\n")
         out.append(scene("fight", f"Fighting: {who}", fight, weapon)
                    + f"fight 224\nshot {level}-fight\nrun 42\n")
-    if rate == 0:                               # pictures are only for comparing
+    if rate == 0:                               # with music, if its files are there: first the menu's
+        out[0] += "music 1\nrun 140\n"
+        # pictures are only for comparing
         out = [re.sub(r"^shot .*\n", "", o, flags=re.M) for o in out]
     return "".join(out) + "summary\n" + ("hold 6\n" if rate == 0 else "") + "quit\n"
 

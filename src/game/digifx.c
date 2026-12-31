@@ -32,6 +32,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "trigger.h"
 #ifdef AUDIOLOGS
 #include "audiolog.h"
+#include "sfxlist.h"
 #endif
 
 
@@ -319,6 +320,8 @@ int play_digi_fx_master(int sfx_code, int num_loops, ObjID id, ushort x, ushort 
    // s_dprm is the static data set for the parameters
    s_dprm.loops=num_loops;
    s_dprm.pri=priorities[sfx_code];
+   if (real_code == SFX_SHODAN_STRONG)
+      s_dprm.pri = 255;                /* nothing takes a channel from SHODAN's voice */
    s_dprm.pan  = secret_global_pan;
 #ifdef AUDIOLOGS
    if (sfx_code != real_code)

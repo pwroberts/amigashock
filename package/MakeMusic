@@ -1,0 +1,14 @@
+FailAt 100
+If NOT EXISTS timing/makemusic
+  Echo "MakeMusic has to be started from its own drawer."
+  Quit 10
+EndIf
+Echo "This turns the music of your copy of System Shock into what the Amiga's sound chip can"
+Echo "play. It is needed only once. On a 68030 it takes a while."
+Echo ""
+timing/makemusic data
+If WARN
+  Echo "Not all of the music could be made: README.txt says which files are needed."
+Else
+  Echo "Done. The game now has music. You can close this window."
+EndIf

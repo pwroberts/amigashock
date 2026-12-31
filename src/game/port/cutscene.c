@@ -11,6 +11,7 @@
 
 #include "cutscene.h"
 #include "alogdev.h"
+#include "mactune.h"
 #include "audiolog.h"
 #include "faketime.h"
 #include "gamescr.h"
@@ -437,6 +438,7 @@ void cutscene_start(void)
 
    secret_pending_hack = 0;             /* what comes next is known already */
    stop_digi_fx();
+   MacTuneKillCurrentTheme();
    _current_3d_flag = ANIM_UPDATE;
    _current_fr_context = NULL;
    _current_view = &cutscene_region;

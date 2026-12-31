@@ -22,6 +22,7 @@ from libs_test import png
 from paths import DATA, LOGS_FROM as CD, ROOT
 
 
+MUSIC = ROOT / "build/music"               # made by build/host/makemusic; the script needs "music 1"
 LOGS = ["CITALOG.RES", "CITBARK.RES"]
 MOVIES = ["LOWINTR.RES", "LOWDETH.RES", "LOWEND.RES"]
 
@@ -60,6 +61,8 @@ def play(where, a):
                 (data / p.name.lower()).symlink_to(p)
         for n, p in saves.items():
             (out / n).write_bytes(p.read_bytes())
+        for p in MUSIC.glob("*.mus") if getattr(a, "music", False) else []:
+            (out / p.name).symlink_to(p)
         (out / "script.txt").write_bytes(script.read_bytes())
         (out / "shock.cfg").write_text(prefs)
         env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
@@ -82,6 +85,8 @@ def play(where, a):
         files = {f"data/{p.name.lower()}": p for p in data_files()}
         files.update({f"data/{n.lower()}": CD / n for n in extras})
         files.update(saves)
+        if getattr(a, "music", False):
+            files.update({f"data/{p.name}": p for p in MUSIC.glob("*.mus")})
         files.update({"script.txt": script, "shock.cfg": cfg.name})
         binary = ROOT / f"build/{'060' if where == '68060' else '020'}/shock.exe"
         extra = ["uae_cpu_speed=" + a.speed] if a.speed else []
@@ -101,6 +106,7 @@ def main():
     p.add_argument("--saves", default=DATA, help="the directory with the saved games")
     p.add_argument("--logs", action="store_true", help="with the spoken logs")
     p.add_argument("--movies", action="store_true", help="with the cutscenes")
+    p.add_argument("--music", action="store_true", help="with the music's files")
     p.add_argument("--png", action="store_true", help="turn the pictures into .png files")
     p.add_argument("--timeout", type=float, default=300)
     p.add_argument("script")

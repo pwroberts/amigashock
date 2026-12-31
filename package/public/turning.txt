@@ -1,0 +1,24 @@
+# Written by tools/make_speed.py. Where the time goes while turning.
+textures 128
+title Test 31 of 31| |Window|Where the time goes| |Level 1, elevator lobby
+new
+safe 1
+run 2
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+down right
+run 5
+profile start
+time
+run 60
+time
+profile turning
+check 1
+run 4
+check 0
+quit

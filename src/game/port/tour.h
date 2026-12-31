@@ -15,6 +15,7 @@ bool tour_busy(void);
 void script_fail(const char *what, const char *which);
 int  script_fails(void);
 void script_key(const char *name, bool down);
+extern bool tour_music_later;
 bool script_real_time(void);
 void script_wait(long until);
 /* Shows a text at once, on a black screen or in the picture as it is, until the next frame. A | starts a new line. */

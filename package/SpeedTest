@@ -7,6 +7,11 @@ If EXISTS speed.txt
     Rename >NIL: turning.prof turning-old.prof
   EndIf
 EndIf
+If EXISTS shock.cfg
+  If NOT EXISTS timing/shock-before.cfg
+    Copy >NIL: shock.cfg timing/shock-before.cfg
+  EndIf
+EndIf
 Version >speed.txt full
 Version >>speed.txt SystemShock FILE
 Echo >>speed.txt "Memory:"
@@ -14,5 +19,9 @@ Avail >>speed.txt
 timing/bench >>speed.txt
 SystemShock >>speed.txt -script timing/speed.txt
 SystemShock >>speed.txt -script timing/turning.txt
+If EXISTS timing/shock-before.cfg
+  Copy >NIL: timing/shock-before.cfg shock.cfg
+  Delete >NIL: timing/shock-before.cfg
+EndIf
 Echo >>speed.txt "END"
 Echo "Done. The results are in speed.txt and turning.prof. You can close this window now."

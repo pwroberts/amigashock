@@ -8,6 +8,8 @@
 #include "sndclock.h"
 #include "script.h"
 #include "display.h"
+#include "musdev.h"
+#include "paula.h"
 
 #undef min
 #undef max
@@ -22,6 +24,7 @@
 #define HW 4                     /* Paula's channels: 0 and 3 are left, 1 and 2 are right */
 #define NOBODY (-1)
 #define THE_LOG (-2)
+#define AT_WORK (-3)             /* a sample is about to start there */
 #define LOG_BUFFER 32768L        /* 1.5 seconds */
 #define PAL_CLOCK 3546895L
 
@@ -30,7 +33,7 @@ static struct IOAudio *control;  /* the one that opened the device */
 static bool opened;
 static struct channel {
    struct IOAudio io;
-   int owner;
+   volatile int owner;
    UBYTE *data;
    ULONG size;
 } hw[HW];
@@ -63,6 +66,14 @@ static void start(struct IOAudio *io, int channel, UBYTE *data, ULONG len, int r
    io->ioa_Volume = (vol + 1) >> 1;
    io->ioa_Cycles = loops;
    BeginIO((struct IORequest *)io);
+}
+
+/* Whether the music may use a channel now. Its interrupt asks this. */
+int paula_free(int channel)
+{
+   int owner = hw[channel].owner;
+
+   return !opened || owner == NOBODY || (owner >= 0 && CheckIO((struct IORequest *)&hw[channel].io) != NULL);
 }
 
 static void finish(struct IOAudio *io)
@@ -172,6 +183,8 @@ bool sounddev_play(int sample, const uchar *pcm, int len, int rate, int loops, i
          break;
       /* the up to 3 bytes too many aren't played */
       to_signed(c->data, pcm, len);
+      c->owner = AT_WORK;
+      music_leave(1 << order[i]);
       start(&c->io, order[i], c->data, len & ~1L, rate, loops, vol);
       c->owner = sample;
       return TRUE;
@@ -250,6 +263,7 @@ bool alogdev_stream(long (*read)(uchar *buf, long size), int rate, int volume, l
       release(i);                /* a sample there ends early */
       hw[i].owner = THE_LOG;
    }
+   music_leave(3);
    log_on = TRUE;
    if (log_buffers[0].data == NULL || log_buffers[1].data == NULL) {
       alogdev_stop();

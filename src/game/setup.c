@@ -73,6 +73,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 extern char save_game_name[];
 extern bool really_quit_key_func(short keycode, ulong context, void* data);
 extern errtype object_data_load(void);
+#include "mactune.h"
+#include "tour.h"
 extern void start_music(void);
 extern bool create_initial_game_func(short undefined1, ulong undefined2, void *undefined3);
 extern void musicai_shutdown(void);
@@ -241,9 +243,13 @@ bool setup_sound_on=FALSE;
 
 // -------------------------------------------------------------
 // start_setup_sound()
-bool start_setup_sound(int)
+bool start_setup_sound(int credits)
 {
-   return FALSE;
+   if (!music_on)
+      return FALSE;
+   MacTunePlayAlone(credits ? MUSIC_CREDITS : MUSIC_MENU);
+   setup_sound_on = TRUE;
+   return TRUE;
 }
 
 // end_setup_sound()
@@ -254,6 +260,8 @@ void end_setup_sound(void)
    if (!setup_sound_on)
       return;
    setup_sound_on = FALSE;
+   if (!tour_music_later)
+      MacTuneKillCurrentTheme();
 }
 
 // --------------------------------------------------------------------
@@ -525,6 +533,7 @@ errtype journey_credits_func(bool draw_stuff)
    if (draw_stuff)
    {
 	   end_setup_sound();
+	   start_setup_sound(TRUE);
    }
    return(OK);
 }
@@ -1046,7 +1055,6 @@ void setup_start()
 
    if (!start_first_time)
    {
-//      start_setup_sound();
       closedown_game(TRUE);
    }
    start_first_time = FALSE;

@@ -174,11 +174,60 @@ void grind_credits_music_ai(void)
 }
 
 
+// Which score the game would like to have now.
+static int wanted_score(void)
+{
+   // We need a hack for inner bridge.  Inner bridge?  But I just met her!
+   if ((mlimbs_combat) && ((actual_score == PERIL_SCORE) || (actual_score == COMBAT_SCORE)) && (peril_bars > 2))
+      return COMBAT_SCORE;
+   return (mlimbs_peril > PERIL_THRESHOLD) || mlimbs_combat ? PERIL_SCORE : WALKING_SCORE;
+}
+
+// What goes over a half (0 or 1) of a piece, or 255. The PC played all of these at once; here there are channels for one,
+// so it is the one that says most.
+uchar music_layer(int piece, int half)
+{
+   int key, trans = -1, want = wanted_score();
+
+   if (piece < 0 || piece >= NUM_LAYERABLE_SUPERCHUNKS)
+      return 255;
+   key = key_table[piece][half] - 1;
+   if (key < 0 || key >= MAX_KEYS)
+      return 255;
+#define TRY(row) if (layering_table[row][key] != 255) return layering_table[row][key]
+   if (in_deconst)
+      TRY(DECONSTRUCT_LAYER);
+   // The next piece will be of another score: this leads there.
+   if (half == 1 && want != actual_score)
+   {
+      if (want == WALKING_SCORE)
+         trans = actual_score == PERIL_SCORE ? TRANS_PERIL_TO_WALK : TRANS_COMB_TO_WALK;
+      else if (want == PERIL_SCORE)
+         trans = actual_score == WALKING_SCORE ? TRANS_WALK_TO_PERIL : TRANS_COMB_TO_PERIL;
+      else
+         trans = actual_score == WALKING_SCORE ? TRANS_WALK_TO_COMB : TRANS_PERIL_TO_COMB;
+      if (TRANSITION_LAYER_BASE + trans < NUM_LAYERS)
+         TRY(TRANSITION_LAYER_BASE + trans);
+   }
+   if (layer_danger)
+      TRY(DANGER_LAYER_BASE + layer_danger);
+   if (layer_success)
+      TRY(SUCCESS_LAYER_BASE + layer_success);
+   if (mlimbs_machine != 0)
+      TRY(mlimbs_machine);
+   if (actual_score != COMBAT_SCORE && mlimbs_monster != NO_MONSTER)
+      TRY(mlimbs_monster);
+#undef TRY
+   // The sounds of the groves are as long as a piece.
+   if (score_playing == PARK_ZONE && half == 0 && rand() % 100 < park_random)
+      return PARK_LAYER_BASE + rand() % NUM_PARK_SOUNDS;
+   return 255;
+}
+
 #define MAIN_THEME_WEIGHT 0
 void grind_music_ai(void)
 {
    int i, open_track, r;
-   int current_key;
    short play_me = -1, seq;
 
    if (mlimbs_counter == 4)		//KLC - was 16
@@ -246,24 +295,14 @@ void grind_music_ai(void)
    // Change  major score if required
    if (!mai_semaphor)
    {
-      // We need a hack for inner bridge.  Inner bridge?  But I just met her!
-      if ((mlimbs_combat) && ((actual_score == PERIL_SCORE) || (actual_score == COMBAT_SCORE)) && (peril_bars > 2))
-      {
-         current_score = COMBAT_SCORE;
-      }
-      else if ((mlimbs_peril > PERIL_THRESHOLD) || mlimbs_combat)
-      {
-         current_score = PERIL_SCORE;
-      }
-      else
-         current_score = WALKING_SCORE;
+      current_score = wanted_score();
    }
    switch (actual_score)
    {
       case COMBAT_SCORE:
          break;
       case PERIL_SCORE:
-         peril_bars++;
+         peril_bars += 4;      // it counts bars: a piece has four
          break;
       default:
          peril_bars = 0;
@@ -424,90 +463,10 @@ void grind_music_ai(void)
          // Don't layer over fullmode transitions
          if (current_mode == NORMAL_MODE)
          {
-            current_key = key_table[play_me][mlimbs_counter / 2] - 1;		// was (mlimbs_counter % 4) / 2
-
-            // Most layering is mutually exclusive with deconstructing
-            if (in_deconst && (layering_table[DECONSTRUCT_LAYER][current_key] != 0xFF))
-            {
-               make_request(open_track++,layering_table[DECONSTRUCT_LAYER][current_key]);
-//               if (layering_table[DECONSTRUCT_LAYER][current_key] == 0xFF)
-//                  Warning(("playing decon layer, %d!\n",layering_table[DECONSTRUCT_LAYER][current_key]));
-            }
-            else
-            {
-               // Do layering
-               // Monsters...
-               if (actual_score != COMBAT_SCORE)
-               {
-                  if ((play_me < NUM_LAYERABLE_SUPERCHUNKS) && (mlimbs_monster != NO_MONSTER) &&
-                     (layering_table[mlimbs_monster][current_key] != 0xFF))
-                  {
-                     make_request(open_track++,layering_table[mlimbs_monster][current_key]);
-                  }
-               }
-
-               // Object-based "machine" layers
-//               if (mlimbs_machine != 0)
-//                  Warning(("mlimbs_machine = %d  table = %d!\n",mlimbs_machine,layering_table[mlimbs_machine][current_key]));
-               if ((mlimbs_machine != 0) && (layering_table[mlimbs_machine][current_key] != 255))
-               {
-            		//KLC - no layering, force to track 0.
-                  make_request(0,layering_table[mlimbs_machine][current_key]);
-               }
-	
-               // Transitions...
-               if (transition_count > 0)
-               {
-                  if (layering_table[TRANSITION_LAYER_BASE + current_transition][current_key] != 255)
-                  {
-//KLC                     if ((((mlimbs_counter % 4) == 0) && (transition_count == 2)) ||
-//KLC                        (((mlimbs_counter % 4) == 1) && (transition_count == 1)))
-                     {
-                        if (current_score == actual_score)
-                        {
-                           transition_count = 0;
-                        }
-                        else
-                        {
-                           make_request(open_track++,layering_table[TRANSITION_LAYER_BASE + current_transition][current_key]);
-                           transition_count--;
-                           if (transition_count == 0)
-                           {
-                              last_score = actual_score = current_score;
-                              mlimbs_counter = 3;		//KLC was 15
-                              mlimbs_boredom = 0;
-                           }
-                        }
-                     }
-                  }
-               }
-
-               // Feedback (Danger & Success)
-               if (layer_danger && (layering_table[DANGER_LAYER_BASE + layer_danger][current_key] != 255))
-               {
-                  make_request(open_track++,layering_table[DANGER_LAYER_BASE + layer_danger][current_key]);
-               }
-               if (layer_success && (layering_table[SUCCESS_LAYER_BASE + layer_success][current_key] != 255))
-               {
-                  make_request(open_track++,layering_table[SUCCESS_LAYER_BASE + layer_success][current_key]);
-               }
-            }
-
-            // Some layers always play, independant of deconstruct
-
-            // Current park sounds occur in peril, combat, and walking.  Should this be just walking?
-            if (park_playing)
-            {
-               make_request(open_track++, park_playing);
-               park_playing = 0;
-            }
-            else if ((score_playing == PARK_ZONE) && (rand()%100 < park_random))
-//KLC                  && ((mlimbs_counter % 4)  == 0))
-            {
-               r = rand()%NUM_PARK_SOUNDS;
-               park_playing = r + PARK_LAYER_BASE;
-               make_request(open_track++,park_playing);
-            }
+            // Two bars, over the first half of the piece. For the second half, mlimbs_do_ai asks again.
+            r = music_layer(play_me, 0);
+            if (r != 255)
+               make_request(open_track++, r);
          }
       }
    }

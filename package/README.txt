@@ -36,7 +36,8 @@ STATE
 Consider this a beta version. The whole game is there, with all levels,
 cyberspace, sound effects, cutscenes, spoken logs and saved games
 (compatible with the PC CD-ROM version), but no-one has played it through
-from start to end yet. Music is not yet implemented.
+from start to end yet. The music is new, and has only been tried in an
+emulator so far.
 
 SYSTEM REQUIREMENTS
 
@@ -94,6 +95,20 @@ If you want to save space, you can leave out:
   Keep FRNSTRNG.RES and GERSTRNG.RES: French and German need them.
 - CITALOG.RES and CITBARK.RES (62 MB): English speech
 
+3. For music, copy the original's SOUND directory into the same drawer, so
+   that there is a drawer SystemShock/data/SOUND:
+
+   PC CD-ROM: HD\SOUND
+   Enhanced Edition: res\pc\hd\sound
+   System Shock: Classic: SSHOCK\SOUND
+
+   Then double-click MakeMusic. It turns the original's Sound Blaster music
+   into something the Amiga's sound chip can play, and only needs to run
+   once. It takes a few minutes on a 68060, and maybe half an
+   hour on a 50MHz 68030.
+   You can delete data/SOUND afterwards. The game works without this step,
+   but then it has no music.
+
 If the game stops with "Could not open string resource", the data files
 aren't in SystemShock/data.
 The PC CD and both Steam versions have been tested. The original floppy
@@ -127,6 +142,21 @@ There's a frame rate counter at the top left. To hide it, turn off
 With at least 14 MB of fast RAM free, the game preloads sounds and
 critter sprites at the start of a level, reducing hitches for disk access
 during play. That makes starting/loading take a little longer.
+
+SpeedTest measures how fast the game runs on your Amiga: it starts a new
+game and turns around in several places by itself, with different graphics
+settings. Use SpeedTest060 if you have a 68060. It takes some minutes, and
+your saved games and settings aren't touched. The results are in speed.txt
+(speed060.txt) and turning.prof - I'd love to see them, especially from a
+68040 or 68060!
+
+MUSIC
+
+The music follows what happens in the game, like the original's. It plays
+on all four of the Amiga's sound channels, and gives them up for sound
+effects and speech when needed. Ctrl-M turns it off and on, and its volume
+is in Options (Esc) -> Audio. The game turns the Amiga's low-pass filter
+off while it runs.
 
 SCREEN MODES
 

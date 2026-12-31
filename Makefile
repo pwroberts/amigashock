@@ -18,7 +18,7 @@ SMOKE := main.c.o body.cpp.o fix.s.o
 
 # The libraries: everything in src except the physics (EDMS), which is C++, the game
 # itself and what only exists on the Amiga.
-NOLIB   := -not -path 'src/fixpp*' -not -path 'src/edms*' -not -path 'src/game*' -not -path 'src/amiga*' -not -path 'src/host*'
+NOLIB   := -not -path 'src/fixpp*' -not -path 'src/edms*' -not -path 'src/game*' -not -path 'src/amiga*' -not -path 'src/host*' -not -path 'src/makemusic*'
 LIBSRC  := $(shell find src -name '*.c' $(NOLIB) | sort)
 LIBINC  := $(addprefix -I,$(shell find src -type d $(NOLIB) | sort))
 LIBHDR  := $(shell find src tests/libs -name '*.h' -not -path 'src/game*')
@@ -26,7 +26,7 @@ TESTSRC := $(wildcard tests/libs/*.c)
 # The game.
 GAMESRC := $(filter-out src/gamelib/ui/realfont.c,$(wildcard src/game/*.c src/game/port/*.c src/gamelib/*/*.c))
 GAMEHDR := $(shell find src/game src/gamelib src/edms src/fixpp -name '*.h')
-USEGAME := $(GAMESRC) src/amigagame/platform.c src/amigagame/sound.c src/host/platform.c
+USEGAME := $(GAMESRC) src/amigagame/platform.c src/amigagame/sound.c src/amigagame/music.c src/host/platform.c
 # Its physics, in C++.
 PHYSRC  := $(shell find src/edms -name '*.cpp' | sort)
 PHYFLAGS := -std=gnu++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics
@@ -44,7 +44,7 @@ GAMES := build/020/typer.exe build/060/typer.exe build/020/shock.exe build/060/s
 PROGRAMS := build/020/smoke.exe build/060/smoke.exe build/020/libtest.exe build/060/libtest.exe \
             $(GAMES)
 
-all: $(PROGRAMS) build/bench/bench020.exe build/host/libtest check060
+all: $(PROGRAMS) build/bench/bench020.exe build/bench/makemusic.exe build/host/makemusic build/host/libtest check060
 
 define RULES
 build/$(1)/smoke/%.c.o: tests/smoke/%.c Makefile
@@ -74,7 +74,7 @@ build/$(1)/libcore.a: $(LIBSRC:%.c=build/$(1)/libs/%.o)
 build/$(1)/libs/%.cpp.o: %.cpp $(GAMEHDR) $(LIBHDR) Makefile
 	@mkdir -p $$(@D)
 	$(CXX) $(CPU_$(1)) -mcrt=nix20 -O2 -g -w $$(PHYFLAGS) $$(filter-out -std=gnu99,$(LIBFLAGS)) -Isrc/edms -Isrc/edms/models -Isrc/fixpp $(ASM) -c -o $$@ $$<
-build/$(1)/shock.exe: $(GAMESRC:%.c=build/$(1)/libs/%.o) $(PHYSRC:%=build/$(1)/libs/%.o) build/$(1)/libs/src/amigagame/platform.o build/$(1)/libs/src/amigagame/sound.o $(AMIGASRC:%.c=build/$(1)/libs/%.o) build/$(1)/libcore.a
+build/$(1)/shock.exe: $(GAMESRC:%.c=build/$(1)/libs/%.o) $(PHYSRC:%=build/$(1)/libs/%.o) build/$(1)/libs/src/amigagame/platform.o build/$(1)/libs/src/amigagame/sound.o build/$(1)/libs/src/amigagame/music.o $(AMIGASRC:%.c=build/$(1)/libs/%.o) build/$(1)/libcore.a
 	$(CXX) $(CPU_$(1)) $(CFLAGS) -Wl,-Map,$$@.map -o $$@ $$^
 build/$(1)/typer.exe: tests/typer/main.c Makefile
 	$(CC) $(CPU_$(1)) $(CFLAGS) -std=gnu99 -mcrt=nix20 -o $$@ $$<
@@ -83,6 +83,14 @@ build/$(1)/libtest.exe: $(TESTSRC:%.c=build/$(1)/libs/%.o) build/$(1)/libcore.a
 endef
 $(eval $(call RULES,020))
 $(eval $(call RULES,060))
+
+# Converts the game's music on the player's machine: one program for all processors.
+build/bench/makemusic.exe: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/fm.h src/music/musfile.h Makefile
+	@mkdir -p $(@D)
+	$(CC) -m68020-60 -mcrt=nix20 -O2 -std=gnu99 -Isrc/music -o $@ $(filter %.c,$^) -lm
+build/host/makemusic: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/fm.h src/music/musfile.h Makefile
+	@mkdir -p $(@D)
+	$(HOSTCC) -O2 -Wall -Isrc/music -o $@ $(filter %.c,$^)
 
 # The speed test's: one program for all processors.
 build/bench/bench020.exe: tests/bench/main.c tests/bench/c2p_old.c tests/bench/c2p_old.h src/amiga/c2p.c src/amiga/c2p.h build/bench/kalms_c3b1.o Makefile

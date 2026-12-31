@@ -12,6 +12,7 @@
 #include "platform.h"
 #include "memdev.h"
 #include "sounddev.h"
+#include "musdev.h"
 #include "alogdev.h"
 #include "alogfile.h"
 #include "sndclock.h"
@@ -130,6 +131,28 @@ long platform_ticks(void)
 
    clock_gettime(CLOCK_MONOTONIC, &t);
    return (long)((t.tv_sec % 1000000) * 280 + t.tv_nsec / (1000000000 / 280));
+}
+
+/* The music is only as long as it would be. */
+static long music_from;
+static unsigned music_channels(void) { return 15; }
+static void music_note(int channel, const struct mus_sample *s, int period, int volume) {}
+static void music_change(int channel, int period, int volume) {}
+static void music_stop(int channel) {}
+const struct mus_machine musdev_hw = {music_channels, music_note, music_change, music_stop};
+bool musdev_open(void) { return TRUE; }
+void musdev_close(void) {}
+signed char *musdev_alloc(long size, long keep) { return malloc(size); }
+void musdev_free(signed char *p, long size) { free(p); }
+void musdev_lock(void) {}
+void musdev_unlock(void) {}
+void musdev_poll(void)
+{
+   long now = platform_ticks() * 3 / 7;          /* 120ths */
+
+   if (music_from != 0 && now > music_from)
+      mus_tick(min(now - music_from, 120));
+   music_from = now;
 }
 
 /* Nothing to hear, but the game sees sounds that take as long as they would. */

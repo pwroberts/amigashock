@@ -1,0 +1,496 @@
+# Written by tools/make_speed.py. Turns around in several places, in several ways. Each has its name on
+# the screen while it loads.
+textures 128
+wide 0
+plain 0
+far 0
+say -- full screen: normal
+title Test 1 of 31| |Full screen|Normal| |Level 1, a corridor
+new
+safe 1
+run 2
+go 1 17 18 14
+run 1
+down ctrl
+press f
+up ctrl
+detail 3
+run 5
+say Level 1, a corridor
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 2 of 31| |Full screen|Normal| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press f
+up ctrl
+detail 3
+run 5
+say Level 1, further north
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 3 of 31| |Full screen|Normal| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press f
+up ctrl
+detail 3
+run 5
+say Level 1, elevator lobby
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 4 of 31| |Full screen|Normal| |Level 2
+go 2 12 31 51
+run 1
+down ctrl
+press f
+up ctrl
+detail 3
+run 5
+say Level 2
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 5 of 31| |Full screen|Normal| |Level 4
+go 4 16 47 123
+run 1
+down ctrl
+press f
+up ctrl
+detail 3
+run 5
+say Level 4
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+say -- window: normal
+title Test 6 of 31| |Window|Normal| |Level 1, a corridor
+go 1 17 18 14
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, a corridor
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 7 of 31| |Window|Normal| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, further north
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 8 of 31| |Window|Normal| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, elevator lobby
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 9 of 31| |Window|Normal| |Level 2
+go 2 12 31 51
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 2
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 10 of 31| |Window|Normal| |Level 4
+go 4 16 47 123
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 4
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+say -- window: standing still
+title Test 11 of 31| |Window|Standing still| |Level 1, a corridor
+go 1 17 18 14
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, a corridor
+run 5
+time
+run 20
+time
+title Test 12 of 31| |Window|Standing still| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, further north
+run 5
+time
+run 20
+time
+title Test 13 of 31| |Window|Standing still| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, elevator lobby
+run 5
+time
+run 20
+time
+title Test 14 of 31| |Window|Standing still| |Level 2
+go 2 12 31 51
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 2
+run 5
+time
+run 20
+time
+title Test 15 of 31| |Window|Standing still| |Level 4
+go 4 16 47 123
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 4
+run 5
+time
+run 20
+time
+say -- window: wide pixels
+wide 1
+title Test 16 of 31| |Window|Wide pixels| |Level 1, a corridor
+go 1 17 18 14
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, a corridor
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 17 of 31| |Window|Wide pixels| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, further north
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 18 of 31| |Window|Wide pixels| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, elevator lobby
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+say -- window: wide pixels, least detail
+title Test 19 of 31| |Window|Wide pixels, least detail|(floors and ceilings warp)| |Level 1, a corridor
+go 1 17 18 14
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+detail 0
+run 5
+say Level 1, a corridor
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 20 of 31| |Window|Wide pixels, least detail|(floors and ceilings warp)| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+detail 0
+run 5
+say Level 1, further north
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 21 of 31| |Window|Wide pixels, least detail|(floors and ceilings warp)| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+detail 0
+run 5
+say Level 1, elevator lobby
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+say -- window: plain walls from 6 tiles
+wide 0
+plain 6
+title Test 22 of 31| |Window|Plain walls from 6 tiles| |Level 1, a corridor
+go 1 17 18 14
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, a corridor
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 23 of 31| |Window|Plain walls from 6 tiles| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, further north
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 24 of 31| |Window|Plain walls from 6 tiles| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, elevator lobby
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+say -- window: draw distance 6 tiles
+plain 0
+far 6
+title Test 25 of 31| |Window|Draw distance 6 tiles| |Level 1, a corridor
+go 1 17 18 14
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, a corridor
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 26 of 31| |Window|Draw distance 6 tiles| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, further north
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 27 of 31| |Window|Draw distance 6 tiles| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, elevator lobby
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+say -- window: plain walls from 4 tiles, draw distance 6 tiles
+plain 4
+far 6
+title Test 28 of 31| |Window|Plain walls from 4 tiles,|draw distance 6 tiles| |Level 1, a corridor
+go 1 17 18 14
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, a corridor
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 29 of 31| |Window|Plain walls from 4 tiles,|draw distance 6 tiles| |Level 1, further north
+go 1 19 31 67
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, further north
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+title Test 30 of 31| |Window|Plain walls from 4 tiles,|draw distance 6 tiles| |Level 1, elevator lobby
+go 1 15 35 254
+run 1
+down ctrl
+press d
+up ctrl
+detail 3
+run 5
+say Level 1, elevator lobby
+down right
+run 5
+time
+run 20
+time
+up right
+run 2
+wide 0
+plain 0
+far 0
+quit

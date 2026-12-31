@@ -80,10 +80,7 @@ void start_music(void)
 		MacTuneStartCurrentTheme();
 	}
 	else
-	{
-		gShockPrefs.soBackMusic = FALSE;
-		SavePrefs();
-	}
+		music_on = FALSE;      // the choice stays: the files may be there next time
 //•••   }
 }
 
@@ -104,17 +101,18 @@ bool toggle_music_func(short, ulong, void*)
 	{
 		message_info("Music off.");
 		stop_music();
+		gShockPrefs.soBackMusic = FALSE;
 	}
 	else
 	{
 		start_music();
+		gShockPrefs.soBackMusic = TRUE;
 		if (mlimbs_status == 1)
 			message_info("Music on.");
 		else
-			message_info("Not enough memory to start music.");
+			message_info("No music: run MakeMusic first.");
 	}
 	
-	gShockPrefs.soBackMusic = music_on;
 	SavePrefs();
 	
 	return (FALSE);

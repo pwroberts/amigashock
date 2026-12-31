@@ -36,7 +36,8 @@ BIN = ROOT / "toolchain/m68k-amigaos-gcc-16.2/bin"
 VERSION, DATE = re.search(r"SystemShock (\S+) \((\S+)\)", (ROOT / "src/amiga/startup.c").read_text()).groups()
 PUBLIC = ["SystemShock.info"] + ["SystemShock/" + n for n in [
     "SystemShock", "SystemShock.info", "SystemShock060", "SystemShock060.info", "README.txt", "README.txt.info",
-    "COPYING.txt", "SOURCE.txt", "data/COPY-DATA-HERE.txt"]]
+    "COPYING.txt", "SOURCE.txt", "data/COPY-DATA-HERE.txt", "MakeMusic", "MakeMusic.info", "SpeedTest", "SpeedTest.info",
+    "SpeedTest060", "SpeedTest060.info", "timing/makemusic", "timing/bench", "timing/speed.txt", "timing/turning.txt"]]
 DISK, DRAWER, TOOL, PROJECT = 1, 2, 3, 4
 NOWHERE = 0x80000000
 # A script's window isn't the active one: typing there holds back what the script writes, and so the script, until Return.
@@ -128,7 +129,8 @@ def program(build, name):
 
 
 def start():
-    subprocess.run(["make", "-s", "-j6", "build/020/shock.exe", "build/060/shock.exe", "build/bench/bench020.exe"],
+    subprocess.run(["make", "-s", "-j6", "build/020/shock.exe", "build/060/shock.exe", "build/bench/bench020.exe",
+                    "build/bench/makemusic.exe"],
                    cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     shutil.rmtree(STAGE, ignore_errors=True)
     game = STAGE / "SystemShock"
@@ -138,6 +140,19 @@ def start():
     (game / "README.txt").write_text((SRC / "README.txt").read_text().replace("{version}", VERSION))
     icon(STAGE / "SystemShock.info", DRAWER, SRC / "icon.svg", (NOWHERE, NOWHERE), window=(60, 40, 360, 110))
     icon(game / "README.txt.info", PROJECT, SRC / "doc.svg", (130, 12), tool="SYS:Utilities/MultiView", stack=8192)
+    (game / "timing").mkdir()
+    for n in ["bench020", "makemusic"]:
+        shutil.copy(ROOT / f"build/bench/{n}.exe", game / "timing" / n.replace("020", ""))
+        subprocess.run([BIN / "m68k-amigaos-strip", game / "timing" / n.replace("020", "")], check=True)
+    speed = (SRC / "SpeedTest").read_text()
+    (game / "SpeedTest").write_text(speed)
+    (game / "SpeedTest060").write_text(speed.replace("SystemShock ", "SystemShock060 ").replace("speed.txt", "speed060.txt")
+                                       .replace("timing/speed060.txt", "timing/speed.txt").replace("speed-old", "speed060-old"))
+    shutil.copyfile(SRC / "MakeMusic", game / "MakeMusic")
+    for n, drawing, at in [("MakeMusic", "music.svg", (330, 12)), ("SpeedTest", "speed.svg", (30, 60)),
+                           ("SpeedTest060", "speed.svg", (230, 60))]:
+        icon(game / f"{n}.info", PROJECT, SRC / drawing, at, tool="C:IconX",
+             tooltypes=["WINDOW=" + CONSOLE + n + QUIET], stack=32768 if n == "MakeMusic" else 16384)
     return game
 
 
@@ -148,7 +163,10 @@ def public(draft):
     game = start()
     shutil.copyfile(ROOT / "COPYING.txt", game / "COPYING.txt")
     shutil.copyfile(SRC / "COPY-DATA-HERE.txt", game / "data/COPY-DATA-HERE.txt")
-    sums = "".join(f"  {hashlib.sha256((game / n).read_bytes()).hexdigest()}  {n}\n" for n in ["SystemShock", "SystemShock060"])
+    for n in ["speed.txt", "turning.txt"]:              # not those of package/, which start from saved games
+        shutil.copyfile(SRC / "public" / n, game / "timing" / n)
+    sums = "".join(f"  {hashlib.sha256((game / n).read_bytes()).hexdigest()}  {n}\n" 
+                   for n in ["SystemShock", "SystemShock060", "timing/makemusic", "timing/bench"])
     (game / "SOURCE.txt").write_text((SRC / "SOURCE.txt").read_text().format(
         version=VERSION, date=DATE, repo=REPO, sums=sums,
         commit=git("rev-parse", "HEAD") + (" WITH CHANGES THAT AREN'T COMMITTED" if changes else "")))
@@ -163,26 +181,21 @@ def public(draft):
 
 def private():
     game = start()
-    (game / "timing").mkdir()
     for p in data_files():
         shutil.copyfile(p, game / "data" / p.name.lower())
     for p in sorted(DATA.glob("SAVGAM0?.DAT")):
         shutil.copyfile(p, game / p.name.lower())
     for n in ["00", "02", "03", "04", "06"]:
         shutil.copyfile(DATA / f"SAVGAM{n}.DAT", game / f"timing/savgam{n}.dat")
-    shutil.copy(ROOT / "build/bench/bench020.exe", game / "timing/bench")
     for n in ["speed.txt", "turning.txt"]:
         shutil.copyfile(SRC / n, game / "timing" / n)
-    for n in ["SpeedTest", "C2PTest"]:
-        shutil.copyfile(SRC / n, game / n)
-    icon(game / "SpeedTest.info", PROJECT, SRC / "speed.svg", (30, 60), tool="C:IconX",
-         tooltypes=["WINDOW=" + CONSOLE + "SpeedTest" + QUIET], stack=16384)
+    shutil.copyfile(SRC / "C2PTest", game / "C2PTest")
     icon(game / "C2PTest.info", PROJECT, SRC / "speed.svg", (130, 60), tool="C:IconX",
          tooltypes=["WINDOW=" + CONSOLE + "C2PTest" + QUIET], stack=16384)
     pack("PRIVATE-SystemShock.lha", ["SystemShock", "SystemShock.info"])
     # Only what changes between versions, so that no saved games are overwritten.
-    pack("PRIVATE-Update.lha", [f"SystemShock/{n}" for n in ["SystemShock", "SystemShock060", "README.txt", "SpeedTest", "C2PTest",
-                                                              "timing/bench", "timing/speed.txt", "timing/turning.txt"]])
+    pack("PRIVATE-Update.lha", [f"SystemShock/{n}" for n in ["SystemShock", "SystemShock060", "README.txt", "SpeedTest", "SpeedTest060", "MakeMusic", "C2PTest",
+                                                              "timing/bench", "timing/makemusic", "timing/speed.txt", "timing/turning.txt"]])
     for n in LOGS:
         shutil.copyfile(LOGS_FROM / n, game / "data" / n.lower())
     pack("PRIVATE-Logs.lha", [f"SystemShock/data/{n.lower()}" for n in LOGS])

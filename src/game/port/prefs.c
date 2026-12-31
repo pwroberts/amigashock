@@ -17,7 +17,7 @@ static const struct {
    {"popup_labels", NULL, &gShockPrefs.goPopupLabels, 1, 1},
    {"on_screen_help", NULL, &gShockPrefs.goOnScreenHelp, 1, 1},
    {"language", &gShockPrefs.goLanguage, NULL, 0, 2},
-   {"music", NULL, &gShockPrefs.soBackMusic, 0, 1},
+   {"play_music", NULL, &gShockPrefs.soBackMusic, 1, 1},          /* "music" was 0 in all files before there was any */
    {"sound_effects", NULL, &gShockPrefs.soSoundFX, 1, 1},
    {"music_volume", &gShockPrefs.soMusicVolume, NULL, 100, 100},
    {"detail", &gShockPrefs.doDetail, NULL, 3, 3},
