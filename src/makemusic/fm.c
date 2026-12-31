@@ -1,13 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The envelope, the tables and the ways to connect the operators are those of the chip. Tremolo and vibrato are sines. */
 
-#include <math.h>
 #include <string.h>
 #include "fm.h"
-
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
+#include "loops.h"
+#include "mathfn.h"
 
 struct op {
    unsigned step, phase;         /* a turn is 2^32 */
@@ -30,9 +27,9 @@ static void tables(void)
    if (power[255])
       return;
    for (int i = 0; i < 256; i++) {
-      logsin[i] = (short)floor(-log(sin((i + .5) * M_PI / 512)) / log(2.) * 256 + .5);
-      power[i] = (short)floor((exp(i / 256. * log(2.)) - 1) * 1024 + .5);
-      waving[i] = (short)floor(sin(i * M_PI / 128) * 256 + .5);
+      logsin[i] = (short)fn_floor(-fn_log(fn_sin((i + .5) * PI / 512)) / fn_log(2.) * 256 + .5);
+      power[i] = (short)fn_floor((fn_exp(i / 256. * fn_log(2.)) - 1) * 1024 + .5);
+      waving[i] = (short)fn_floor(fn_sin(i * PI / 128) * 256 + .5);
    }
    more_tables();
 }
@@ -168,6 +165,8 @@ static void run(struct op *o, unsigned c, int n, int tremolo, int vibrato, const
       c += len << coarse;
       n -= len;
       if (o->env >= SILENT) {
+         if (o->state >= 2)
+            o->every = -1;                /* it stays so */
          phase += step * (unsigned)len;
          memset(out, 0, len * sizeof(short));
          out += len;
@@ -181,51 +180,26 @@ static void run(struct op *o, unsigned c, int n, int tremolo, int vibrato, const
       }
       e = o->env + o->tl + o->ksl + (o->am ? tremolo : 0);
       loud = level + ((e > 511 ? 511 : e) << 4);
-      if (feedback) {
-         int now = o->out, before = o->before, shift = 9 - feedback;
+      {
+         struct op_loop l = { phase, step, shape, loud, in, out, add, o->out, o->before, feedback ? 9 - feedback : 0, coarse, len };
 
-         for (int i = len; i > 0; i--) {
-            int m = (coarse ? now * 2 : now + before) >> shift;
-
-            phase += step;
-            before = now;
-            *out++ = now = loud[shape[((phase >> 22) + m) & 1023]];
-         }
-         o->out = now;
-         o->before = before;
-         if (add != NULL)
-            for (int i = -len; i < 0; i++)
-               *add++ += out[i];
-         if (in != NULL)
-            in += len;
-         continue;
+         op_loop(&l);
+         phase = l.phase;
+         o->out = l.now;
+         o->before = l.before;
       }
-      if (add != NULL && in != NULL)
-         for (int i = len; i > 0; i--) {
-            phase += step;
-            *add++ += *out++ = loud[shape[((phase >> 22) + *in++) & 1023]];
-         }
-      else if (in != NULL)
-         for (int i = len; i > 0; i--) {
-            phase += step;
-            *out++ = loud[shape[((phase >> 22) + *in++) & 1023]];
-         }
-      else {
-         for (int i = len; i > 0; i--) {
-            phase += step;
-            *out++ = loud[shape[phase >> 22]];
-         }
-         if (add != NULL)
-            for (int i = -len; i < 0; i++)
-               *add++ += out[i];
-      }
+      out += len;
+      if (in != NULL)
+         in += len;
+      if (add != NULL)
+         add += len;
    }
    o->phase = phase;
 }
 
 static double pitch(int note)
 {
-   return 440 * exp((note - 69) / 12. * log(2.));
+   return 440 * fn_exp((note - 69) / 12. * fn_log(2.));
 }
 
 void fm_note(const unsigned char *patch, int note, long n, int *out, int coarse)

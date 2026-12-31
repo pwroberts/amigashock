@@ -7,7 +7,6 @@
      are more notes than voices. What finds no voice is left out, or fills the gaps of the last voice.
    Bends and swells are done while playing, and so is the end of a note: its sample is as long as the longest note needs. */
 
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,11 +14,10 @@
 #include "fm.h"
 #include "convert.h"
 #include "plans.h"
+#include "loops.h"
+#include "mathfn.h"
 #include <stdbool.h>
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 #define CLOCK      3546895L
 #define MAX_SEQS   80
@@ -93,18 +91,21 @@ struct work {
    int samples;
    signed char *pcm;
    long pcm_len, pcm_size;
-   int *buf;                     /* BUF samples of the chip */
-   int *low;
+   int *buf;                     /* samples of the chip */
+   int *low;                     /* and of Paula */
+   long buf_len, low_len;
    const short *filter;
    int taps;
    const struct plan *plan;      /* what was found out about this theme before, or NULL */
    double bar;
    double loop_from, loop_time;  /* seconds: a longer note is a loop, if it still sounds then */
-   bool failed;
+   bool counting, failed;
 };
 
 #define BUF   (FM_RATE * 7 / 2L)
 #define PHASES 16
+#define LONGEST 3.3              /* seconds */
+#define LOW   ((long)(LONGEST * CLOCK / DRUM_PERIOD + 1000))      /* and what comes of them */
 
 static int be16(const unsigned char *p) { return p[0] << 8 | p[1]; }
 static long be32(const unsigned char *p) { return (long)((unsigned)be16(p) << 16 | be16(p + 2)); }
@@ -112,10 +113,10 @@ static int le16(const unsigned char *p) { return p[1] << 8 | p[0]; }
 
 static int db16(double x)        /* a level as 1/16 dB */
 {
-   return x < 1e-6 ? -1920 : (int)floor(20 * 16 * log10(x) + .5);
+   return x < 1e-6 ? -1920 : (int)fn_floor(20 * 16 / 2.30258509299404568402 * fn_log(x) + .5);
 }
 
-static double undb16(int d) { return exp(d / 320. * 2.302585093); }
+static double undb16(int d) { return fn_exp(d / 320. * 2.302585093); }
 
 /* 2 to the power of n / 12. */
 static double half_tones(int n)
@@ -123,9 +124,9 @@ static double half_tones(int n)
    static double table[256];
 
    if (n < -128 || n > 127)
-      return exp(n / 12. * log(2.));
+      return fn_exp(n / 12. * fn_log(2.));
    if (table[n + 128] == 0)
-      table[n + 128] = exp(n / 12. * log(2.));
+      table[n + 128] = fn_exp(n / 12. * fn_log(2.));
    return table[n + 128];
 }
 
@@ -304,11 +305,15 @@ static void drop(struct seq *s)          /* what has voice -1 */
 /* Two channels with the same notes are one, a little louder. */
 static void join_doubles(struct seq *s)
 {
+   int there = 0;
+
+   for (int i = 0; i < s->notes; i++)
+      there |= 1 << s->note[i].ch;
    for (int a = 0; a < 16; a++)
       for (int b = a + 1; b < 16; b++) {
          int all = 0, same = 0;
 
-         if (a == DRUMS || b == DRUMS)
+         if (a == DRUMS || b == DRUMS || !(there & 1 << a) || !(there & 1 << b))
             continue;
          for (int pass = 0; pass < 2; pass++) {
             if (pass == 1 && (all < 3 || same * 10 < all * 7))
@@ -343,17 +348,30 @@ static void join_doubles(struct seq *s)
    drop(s);
 }
 
+/* A bit for each channel that has any bends, or changes of its volume. */
+static int bent_channels(const struct seq *s)
+{
+   int channels = 0;
+
+   for (int b = 0; b < s->bends; b++)
+      channels |= 1 << s->bend[b].ch;
+   return channels;
+}
+
 /* How many notes sound at once at most. */
 static int most_at_once(const struct seq *s, int ch)
 {
-   int most = 0;
+   int most = 0, longest = 0;
 
    for (int i = 0; i < s->notes; i++) {
       int n = 0;
 
+      if (s->note[i].dur > longest)
+         longest = s->note[i].dur;
+
       if (s->note[i].ch == DRUMS || (ch >= 0 && s->note[i].ch != ch))
          continue;
-      for (int j = i; j >= 0; j--)
+      for (int j = i; j >= 0 && s->note[j].t + longest > s->note[i].t + 2; j--)
          if (s->note[j].ch != DRUMS && (ch < 0 || s->note[j].ch == ch) && s->note[j].t + s->note[j].dur > s->note[i].t + 2)
             n++;
       if (n > most)
@@ -412,7 +430,7 @@ static void loudness(struct work *w, int prog)
    fm_note(w->instrument[prog], 57, n, w->buf, 0);
    for (long i = 0; i < n; i += 5)
       sum += (double)w->buf[i] * w->buf[i];
-   w->loud[prog] = db16(sqrt(sum / (n / 5.)) + 1);
+   w->loud[prog] = db16(fn_sqrt(sum / (n / 5.)) + 1);
 }
 
 static bool cymbal(int d)
@@ -574,7 +592,7 @@ static struct drum *drum(struct work *w, int d)
       if (sum * 400 > most && most > 0)
          r->ring = at / block * 2 + 2;
    }
-   r->loud = (float)sqrt(most / (block / 3.)) / 1000;
+   r->loud = (float)fn_sqrt(most / (block / 3.)) / 1000;
    return r;
 }
 
@@ -673,7 +691,7 @@ static bool hits(struct work *w, struct seq *s, int voice)
 static bool arrange(struct work *w, struct seq *s, int voices)
 {
    struct note *less;
-   int room, baked = 0;
+   int room, baked = 0, bent_ones = bent_channels(s);
    bool two;
 
    qsort(s->note, s->notes, sizeof(struct note), by_time);
@@ -718,7 +736,7 @@ static bool arrange(struct work *w, struct seq *s, int voices)
       struct note *x = &s->note[i];
       int up = 0, now = 0;
 
-      if (x->ch == DRUMS)
+      if (x->ch == DRUMS || !(bent_ones & 1 << x->ch))
          continue;
       for (int b = 0; b < s->bends && s->bend[b].t < x->t + x->dur; b++)
          if (s->bend[b].ch == x->ch && !s->bend[b].volume) {
@@ -747,41 +765,53 @@ static bool arrange(struct work *w, struct seq *s, int voices)
 /* The ways to make a sample, the best one first, and then cheaper ones that will do for sounds with less treble. */
 static const struct way { int coarse; double reach; } ways[] = { { 0, 3.5 }, { 0, 1.6 }, { 1, 3.5 }, { 1, 1.6 } };
 
+static struct { int period, way, taps; short *filter; } filters[31];      /* for all tunes */
+
 /* A low-pass filter for a period of Paula, as PHASES sets of taps. False if this way isn't for this period. */
 static bool make_filter(struct work *w, int period, int way)
 {
-   static struct { int period, way, taps; short *filter; } made[31];      /* for all themes */
    double rate = (double)CLOCK / period, from = (double)FM_RATE / (1 << ways[way].coarse), cut = .46 * rate / from;
    short *filter;
    int half, n;
 
    if (from < rate)
       return false;
-   for (n = 0; n < HERE(made) - 1 && made[n].period != 0; n++)
-      if (made[n].period == period && made[n].way == way) {
-         w->filter = made[n].filter;
-         w->taps = made[n].taps;
+   for (n = 0; n < HERE(filters) - 1 && filters[n].period != 0; n++)
+      if (filters[n].period == period && filters[n].way == way) {
+         w->filter = filters[n].filter;
+         w->taps = filters[n].taps;
          return true;
       }
    if (cut > .46)
       cut = .46;
-   half = (int)ceil(ways[way].reach / cut);
+   half = (int)-fn_floor(-ways[way].reach / cut);
    w->taps = half * 2;
-   free(made[n].filter);
-   made[n].period = 0;
-   made[n].filter = filter = malloc(w->taps * PHASES * sizeof(short));
+   free(filters[n].filter);
+   filters[n].period = 0;
+   filters[n].filter = filter = malloc(w->taps * PHASES * sizeof(short));
    if (filter == NULL)
       return false;
-   for (int p = 0; p < PHASES; p++)
-      for (int i = 0; i < w->taps; i++) {
-         double x = i - half + 1 - (double)p / PHASES, y = x * M_PI * 2 * cut;
+   for (int p = 0; p < PHASES; p++) {
+      /* fn_sin(y) and fn_cos(z) for the next tap come from the two before */
+      double x = 1 - half - (double)p / PHASES, a = PI * 2 * cut, b = PI / half;
+      double sine = fn_sin(x * a), last_sine = fn_sin((x - 1) * a), cosine = fn_cos(x * b), last_cosine = fn_cos((x - 1) * b);
+      double by_sine = 2 * fn_cos(a), by_cosine = 2 * fn_cos(b);
 
-         filter[p * w->taps + i] = (short)floor(16384 * 2 * cut * (fabs(y) < 1e-6 ? 1 : sin(y) / y)
-                                                   * (.5 + .5 * cos(M_PI * x / half)) + .5);
+      for (int i = 0; i < w->taps; i++, x++) {
+         double y = x * a, next;
+
+         filter[p * w->taps + i] = (short)fn_floor(16384 * 2 * cut * (fn_abs(y) < 1e-6 ? 1 : sine / y) * (.5 + .5 * cosine) + .5);
+         next = by_sine * sine - last_sine;
+         last_sine = sine;
+         sine = next;
+         next = by_cosine * cosine - last_cosine;
+         last_cosine = cosine;
+         cosine = next;
       }
-   made[n].period = period;
-   made[n].way = way;
-   made[n].taps = w->taps;
+   }
+   filters[n].period = period;
+   filters[n].way = way;
+   filters[n].taps = w->taps;
    w->filter = filter;
    return true;
 }
@@ -793,6 +823,8 @@ static long resample(struct work *w, long n, int period, int coarse)
    unsigned step = (unsigned)(from_rate / rate * 65536 + .5), part = 0;
    long at = 0, out = 0, most = (long)(n * rate / from_rate), half = w->taps / 2;
    int slow = 0;
+   const short *rows[PHASES];
+   short edge[72];
    typedef short __attribute__((may_alias)) half_word;
    half_word *in = (half_word *)w->buf;     /* the samples move together in place, which is quicker to read */
 
@@ -801,35 +833,30 @@ static long resample(struct work *w, long n, int period, int coarse)
 
       in[i] = v > 32767 ? 32767 : v < -32767 ? -32767 : v;
    }
-   for (; out < most; out++) {
-      const short *f = w->filter + (part >> 12) * w->taps;
+   for (int p = 0; p < PHASES; p++)
+      rows[p] = w->filter + p * w->taps;
+   while (out < most) {
       long from = at - half + 1;
-      int sum = 0, i = 0, to = w->taps, v;
+      const short *start;
+      struct filter_loop l = { in + from, rows, w->low + out, part, step, w->taps, slow, 0 };
 
-      if (from < 0)
-         i = -from;
-      if (from + to > n)
-         to = n - from;
-      f += i;
-      to -= i;
-      {
-         const half_word *b = in + from + i;
+      if (from >= 0 && from + w->taps <= n) {
+         /* as many as there is input for all taps */
+         long many = (long)((n - w->taps - from) / ((step + 1) / 65536.));
 
-         for (; to >= 4; to -= 4) {
-            sum += *b++ * *f++;
-            sum += *b++ * *f++;
-            sum += *b++ * *f++;
-            sum += *b++ * *f++;
-         }
-         for (; to > 0; to--)
-            sum += *b++ * *f++;
+         l.n = many < 1 ? 1 : many > most - out ? most - out : many;
+      } else {                             /* at the ends, with silence around it */
+         for (int i = 0; i < w->taps; i++)
+            edge[i] = from + i >= 0 && from + i < n ? in[from + i] : 0;
+         l.in = edge;
+         l.n = 1;
       }
-      v = sum >> 10;                       /* 16 times as big */
-      slow += (v - slow) >> 7;             /* takes off what is below 30 Hz */
-      w->low[out] = v - slow;
-      part += step;
-      at += part >> 16;
-      part &= 65535;
+      start = l.in;
+      filter_loop(&l);
+      out += l.n;
+      at += l.in - start;
+      part = l.part;
+      slow = l.slow;
    }
    return out;
 }
@@ -838,7 +865,7 @@ static long resample(struct work *w, long n, int period, int coarse)
 static int keep(struct work *w, long n, long loop, long loop_len, int *which)
 {
    struct sample *s = &w->sample[w->samples];
-   int peak = 1;
+   int peak = 1, by;
    signed char *p;
 
    if (loop_len == 0) {                    /* the silent end isn't needed */
@@ -862,20 +889,21 @@ static int keep(struct work *w, long n, long loop, long loop_len, int *which)
    if (w->samples == HERE(w->sample) - 1 || w->failed)
       return w->failed = true, 0;
    if (w->pcm_len + n + 2 > w->pcm_size) {
-      signed char *more = realloc(w->pcm, w->pcm_size + n + 65536);
+      signed char *more = realloc(w->pcm, w->pcm_len + n + 8192);
 
       if (more == NULL)
          return w->failed = true, 0;
       w->pcm = more;
-      w->pcm_size += n + 65536;
+      w->pcm_size = w->pcm_len + n + 8192;
    }
    s->at = w->pcm_len;
    s->words = n / 2;
    s->loop = loop / 2;
    s->loop_words = loop_len / 2;
    p = w->pcm + w->pcm_len;
+   by = (127 << 22) / peak;
    for (long i = 0; i < n; i++)
-      p[i] = (signed char)((w->low[i] * 127 + (w->low[i] < 0 ? -peak : peak) / 2) / peak);
+      p[i] = (signed char)((w->low[i] * by + (1 << 21)) >> 22);
    if (n >= 2)
       p[0] = p[1] = 0;
    w->pcm_len += n;
@@ -884,7 +912,6 @@ static int keep(struct work *w, long n, long loop, long loop_len, int *which)
 }
 
 #define TOP_PERIOD(k) ((k)->slow ? 302 : (k)->top >= 60 ? 151 : (k)->top >= 50 ? 170 : 202)
-#define LONGEST    3.3                     /* seconds */
 
 static bool sustains(const unsigned char *patch)
 {
@@ -930,6 +957,127 @@ static double key_seconds(struct work *w, const struct key *k)
    return t > 1.9 ? 1.9 : t;
 }
 
+/* The same note of an instrument is often in several samples, with others and at other lengths, and in several tunes. So notes
+   are kept, if there is room, from one tune to the next: w->counting is for finding out first which ones come how often. */
+#define NOTES 400
+static struct kept {
+   const unsigned char *patch;
+   short note, coarse;
+   int uses;                     /* that are still to come in this tune */
+   long most, have, last;        /* the longest it will be needed, how long it is, and when it was used */
+   short *pcm;
+} kept[NOTES];
+static int kept_notes;
+static long kept_bytes, kept_time;
+static unsigned kept_check;
+
+static void drop_note(struct kept *k)
+{
+   kept_bytes -= k->have * sizeof(short);
+   free(k->pcm);
+   k->pcm = NULL;
+   k->have = 0;
+}
+
+void mus_forget(void)
+{
+   for (int i = 0; i < kept_notes; i++)
+      drop_note(&kept[i]);
+   kept_notes = 0;
+   for (int i = 0; i < HERE(filters); i++) {
+      free(filters[i].filter);
+      filters[i].filter = NULL;
+      filters[i].period = 0;
+   }
+}
+
+/* Makes room for so many bytes: first without what this tune doesn't need, then without the longest unused. */
+static bool note_room(struct work *w, const struct kept *not, long bytes)
+{
+   if (bytes > w->how->notes)
+      return false;
+   while (kept_bytes + bytes > w->how->notes) {
+      struct kept *worst = NULL;
+
+      for (int i = 0; i < kept_notes; i++) {
+         struct kept *k = &kept[i];
+
+         if (k->pcm != NULL && k != not && k->uses <= 0 && (worst == NULL || k->last < worst->last))
+            worst = k;
+      }
+      if (worst == NULL)
+         return false;
+      drop_note(worst);
+   }
+   return true;
+}
+
+static void need_room(struct work *w, long buf, long low)
+{
+   if (buf > w->buf_len)
+      w->buf_len = buf;
+   if (low > w->low_len)
+      w->low_len = low;
+}
+
+/* The longest there can be, or what need_room was told. */
+static bool make_room(struct work *w, long buf, long low)
+{
+   free(w->buf);
+   free(w->low);
+   w->buf_len = buf;
+   w->low_len = low;
+   w->buf = malloc(buf * sizeof(int));
+   w->low = malloc(low * sizeof(int));
+   return w->buf != NULL && w->low != NULL;
+}
+
+/* As fm_note. */
+static void add_note(struct work *w, const unsigned char *patch, int note, long n, int *out, int coarse)
+{
+   struct kept *k = kept;
+
+   while (k < kept + kept_notes && (k->patch != patch || k->note != note || k->coarse != coarse))
+      k++;
+   if (k == kept + kept_notes && (!w->counting || k == kept + NOTES)) {
+      if (!w->counting)
+         fm_note(patch, note, n, out, coarse);
+      return;
+   }
+   if (w->counting) {
+      if (k == kept + kept_notes) {
+         memset(k, 0, sizeof(*k));
+         k->patch = patch;
+         k->note = note;
+         k->coarse = coarse;
+         kept_notes++;
+      }
+      k->uses++;
+      if (n > k->most)
+         k->most = n;
+      return;
+   }
+   k->uses--;
+   k->last = ++kept_time;
+   if (k->have < n) {
+      long most = k->most > n ? k->most : n;
+
+      drop_note(k);
+      if (most > w->low_len || !note_room(w, k, most * sizeof(short)) || (k->pcm = malloc(most * sizeof(short))) == NULL) {
+         fm_note(patch, note, n, out, coarse);
+         return;
+      }
+      memset(w->low, 0, most * sizeof(int));     /* which is free until the notes are all there */
+      fm_note(patch, note, most, w->low, coarse);
+      for (long i = 0; i < most; i++)
+         k->pcm[i] = w->low[i];
+      k->have = most;
+      kept_bytes += most * sizeof(short);
+   }
+   for (long i = 0; i < n; i++)
+      out[i] += k->pcm[i];
+}
+
 /* Makes the sample in w->low in one of the ways. Returns its length, or 0. */
 static long render_key(struct work *w, const struct key *k, int way, long *at, long *len)
 {
@@ -941,13 +1089,18 @@ static long render_key(struct work *w, const struct key *k, int way, long *at, l
    *at = *len = 0;
    if (!make_filter(w, period, way))
       return 0;
-   memset(w->buf, 0, n * sizeof(int));
-   fm_note(w->instrument[k->prog], k->top, n, w->buf, coarse);
+   if (!w->counting)
+      memset(w->buf, 0, n * sizeof(int));
+   add_note(w, w->instrument[k->prog], k->top, n, w->buf, coarse);
    for (int i = 0; i < k->more; i++)
-      fm_note(w->instrument[k->prog], k->top + k->chord[i], n, w->buf, coarse);
+      add_note(w, w->instrument[k->prog], k->top + k->chord[i], n, w->buf, coarse);
+   if (w->counting) {
+      need_room(w, n, (long)(n * rate / (FM_RATE >> coarse)) + 2);
+      return 0;
+   }
    m = resample(w, n, period, coarse);
    if (loop) {                             /* a whole number of turns, the end faded into the start */
-      *len = (long)(floor(w->loop_time * f) / f * rate / 2 + .5) * 2;
+      *len = (long)(fn_floor(w->loop_time * f) / f * rate / 2 + .5) * 2;
       *at = m - *len & ~1L;
       for (long i = 0; i < *len; i++) {
          int p = (int)(i * 256 / *len);
@@ -984,20 +1137,27 @@ static long render_kit(struct work *w, struct kit *k)
    n = most * FM_RATE / MUS_RATE + 200;
    if (!make_filter(w, DRUM_PERIOD, 1))     /* they have too much treble for less */
       return 0;
-   memset(w->buf, 0, n * sizeof(int));
+   if (!w->counting)
+      memset(w->buf, 0, n * sizeof(int));
    for (int d = 0; d < k->now + k->tail; d++) {
       int x = d < k->now ? k->drum[d] : k->rest[d - k->now];
       long level = (d < k->now ? k->level[d] : k->rest_level[d - k->now]) / k->count;
       long skip = d < k->now ? 0 : k->ago[d - k->now] * (long)FM_RATE / MUS_RATE;
       int by = (int)(undb16(-(int)level) * 4096);
-      int *one = w->buf + BUF - (n + skip);
+      int *one;
 
+      if (w->counting) {
+         add_note(w, w->drum[x], 0, n + skip, NULL, 0);
+         need_room(w, n + n + skip, n);
+         continue;
+      }
+      one = w->buf + w->buf_len - (n + skip);
       memset(one, 0, (n + skip) * sizeof(int));
-      fm_note(w->drum[x], 0, n + skip, one, 0);
+      add_note(w, w->drum[x], 0, n + skip, one, 0);
       for (long i = 0; i < n; i++)
          w->buf[i] += one[skip + i] * by >> 12;
    }
-   return resample(w, n, DRUM_PERIOD, 0);
+   return w->counting ? 0 : resample(w, n, DRUM_PERIOD, 0);
 }
 
 static void make_kit(struct work *w, struct kit *k)
@@ -1106,7 +1266,10 @@ static bool plan_keys(struct work *w, int span)
 }
 
 /* Which drum samples there will be. The others are replaced by the ones most like them. */
-static float heard(struct work *w, int d, long level) { return (float)pow(drum(w, d)->loud * undb16(-(int)level), .6); }
+/* How loud it seems: x to the power of .6. */
+static float loudness_of(double x) { return x > 0 ? (float)fn_exp(fn_log(x) * .6) : 0; }
+
+static float heard(struct work *w, int d, long level) { return loudness_of(drum(w, d)->loud * undb16(-(int)level)); }
 
 /* How much is wrong when o is played for k. */
 static float difference(struct work *w, const struct kit *k, const struct kit *o)
@@ -1117,7 +1280,7 @@ static float difference(struct work *w, const struct kit *k, const struct kit *o
       const unsigned char *in = memchr(o->drum, k->drum[a], o->now);
       float mine = heard(w, k->drum[a], k->level[a] / k->count);
 
-      d += in == NULL ? mine : (float)fabs(mine - heard(w, *in, o->level[in - o->drum] / o->count)) / 2;
+      d += in == NULL ? mine : (float)fn_abs(mine - heard(w, *in, o->level[in - o->drum] / o->count)) / 2;
    }
    for (int a = 0; a < o->now; a++)
       if (memchr(k->drum, o->drum[a], k->now) == NULL)
@@ -1266,19 +1429,25 @@ static int by_event(const void *a, const void *b)
 
 static int period_at(int top_period, int top, int cents)
 {
-   int up = top * 100 - cents;
-   double p = top_period * (up % 100 == 0 ? half_tones(up / 100) : exp(up / 1200. * log(2.)));
+   static double cents_up[100];
+   int up = top * 100 - cents, part = (up % 100 + 100) % 100;
+   double p;
+
+   if (part != 0 && cents_up[part] == 0)
+      cents_up[part] = fn_exp(part / 1200. * LN2);
+   p = top_period * (part == 0 ? half_tones(up / 100) : half_tones((up - part) / 100) * cents_up[part]);
 
    return p < 124 ? 124 : p > 65535 ? 65535 : (int)(p + .5);
 }
 
 static int events(struct work *w, const struct seq *s, struct event *e)
 {
-   int n = 0;
+   int n = 0, bent_ones = bent_channels(s);
 
    for (int i = 0; i < s->notes && n < MAX_EVENTS - 4; i++) {
       const struct note *x = &s->note[i];
       const struct key *k;
+      int bends = bent_ones & 1 << x->ch ? s->bends : 0;
       int next = 32767, level, cents = 0, bent = 0, last, vol, now, swell = 0, first = -1;
 
       if (x->ch == DRUMS) {
@@ -1305,7 +1474,7 @@ static int events(struct work *w, const struct seq *s, struct event *e)
          }
       k = &w->key[x->key];
       level = k->level - x->level;
-      for (int b = 0; b < s->bends && s->bend[b].t <= x->t; b++)
+      for (int b = 0; b < bends && s->bend[b].t <= x->t; b++)
          if (s->bend[b].ch == x->ch) {
             if (s->bend[b].volume)
                first = s->bend[b].value;
@@ -1317,7 +1486,7 @@ static int events(struct work *w, const struct seq *s, struct event *e)
       n++;
       last = x->t;
       bent = cents;
-      for (int b = 0; b < s->bends && s->bend[b].t < x->t + x->dur && n < MAX_EVENTS - 2; b++) {
+      for (int b = 0; b < bends && s->bend[b].t < x->t + x->dur && n < MAX_EVENTS - 2; b++) {
          if (s->bend[b].ch != x->ch || s->bend[b].t <= x->t)
             continue;
          if (s->bend[b].volume) {
@@ -1452,6 +1621,14 @@ static bool each_seq(const unsigned char *d, long len, bool (*each)(void *data, 
    return true;
 }
 
+static void shrink(void **p, long size)
+{
+   void *less = realloc(*p, size);
+
+   if (less != NULL)
+      *p = less;
+}
+
 static bool add_seq(void *data, const unsigned char *p, long len)
 {
    struct work *w = data;
@@ -1462,7 +1639,11 @@ static bool add_seq(void *data, const unsigned char *p, long len)
    w->seqs++;
    memset(s, 0, sizeof(*s));
    s->id = w->seqs - 2;
-   return read_seq(w, s, p, len);
+   if (!read_seq(w, s, p, len))
+      return false;
+   shrink((void **)&s->note, (s->notes + 1) * sizeof(*s->note));       /* there are many of these */
+   shrink((void **)&s->bend, (s->bends + 1) * sizeof(*s->bend));
+   return true;
 }
 
 /* A layer goes over a piece that has its own voices, so it gets one. The Groves' sounds have the silence to themselves,
@@ -1575,9 +1756,7 @@ long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *ta
    w->loop_time = .28;
    w->key = malloc(MAX_KEYS * sizeof(struct key));
    w->kit = malloc(MAX_KITS * sizeof(struct kit));
-   w->buf = malloc(BUF * sizeof(int));
-   w->low = malloc((long)(LONGEST * CLOCK / DRUM_PERIOD + 1000) * sizeof(int));
-   if (w->key == NULL || w->kit == NULL || w->buf == NULL || w->low == NULL || !instruments(w, opl, opl_len)
+   if (w->key == NULL || w->kit == NULL || (w->plan == NULL && !make_room(w, BUF, LOW)) || !instruments(w, opl, opl_len)
        || !each_seq(xmi, xmi_len, add_seq, w) || w->seqs < 1)
       goto end;
    if (w->seqs == 1) {                     /* a tune by itself, without a set-up before it */
@@ -1592,8 +1771,11 @@ long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *ta
       if (!go_on(w, 0, 100))
          goto end;
    }
-   if (w->plan != NULL && w->plan->kits != w->kits)
+   if (w->plan != NULL && w->plan->kits != w->kits) {
       w->plan = NULL;                       /* can't be, but then it is all worked out here */
+      if (!make_room(w, BUF, LOW))
+         goto end;
+   }
    if (w->plan == NULL && !order_kits(w))
       goto end;
    for (;;) {
@@ -1612,12 +1794,39 @@ long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *ta
          break;
       less(w, step++, &most, &span);
    }
-   if (w->plan != NULL && w->plan->keys != w->keys)
+   if (w->plan != NULL && w->plan->keys != w->keys) {
       w->plan = NULL;
+      if (!make_room(w, BUF, LOW))
+         goto end;
+   }
    for (int i = 0; i < w->keys; i++)
       w->key[i].way = w->plan != NULL ? w->plan->key_way[i] - '0' : choose_way(w, &w->key[i]);
    if (how->verbose == 2)
       print_plan(w, check, step);
+   if (instruments_check != kept_check)
+      mus_forget();
+   kept_check = instruments_check;
+   for (int i = 0; i < kept_notes; i++) {
+      kept[i].uses = 0;
+      kept[i].most = kept[i].have;
+   }
+   w->counting = true;
+   if (w->plan != NULL)
+      w->buf_len = w->low_len = 0;
+   for (int i = 0; i < w->keys; i++) {
+      long at, len;
+
+      render_key(w, &w->key[i], w->key[i].way, &at, &len);
+   }
+   for (int i = 0; i < w->kits; i++)
+      if (w->kit[i].use == i)
+         render_kit(w, &w->kit[i]);
+   w->counting = false;
+   if (w->plan != NULL && !make_room(w, w->buf_len, w->low_len))
+      goto end;
+   w->pcm = malloc(planned(w) + 8192);
+   if (w->pcm != NULL)
+      w->pcm_size = planned(w) + 8192;
    of = w->keys + most + 2;
    for (int i = 0; i < w->keys; i++) {
       make_key(w, &w->key[i]);
@@ -1662,6 +1871,9 @@ long mus_convert(const unsigned char *xmi, long xmi_len, const unsigned char *ta
          break;
       }
    }
+   free(w->buf);
+   free(w->low);
+   w->buf = w->low = NULL;
    size = write_file(w, table, table_len, out);
    if (how->verbose)
       printf("%d sequences, %ld notes, %d instrument samples of up to %d half tones, %d of %d drum samples, %ld bytes of samples, %ld in all\n",

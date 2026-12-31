@@ -15,6 +15,8 @@ extern long script_loading;
 
 /* The time by the script: only frames count. */
 long script_ticks(void);
+/* Writes shock_screen to a file, as "picture" in a script. */
+void script_picture(const char *path);
 /* After each frame: the next input. */
 void script_frame(void);
 bool script_failed(void);

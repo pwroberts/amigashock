@@ -344,6 +344,8 @@ static void picture(const char *path)
 /* Not RES_mediumTechFont, which the game never uses: in the data, all its characters are one place off. */
 #define TITLE_FONT RES_tinyTechFont
 
+void script_picture(const char *path) { shot(path); }
+
 void script_title(char *text, bool black)
 {
    uchar *under = malloc(sizeof(shock_screen));

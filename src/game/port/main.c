@@ -1,14 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The main program.
 
-     shock [-data directory] [-fast] [-script file] [saved game]
+     shock [-data directory] [-fast] [-convert] [-script file] [saved game]
 
-   -fast leaves out the title screens. */
+   -fast leaves out the title screens. -convert makes the music's files with a script too, for tests. */
 
 #include "wrapper.h"
 #include "setup.h"
 #include "script.h"
 #include "shock.h"
+#include "makemus.h"
 
 const char *platform_open(void);
 void platform_close(void);
@@ -21,6 +22,8 @@ int main(int argc, char **argv)
    for (int i = 1; i < argc; i++)
       if (strcmp(argv[i], "-fast") == 0)
          shock_fast_start = TRUE;
+      else if (strcmp(argv[i], "-convert") == 0)
+         makemus_test = TRUE;
       else if (strcmp(argv[i], "-data") == 0 && i + 1 < argc)
          data = argv[++i];
       else if (strcmp(argv[i], "-script") == 0 && i + 1 < argc) {
@@ -40,6 +43,7 @@ int main(int argc, char **argv)
    atexit(platform_close);
    ResInit();
    ResAddPath(data);
+   makemus_dir = data;
    shock_init();
    if (save != NULL && shock_load_game(save) != OK) {
       platform_complain("can't load the saved game");

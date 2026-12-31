@@ -142,6 +142,11 @@ them. It can't be published, so the player's own machine converts it: `src/makem
   differently. For files it doesn't know (a checksum), everything is worked out as before; `makemusic -n` does that always, and has to give
   the same files.
 
+- The game does that itself when it starts and there are files that aren't converted yet (`src/game/port/makemus.c`), with a progress bar
+  and ESC to skip. `makemusic` is the same as a program of its own. `makeall.c` is what both share, `-convert` lets a script see it.
+- Most of the time goes into imitating the FM chip and into the filter behind it. `loops.s` has those two loops, and `loops.c` the same in C:
+  the results have to be the same to the last bit, on all machines, which is also why `mathfn.h` has functions of its own (those of the
+  C library need `mathieeedoubtrans.library` besides). Notes that several samples need are kept, up to 1.5 MB, also for the next tune.
 - `src/music/musplay.c` plays them, the same on the Mac and the Amiga. `src/amigagame/music.c` is Paula's side, in a software interrupt of
   `timer.device`; `src/game/port/mactune.c` loads the themes and stands between it and the game.
 - Who gets a channel: speech first (0 and 1, nothing takes them), then effects, then the music on what is left.

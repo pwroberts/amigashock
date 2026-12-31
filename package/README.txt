@@ -102,10 +102,12 @@ If you want to save space, you can leave out:
    Enhanced Edition: res\pc\hd\sound
    System Shock: Classic: SSHOCK\SOUND
 
-   Then double-click MakeMusic. It turns the original's Sound Blaster music
-   into something the Amiga's sound chip can play, and only needs to run
-   once. That should take a minute or two on a 68060, and about five
-   minutes on a 50MHz 68030.
+   The first time the game starts, it turns the original's Sound Blaster
+   music into something the Amiga's sound chip can play. That is needed
+   only once, and shows how far it is. It should take less than a minute
+   on a 68060 and a few minutes on a 50MHz 68030.
+   ESC skips it. Tracks that are finished stay, and the next start goes on
+   with the rest. To do it without the game, double-click MakeMusic.
    You can delete data/SOUND afterwards. The game works without this step,
    but then it has no music.
 

@@ -37,6 +37,9 @@ LIBFLAGS := -DPORTABLE_C=1 -include src/port/port.h -std=gnu99 -fsigned-char -fw
 # In front of the libraries' headers.
 GAMEFLAGS := -include src/game/port/gameport.h -Isrc/game/port -Isrc/game/h \
              $(addprefix -I,$(wildcard src/gamelib/*)) -Isrc/edms -Isrc/edms/models -Isrc/fixpp
+# What makes the music, for MakeMusic and the game.
+MAKEMUSIC := src/makemusic/makeall.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/loops.c
+MAKEHDR := $(wildcard src/makemusic/*.h) src/music/musfile.h Makefile
 HOSTCC  := clang
 HOSTFLAGS := -O2 -g -w $(HOSTEXTRA) -fsanitize=address -fno-omit-frame-pointer
 
@@ -74,21 +77,28 @@ build/$(1)/libcore.a: $(LIBSRC:%.c=build/$(1)/libs/%.o)
 build/$(1)/libs/%.cpp.o: %.cpp $(GAMEHDR) $(LIBHDR) Makefile
 	@mkdir -p $$(@D)
 	$(CXX) $(CPU_$(1)) -mcrt=nix20 -O2 -g -w $$(PHYFLAGS) $$(filter-out -std=gnu99,$(LIBFLAGS)) -Isrc/edms -Isrc/edms/models -Isrc/fixpp $(ASM) -c -o $$@ $$<
-build/$(1)/shock.exe: $(GAMESRC:%.c=build/$(1)/libs/%.o) $(PHYSRC:%=build/$(1)/libs/%.o) build/$(1)/libs/src/amigagame/platform.o build/$(1)/libs/src/amigagame/sound.o build/$(1)/libs/src/amigagame/music.o $(AMIGASRC:%.c=build/$(1)/libs/%.o) build/$(1)/libcore.a
+build/$(1)/shock.exe: $(GAMESRC:%.c=build/$(1)/libs/%.o) $(PHYSRC:%=build/$(1)/libs/%.o) build/$(1)/libs/src/amigagame/platform.o build/$(1)/libs/src/amigagame/sound.o build/$(1)/libs/src/amigagame/music.o $(MAKEMUSIC:%.c=build/$(1)/libs/%.o) build/$(1)/libs/src/makemusic/loops.s.o $(AMIGASRC:%.c=build/$(1)/libs/%.o) build/$(1)/libcore.a
 	$(CXX) $(CPU_$(1)) $(CFLAGS) -Wl,-Map,$$@.map -o $$@ $$^
+build/$(1)/libs/src/makemusic/loops.s.o: src/makemusic/loops.s Makefile
+	@mkdir -p $$(@D)
+	$(VASM) -quiet -Fhunk -m68020 -o $$@ $$<
 build/$(1)/typer.exe: tests/typer/main.c Makefile
 	$(CC) $(CPU_$(1)) $(CFLAGS) -std=gnu99 -mcrt=nix20 -o $$@ $$<
 build/$(1)/libtest.exe: $(TESTSRC:%.c=build/$(1)/libs/%.o) build/$(1)/libcore.a
 	$(CC) $(CPU_$(1)) $(CFLAGS) -Wl,-Map,$$@.map -o $$@ $$^
 endef
+$(foreach b,020 060 host,$(MAKEMUSIC:%.c=build/$(b)/libs/%.o)): $(MAKEHDR)
 $(eval $(call RULES,020))
 $(eval $(call RULES,060))
 
 # Converts the game's music on the player's machine: one program for all processors.
-build/bench/makemusic.exe: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/plans.h src/makemusic/fm.h src/music/musfile.h Makefile
+build/bench/loops.o: src/makemusic/loops.s Makefile
 	@mkdir -p $(@D)
-	$(CC) -m68020-60 -mcrt=nix20 -O2 -std=gnu99 -Isrc/music -o $@ $(filter %.c,$^) -lm
-build/host/makemusic: src/makemusic/main.c src/makemusic/convert.c src/makemusic/fm.c src/makemusic/convert.h src/makemusic/plans.h src/makemusic/fm.h src/music/musfile.h Makefile
+	$(VASM) -quiet -Fhunk -m68020 -o $@ $<
+build/bench/makemusic.exe: src/makemusic/main.c $(MAKEMUSIC) build/bench/loops.o $(MAKEHDR)
+	@mkdir -p $(@D)
+	$(CC) -m68020-60 -mcrt=nix20 -O2 -std=gnu99 -Isrc/music -o $@ $(filter %.c %.o,$^)
+build/host/makemusic: src/makemusic/main.c $(MAKEMUSIC) $(MAKEHDR)
 	@mkdir -p $(@D)
 	$(HOSTCC) -O2 -Wall -Isrc/music -o $@ $(filter %.c,$^)
 
@@ -115,7 +125,7 @@ build/host/libtest: $(TESTSRC:%.c=build/host/libs/%.o) build/host/libcore.a
 build/host/libs/%.cpp.o: %.cpp $(GAMEHDR) $(LIBHDR) Makefile
 	@mkdir -p $(@D)
 	$(HOSTCC)++ $(HOSTFLAGS) $(PHYFLAGS) $(filter-out -std=gnu99,$(LIBFLAGS)) -Isrc/edms -Isrc/edms/models -Isrc/fixpp -c -o $@ $<
-build/host/shock: $(GAMESRC:%.c=build/host/libs/%.o) $(PHYSRC:%=build/host/libs/%.o) build/host/libs/src/host/platform.o build/host/libcore.a
+build/host/shock: $(GAMESRC:%.c=build/host/libs/%.o) $(PHYSRC:%=build/host/libs/%.o) build/host/libs/src/host/platform.o $(MAKEMUSIC:%.c=build/host/libs/%.o) build/host/libcore.a
 	$(HOSTCC)++ $(HOSTFLAGS) -o $@ $^
 
 check060: build/060/smoke.exe build/060/libtest.exe build/060/shock.exe

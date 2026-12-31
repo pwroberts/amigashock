@@ -35,6 +35,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "cybrnd.h"
 #include "drugs.h"
 #include "frprotox.h"
+#include "makemus.h"
 #include "gamepal.h"
 #include "gamestrn.h"
 #include "gamescr.h"
@@ -229,6 +230,7 @@ void init_all(void)
 	physics_init();
 
 	init_load_resources();
+	makemus();							// while there is much memory
 	init_3d_objects();
 	init_popups();
 	init_gamesys();
