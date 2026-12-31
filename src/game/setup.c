@@ -1144,6 +1144,7 @@ void setup_loop()
 {
    if (setup_mode == SETUP_CREDITS)
    {
+      MacTunePoll();                    // their music has more than one piece
       if (!scrntext_advance(credits_txtscrn,credits_inp))
          journey_credits_done();
       credits_inp=0;

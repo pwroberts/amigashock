@@ -13,7 +13,7 @@
 static const struct { const char *file, *title; } tunes[] = {
    { "titloop", "Main menu" }, { "thm1", "Medical" }, { "thm7", "Elevator" }, { "thm3", "Research and Storage" },
    { "thm0", "Maintenance and Flight deck" }, { "thm4", "Reactor and Engineering" }, { "thm2", "Executive" }, { "thm10", "Cyberspace" },
-   { "thm5", "Groves" }, { "thm6", "Security and Bridge" }, { "endloop", "Credits" } };
+   { "thm5", "Groves" }, { "thm6", "Security and Bridge" } };
 #define TUNES ((int)(sizeof(tunes) / sizeof(tunes[0])))
 
 static const char *slash(const char *dir)

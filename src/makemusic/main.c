@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* MakeMusic: turns the music of the player's own copy of the game into what the Amiga's sound chip can play.
-   Reads THM*.XMI, THM*.BIN, TITLOOP.XMI, ENDLOOP.XMI and CIT.OPL, and writes thm*.mus, titloop.mus and endloop.mus beside them.
+   Reads THM*.XMI, THM*.BIN, TITLOOP.XMI and CIT.OPL, and writes thm*.mus and titloop.mus beside them.
 
    makemusic [-f] [-v] [directory]        without -f, only what isn't there yet
                                           -n: without plans.h, -p: prints what it is made from */

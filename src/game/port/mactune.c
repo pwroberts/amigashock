@@ -11,6 +11,7 @@
 #define KEEP_FREE  (250 * 1024L)  /* of chip RAM: for sounds, and with little fast RAM for the game */
 #define PLENTY     (600 * 1024L)  /* for a second theme, more has to be left */
 #define AHEAD      150            /* 120ths of a second before a piece ends, the next one is chosen */
+#define TUNE       8              /* the pieces of the elevator's theme, which are played one after the other */
 #define HEADROOM   75             /* percent: speech and effects are louder than the music */
 
 extern uchar track_table[8][4], transition_table[9], layering_table[32][10], key_table[22][2];
@@ -28,7 +29,7 @@ static struct theme {
    long pcm_len, used;
 } themes[THEMES];
 static struct theme *current;
-static bool open_, alone;
+static bool open_, alone, credits;
 static int level = 100;
 static unsigned asked_for;       /* the piece, by mus_begun, whose layer has been chosen */
 static long uses;
@@ -37,8 +38,6 @@ static void name_of(int id, char *name)
 {
    if (id == MUSIC_MENU)
       strcpy(name, "titloop.mus");
-   else if (id == MUSIC_CREDITS)
-      strcpy(name, "endloop.mus");
    else
       sprintf(name, "thm%d.mus", id);
 }
@@ -256,8 +255,15 @@ void MacTunePoll(void)
    if (!open_)
       return;
    musdev_poll();
-   if (alone || mus_playing < 0)
+   if (mus_playing < 0 || (alone && !credits))
       return;
+   if (alone) {
+      musdev_lock();
+      if (mus_waiting == 0 && mus_length - mus_time < AHEAD)
+         mus_queue((mus_playing + 1) % TUNE, MUSIC_NONE);
+      musdev_unlock();
+      return;
+   }
    musdev_lock();
    left = mus_length - mus_time;
    half = mus_length / 2 - mus_time;
@@ -272,14 +278,17 @@ void MacTunePoll(void)
 
 void MacTunePlayAlone(int id)
 {
+   int file = id == MUSIC_CREDITS ? ELEVATOR_ZONE : id;
+
    if (!open_)
       return;
-   if (alone && current != NULL && current->id == id + 1 && mus_playing >= 0)
+   if (alone && credits == (id == MUSIC_CREDITS) && current != NULL && current->id == file + 1 && mus_playing >= 0)
       return;
    MacTuneKillCurrentTheme();
-   current = load(id);
+   current = load(file);
    if (current == NULL)
       return;
    alone = TRUE;
+   credits = id == MUSIC_CREDITS;
    start(0, MUSIC_NONE);
 }

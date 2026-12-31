@@ -74,9 +74,6 @@ static const short use_9[] = {
    24, 24, 24, 22, 21, 22, 57, 32, 32, 33, 59, 42, 37, 37, 32, 46, 40, 42, 42, 48, 37, 32, 46, 42,
    48, 37, 59, 40, 46, 37, 59, 37, 46, 57, 37, 59, 32,
 };
-static const short use_10[] = {
-   0,
-};
 
 /* steps: how often less() was needed. use: for each hit of the drums the one whose sample it gets.
    key_way: how to make each of the other samples, see ways[]. */
@@ -101,8 +98,6 @@ static const struct plan { unsigned check; short steps, kits; const short *use; 
      "3333333333331111311331111113333111" },
    { 1927632624u, 9, 61, use_9, 37,
      "3111111113312211331111111313333111333" },
-   { 617567601u, 0, 1, use_10, 5,
-     "13333" },
 };
 
 #endif
