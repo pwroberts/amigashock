@@ -37,7 +37,7 @@ Consider this a beta version. The whole game is there, with all levels, cyberspa
 
 Bare minimum:
 
-- 50MHz 68030, AGA, Kickstart 3.0, 4 MB Fast RAM
+- 50MHz 68030, AGA or RTG (Picasso96 or CyberGraphX), Kickstart 3.0, 4 MB Fast RAM
   - The game will launch on an unaccelerated A1200 with 4MB Fast RAM, but it will be
     unplayably slow. (Bear in mind that the PC version specifies a 486
     minimum and really needs a Pentium to play well!)

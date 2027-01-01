@@ -14,8 +14,8 @@ bool rtg_there(void);
 /* Whether the Workbench is on a graphics card. */
 bool rtg_workbench(void);
 
-/* A screen in the mode that suits the picture best, or NULL. */
-struct Screen *rtg_open(void);
+/* A screen in the mode that suits the picture best, or NULL. width: only modes of that width, or 0 for any. */
+struct Screen *rtg_open(int width);
 void rtg_close(void);
 
 void rtg_show(const uint8_t *pixels);

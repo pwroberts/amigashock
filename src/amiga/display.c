@@ -106,7 +106,7 @@ static bool open_window(int words)
    return true;
 }
 
-const char *display_open(bool tv, bool pal, int akiko, int rtg)
+const char *display_open(bool tv, bool pal, int akiko, int rtg, int rtg_width)
 {
    bool aga;
 
@@ -121,7 +121,7 @@ const char *display_open(bool tv, bool pal, int akiko, int rtg)
 
    /* Without AGA, a graphics card is the only way, whatever the Workbench is on. */
    if (rtg != 0 && rtg_there() && (rtg == 2 || !aga || rtg_workbench())) {
-      screen = rtg_open();
+      screen = rtg_open(rtg_width);
       if (screen != NULL) {
          card = true;
          if (open_window(1))

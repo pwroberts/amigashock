@@ -22,7 +22,8 @@ static struct RastPort port[2];
 static struct MsgPort *safe;            /* where a buffer's message arrives once it is no longer on the monitor */
 static int hidden;                      /* which one isn't on the monitor */
 static bool waiting;                    /* for that message */
-static int silent;                      /* how often it didn't come */
+static int silent;                      /* how often in a row it didn't come */
+static long late;                       /* and how often ever */
 static uint32_t swapped;
 static int scale, left, top, depth;
 static uint8_t *scaled;                 /* the picture at that size, or NULL if it is 1 */
@@ -60,7 +61,7 @@ bool rtg_workbench(void)
 
 /* The mode that the picture, enlarged by a whole number, fills best. The smallest of those, as it is the least work. One
    with 8 bits, if there is any, because there a new palette costs nothing. */
-static ULONG choose_mode(void)
+static ULONG choose_mode(int width)
 {
    ULONG id = INVALID_ID, best = INVALID_ID;
    long best_fill = 0, best_size = 0;
@@ -76,7 +77,7 @@ static ULONG choose_mode(void)
       h = GetCyberIDAttr(CYBRIDATTR_HEIGHT, id);
       bits = GetCyberIDAttr(CYBRIDATTR_DEPTH, id);
       times = w / DISPLAY_W < h / DISPLAY_H ? w / DISPLAY_W : h / DISPLAY_H;
-      if (times < 1 || bits < 8 || w > 4096 || h > 4096)
+      if ((width != 0 && w != width) || times < 1 || bits < 8 || w > 4096 || h > 4096)
          continue;
       fill = times * times * (DISPLAY_W * DISPLAY_H / 100) * 1000 / (w * h / 100);
       if ((bits == 8) != best_8)
@@ -121,9 +122,9 @@ static void open_buffers(void)
    hidden = 1;
 }
 
-struct Screen *rtg_open(void)
+struct Screen *rtg_open(int width)
 {
-   ULONG mode = choose_mode();
+   ULONG mode = choose_mode(width);
 
    if (mode == INVALID_ID)
       return NULL;
@@ -158,6 +159,7 @@ static void wait_safe(void)
    while (GetMsg(safe) == NULL)
       if (display_time() - swapped >= most) {
          silent++;
+         late++;
          waiting = false;
          return;
       }
@@ -288,7 +290,8 @@ void rtg_check(bool on)
    if (on)
       checked = wrong = 0;
    else
-      printf("graphics card: mode %08lx, %d x %d, %d bits, picture times %d, %d pictures in its memory%s. "
+      printf("graphics card: mode %08lx, %d x %d, %d bits, picture times %d, %d pictures in its memory, "
+             "no message that one is free %ld times. "
              "%ld checked, %ld wrong\n", GetVPModeID(&screen->ViewPort), screen->Width, screen->Height, depth, scale,
-             buffer[0] != NULL ? 2 : 1, silent > 0 ? ", no message when one is free" : "", checked, wrong);
+             buffer[0] != NULL ? 2 : 1, late, checked, wrong);
 }

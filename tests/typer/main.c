@@ -176,7 +176,8 @@ static void shot(const char *name)
    temp.BitMap = AllocBitMap(336, 1, 8, 0, NULL);
    for (int y = 0; y < 200; y++)
       ReadPixelLine8(&s->RastPort, 0, y, 320, pixels + y * 320, &temp);
-   sprites(pixels);
+   if (GetBitMapAttr(s->RastPort.BitMap, BMA_FLAGS) & BMF_STANDARD)       /* not on a graphics card */
+      sprites(pixels);
    fwrite(pixels, 1, 320 * 200, f);
    WaitBlit();
    FreeBitMap(temp.BitMap);

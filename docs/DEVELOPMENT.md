@@ -87,6 +87,12 @@ has no window.
   Intuition's own sprite with three colours (`shape_own` in `pointer.c`), and the mouse follows Intuition's position.
   `force_15khz_mode 1` in `shock.cfg` asks for a 15 kHz screen. `lines` in `tests/typer` measures by sprite collisions on
   which lines the chipset really draws; needs `--option uae_collision_level=full`.
+- **Graphics cards** (`src/amiga/rtg.c`) go through `cybergraphics.library`, which Picasso96 has too, and only if it is already
+  running: nothing is loaded for it otherwise. `use_rtg` 1 follows the Workbench's screen, or takes the card if there is no AGA.
+  The mode is the one that a whole multiple of 320 x 200 fills best, with 8 bits if there is any; with more, the picture is drawn
+  again for each new palette. Two pictures, swapped with `ChangeScreenBuffer`, waiting for its safe message. The game draws
+  the pointer. The script command `check` reads each shown picture back and compares it. Tried in FS-UAE with Picasso96 2.0
+  (`uaegfx`), with and without AGA; no real card yet.
 - **60 Hz by default** (`choose_mode` in `src/amiga/display.c`): NTSC, or DblNTSC if the Workbench's screen is doubled.
   `force_pal_mode 1` takes PAL or DblPAL, `force_15khz_mode 1` never a doubled one. If the monitor isn't in
   `Devs:Monitors`, it is the system's plain low resolution. A Workbench on the default monitor says nothing in its mode ID

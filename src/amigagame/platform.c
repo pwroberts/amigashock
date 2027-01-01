@@ -95,7 +95,11 @@ const char *platform_open(void)
 
    startup_directory();
    LoadPrefs();                        /* the choice of screen can't wait for the game */
-   problem = display_open(gShockPrefs.doForce15kHz, gShockPrefs.doForcePal, gShockPrefs.doAkiko, gShockPrefs.doRtg);
+   problem = display_open(gShockPrefs.doForce15kHz, gShockPrefs.doForcePal, gShockPrefs.doAkiko, gShockPrefs.doRtg, gShockPrefs.doRtgWidth);
+   if (problem == NULL && display_card() && script_running()) {
+      display_check(true);             /* says which mode it is, for the results of SpeedTest */
+      display_check(false);
+   }
    if (problem != NULL || script_running())
       return problem;
    pointer_colors = pointer_open();

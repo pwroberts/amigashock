@@ -5,7 +5,7 @@ A native port of System Shock (Looking Glass, 1994) to 68k Amigas, made
 with Claude, and based on the Mac source released by Night Dive Studios.
 
 There are other existing Amiga ports for PowerPC and AROS x86, but this
-one targets (high-end) 68K and AGA Amigas.
+one targets (high-end) 68K Amigas with AGA or a graphics card (RTG).
 
 Source code and new versions: https://github.com/pwroberts/amigashock
 
@@ -20,7 +20,8 @@ Important things to know:
   tested it - the fastest real Amiga I have is a 50MHz 68030, where it's
   barely playable (~2-7 fps) with reduced graphics detail. It will launch
   on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow.
-  AGA is required - OCS/ECS and RTG are not currently supported.
+  You need AGA, or a graphics card with Picasso96 or CyberGraphX. RTG
+  support is new, and has only been tried in an emulator so far.
 - This isn't an "enhanced edition" with modern controls, etc. - the intent
   is more like "what if 68K Amigas had hung on a bit longer and Looking
   Glass had released an Amiga port of Shock in 1995?" If you want creature
@@ -43,7 +44,7 @@ SYSTEM REQUIREMENTS
 
 Bare minimum:
 
-- 50MHz 68030, AGA, Kickstart 3.0, 4 MB Fast RAM
+- 50MHz 68030, AGA or RTG, Kickstart 3.0, 4 MB Fast RAM
   - The game will launch on an A1200 with 4MB Fast RAM, but it will be
     unplayably slow. (Bear in mind that the PC version specifies a 486
     minimum and really needs a Pentium to play well!)
@@ -175,6 +176,17 @@ modes.
 On a CD32, System Shock uses the Akiko chip for chunky-to-planar
 conversion if it benchmarks faster than software C2P. You can put
 "use_akiko 0" in shock.cfg to disable it.
+
+GRAPHICS CARDS (RTG)
+
+If Workbench is on a graphics card's screen, the game opens there too,
+otherwise it uses AGA. On an Amiga without AGA, it uses the graphics card
+wherever Workbench is. It prefers 320x200 in 256 colors, or a larger mode
+that it can fill with whole-number scaling, such as 640x400.
+
+"use_rtg 0" in shock.cfg turns this off, and "use_rtg 2" uses the graphics
+card whenever there is one. "rtg_width 640" allows only modes that are 640
+pixels wide, in case your monitor doesn't like the one the game chose.
 
 LICENSE
 
