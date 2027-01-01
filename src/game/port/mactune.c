@@ -115,6 +115,8 @@ static struct theme *load(int id)
       memcpy(t->head, first, MUS_HEADER);
       t->samples = malloc((((uchar)first[6] << 8 | first[7]) + 1) * sizeof(*t->samples));
    }
+   if (t->pcm == NULL && script_running())
+      printf("no memory for %s\n", name);
    if (t->samples == NULL || !read_all(fd, t->head + MUS_HEADER, head - MUS_HEADER) || !read_all(fd, t->pcm, pcm)) {
       drop(t);
       t = NULL;
@@ -131,6 +133,7 @@ static struct theme *load(int id)
 
 int MacTuneInit(void)
 {
+   static bool registered;
    int fd;
 
    if (open_)
@@ -143,6 +146,9 @@ int MacTuneInit(void)
    close(fd);
    if (!musdev_open())
       return -1;
+   if (!registered)
+      atexit(MacTuneShutdown);   /* chip RAM from AllocMem isn't given back by itself */
+   registered = TRUE;
    open_ = TRUE;
    mlimbs_status = 1;
    return 0;
