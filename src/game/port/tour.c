@@ -141,11 +141,12 @@ static void hear_machines(void)
    extern uchar music_layer(int piece, int half);
    int piece = MacTunePlaying();
 
-   if (!music_on || score_playing != NO_MUSIC_ZONE || mlimbs_machine == 0 || piece < 0 || piece == MUSIC_NONE)
+   if (!new_level || !music_on || score_playing != NO_MUSIC_ZONE || mlimbs_machine == 0 || piece < 0 || piece == MUSIC_NONE)
       return;
    current_request[0].pieceID = piece;
    current_request[1].pieceID = music_layer(piece, 0);
    MacTuneStartCurrentTheme();
+   new_level = FALSE;
 }
 
 static void roll(void)
@@ -164,9 +165,6 @@ static void roll(void)
    scene_frames = 0;
    scene_from = script_ticks();
    loading_from = script_loading;
-   if (new_level)
-      hear_machines();
-   new_level = FALSE;
 }
 
 static void summary(void)
@@ -475,6 +473,8 @@ static void give(int triple, int n)
    }
 }
 
+extern ulong obj_check_time;
+
 static void go(int level, int x, int y, int h)
 {
    extern void shock_alloc_ipal(void);
@@ -485,6 +485,7 @@ static void go(int level, int x, int y, int h)
    if (level != player_struct.level) {
       trap_teleport_func(0x4000, 0x4000, 0x4000, level);
       new_level = TRUE;
+      obj_check_time = 0;                     /* so that the game looks at once what is near */
    }
    if (player_struct.level != level) {
       script_fail("go", "the level didn't load");
@@ -730,6 +731,7 @@ void tour_frame(void)
    was_dead = player_struct.dead;
    if (tour_safe && !player_struct.dead)
       player_struct.energy = max(player_struct.energy, 200);
+   hear_machines();
    scene_frames++;
    check_view();
    if (doing == NOTHING)
