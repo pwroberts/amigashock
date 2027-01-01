@@ -36,8 +36,8 @@ STATE
 Consider this a beta version. The whole game is there, with all levels,
 cyberspace, sound effects, cutscenes, spoken logs and saved games
 (compatible with the PC CD-ROM version), but no-one has played it through
-from start to end yet. The music is new, and has only been tried in an
-emulator so far.
+from start to end yet. The music is new, and has been tried on a
+real CD32 and in an emulator.
 
 SYSTEM REQUIREMENTS
 

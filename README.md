@@ -24,14 +24,14 @@ Important things to know:
 A tour of all levels and groves, plus cyberspace:
 
 <a href="https://youtu.be/6ecX4AouiGw"><img src="https://i.ytimg.com/vi/6ecX4AouiGw/hqdefault.jpg" width="49%" alt="Watch the emulator tour on YouTube"></a><br>
-[FS-UAE emulator, max speed/full frame rate](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-Amiga-tour-0.22.mp4))
+[FS-UAE emulator, max speed/full frame rate](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.24/SystemShock-Amiga-tour-0.24.mp4))
 
-<a href="https://youtu.be/h-j6Af6yvwg"><img src="https://i.ytimg.com/vi/h-j6Af6yvwg/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a><br>
-[Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/h-j6Af6yvwg) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.22/SystemShock-CD32-tour-0.22.mp4)) - the frame rate sucks, but I wanted to show the game running on a real Amiga, and this is the highest spec I have :-)
+<a href="https://youtu.be/bDexEx9x3iU"><img src="https://i.ytimg.com/vi/bDexEx9x3iU/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a><br>
+[Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/bDexEx9x3iU) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.24/SystemShock-CD32-tour-0.24.mp4)) - the frame rate sucks, but I wanted to show the game running on a real Amiga, and this is the highest spec I have :-)
 
 ## State
 
-Consider this a beta version. The whole game is there, with all levels, cyberspace, sound effects, cutscenes, spoken logs and saved games (compatible with the PC CD-ROM version), but no-one has played it through from start to end yet. The music is new, and has only been tried in an emulator so far.
+Consider this a beta version. The whole game is there, with all levels, cyberspace, sound effects, cutscenes, spoken logs and saved games (compatible with the PC CD-ROM version), but no-one has played it through from start to end yet. The music is new, and has been tried on a real CD32 and in an emulator.
 
 ## System requirements
 
