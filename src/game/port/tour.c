@@ -256,9 +256,9 @@ static void new_game(void)
    extern bool create_initial_game_func(short, ulong, void *);
    extern void new_game_options(void), gamma_dealfunc(uint gamma_qvar);
 
-   if (music_on && gShockPrefs.soBackMusic) {
+   if (music_on) {                     /* start_music() does nothing until then. The player's choice isn't touched: it may get saved */
       music_later = TRUE;
-      music_on = gShockPrefs.soBackMusic = FALSE;
+      music_on = FALSE;
    }
    clear_player_data = TRUE;
    object_data_load();
@@ -277,8 +277,6 @@ static void new_game(void)
       SavePrefs();
    }
    change_mode_func(0, 0, (void *)GAME_LOOP);
-   if (music_later)
-      gShockPrefs.soBackMusic = TRUE;
 }
 
 /* The player as at the start of a new game, in the same place of the same world. As a saved game is loaded,

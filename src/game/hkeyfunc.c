@@ -41,6 +41,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "mfdext.h"
 #include "mactune.h"
 #include "musicai.h"
+#include "tour.h"
 #include "screen.h"
 #include "status.h"
 #include "tools.h"
@@ -71,7 +72,7 @@ void start_music(void)
 
 //•••   if (music_card)
 //•••   {
-	if (MacTuneInit() == 0)
+	if (!tour_music_later && MacTuneInit() == 0)
 	{
 	    	music_on = TRUE;
 		mlimbs_on = TRUE;
