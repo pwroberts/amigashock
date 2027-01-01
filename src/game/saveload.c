@@ -236,9 +236,12 @@ bool go_to_different_level(int targlevel)
 	//			  continues playing.  We'll do this by queueing up 3 additional chunks of music.
 	else if (music_on)
 	{
+		extern uchar music_layer(int piece, int half);
+		extern int score_playing;
+
 		for (int t = 0; t < 3; t++)
 		{
-			MacTuneQueueTune(mlimbs_boredom);
+			MacTuneQueue(mlimbs_boredom, score_playing == NO_MUSIC_ZONE ? music_layer(mlimbs_boredom, 0) : MUSIC_NONE);	// port: theme 0 has nothing but layers
 			mlimbs_boredom++;
 			if (mlimbs_boredom >= 8)
 				mlimbs_boredom = 0;

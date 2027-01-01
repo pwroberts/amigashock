@@ -56,6 +56,7 @@
 #include "newmfd.h"
 #include "miscqvar.h"
 #include "musicai.h"
+#include "mactune.h"
 #include "tour.h"
 
 static void check_fresh(void);
@@ -85,6 +86,7 @@ static const struct { const char *name; int triple; } weapons[] = {
 
 static enum { NOTHING, WALK, DASH, LOOK, SWEEP, FIGHT, FLY } doing;
 bool tour_safe;
+static bool new_level;
 static int to_x, to_y, passed, most;      /* 28ths of a second */
 static long started, last_turn;
 static fixang to_angle, from_angle;
@@ -130,6 +132,22 @@ static void begin_scene(const char *name, char *title)
    title_from = platform_ticks();
 }
 
+/* The theme of Maintenance and Flight deck has no notes, only the sounds of machines, which start with the next half of a piece: here
+   at once, as the piece before them can't be heard. */
+static void hear_machines(void)
+{
+   extern int score_playing;
+   extern char mlimbs_machine;
+   extern uchar music_layer(int piece, int half);
+   int piece = MacTunePlaying();
+
+   if (!music_on || score_playing != NO_MUSIC_ZONE || mlimbs_machine == 0 || piece < 0 || piece == MUSIC_NONE)
+      return;
+   current_request[0].pieceID = piece;
+   current_request[1].pieceID = music_layer(piece, 0);
+   MacTuneStartCurrentTheme();
+}
+
 static void roll(void)
 {
    strcpy(tour_scene, scene);
@@ -146,6 +164,9 @@ static void roll(void)
    scene_frames = 0;
    scene_from = script_ticks();
    loading_from = script_loading;
+   if (new_level)
+      hear_machines();
+   new_level = FALSE;
 }
 
 static void summary(void)
@@ -461,8 +482,10 @@ static void go(int level, int x, int y, int h)
    MapElem *tile;
    ObjLoc at;
 
-   if (level != player_struct.level)
+   if (level != player_struct.level) {
       trap_teleport_func(0x4000, 0x4000, 0x4000, level);
+      new_level = TRUE;
+   }
    if (player_struct.level != level) {
       script_fail("go", "the level didn't load");
       return;
