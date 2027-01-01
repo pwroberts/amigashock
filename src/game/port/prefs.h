@@ -22,6 +22,7 @@ typedef struct
    Boolean doFps;            /* frames per second at the top left */
    Boolean doForce15kHz;     /* always a 15 kHz screen, even if the Workbench uses a 31 kHz one */
    short doAkiko;            /* the CD32's Akiko chip for the bitplanes: 0 never, 1 if it is faster, 2 always */
+   short doRtg;              /* a graphics card: 0 never, 1 if the Workbench is on it or there is no AGA, 2 always */
    Boolean doForcePal;       /* a 50 Hz screen; else it has 60 Hz, as on the PC (nearly: 70) */
 } ShockPrefs;
 

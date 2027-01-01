@@ -10,12 +10,17 @@
 #define DISPLAY_W 320
 #define DISPLAY_H 200
 
-/* Opens a screen of the operating system, with 60 Hz, where 200 lines fill the monitor, or 50 Hz
+/* rtg: use a graphics card (Picasso96 or CyberGraphX): 0 never, 1 if the Workbench is on one or there is no AGA,
+   2 whenever there is one. The rest is about AGA only.
+   Opens a screen of the operating system, with 60 Hz, where 200 lines fill the monitor, or 50 Hz
    for pal. It is doubled (31 kHz) if the Workbench is, unless tv asks for 15 kHz. If there is no
    driver for such a monitor, it is the system's normal low resolution. Returns 0, or a text saying
    what went wrong. akiko: the CD32's chip for bitplanes: 0 never, 1 if it is faster, 2 always. */
-const char *display_open(bool tv, bool pal, int akiko);
+const char *display_open(bool tv, bool pal, int akiko, int rtg);
 void display_close(void);
+
+/* Whether that is a graphics card's screen. It has no sprites of the chipset. */
+bool display_card(void);
 
 /* The screen's window, which gets the input. */
 struct Window *display_window(void);

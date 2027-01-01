@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The game's picture on an Amiga screen, in 256 colours (AGA).
+/* The game's picture on an Amiga screen, in 256 colours: AGA here, a graphics card (RTG) in rtg.c.
 
    The screen belongs to the operating system, so the game can be started from
    Workbench and left again. Only the bitplanes are written directly. */
@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include "c2p.h"
 #include "display.h"
+#include "rtg.h"
 
 static struct Screen *screen;
 static struct Window *window;
@@ -31,6 +32,7 @@ static ULONG swapped;                   /* the frame in which that changed */
 static Object *no_pointer;
 static struct BitMap *no_picture;
 static uint8_t *last[2];                /* what the pictures are, or NULL */
+static bool card;                       /* the screen is a graphics card's, and none of the above is used but the window */
 struct Device *TimerBase;
 static struct timerequest timer;
 
@@ -86,18 +88,56 @@ static void open_second(void)
       hidden = 1;
 }
 
-const char *display_open(bool tv, bool pal, int akiko)
+/* The screen's window. The system's pointer shows nothing in it. words: how wide that pointer is, in 16 pixels. */
+static bool open_window(int words)
 {
+   window = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)screen, WA_Left, 0, WA_Top, 0,
+                           WA_Width, screen->Width, WA_Height, screen->Height, WA_Borderless, TRUE,
+                           WA_Backdrop, TRUE, WA_Activate, TRUE, WA_RMBTrap, TRUE, WA_NoCareRefresh, TRUE,
+                           WA_ReportMouse, TRUE,
+                           TAG_DONE);
+   no_picture = AllocBitMap(16 * words, 1, 2, BMF_CLEAR | BMF_DISPLAYABLE, NULL);
+   if (no_picture != NULL)
+      no_pointer = NewObject(NULL, (STRPTR)POINTERCLASS, POINTERA_BitMap, (ULONG)no_picture, POINTERA_WordWidth, words,
+                             POINTERA_XResolution, POINTERXRESN_LORES, TAG_DONE);
+   if (window == NULL || no_pointer == NULL)
+      return false;
+   SetWindowPointer(window, WA_Pointer, (ULONG)no_pointer, TAG_DONE);
+   return true;
+}
+
+const char *display_open(bool tv, bool pal, int akiko, int rtg)
+{
+   bool aga;
 
    if (GfxBase->LibNode.lib_Version < 39)
       return "Kickstart 3.0 or higher is needed";
    /* SetPatch does this, but it isn't always there (CD32, bare boot disk). */
    SetChipRev(SETCHIPREV_BEST);
-   if (!(GfxBase->ChipRevBits0 & GFXF_AA_LISA))
-      return "the AGA chipset is needed";
+   aga = (GfxBase->ChipRevBits0 & GFXF_AA_LISA) != 0;
 
    if (OpenDevice((STRPTR)TIMERNAME, UNIT_MICROHZ, &timer.tr_node, 0) == 0)
       TimerBase = timer.tr_node.io_Device;
+
+   /* Without AGA, a graphics card is the only way, whatever the Workbench is on. */
+   if (rtg != 0 && rtg_there() && (rtg == 2 || !aga || rtg_workbench())) {
+      screen = rtg_open();
+      if (screen != NULL) {
+         card = true;
+         if (open_window(1))
+            return NULL;
+         display_close();
+         return "can't open a window";
+      }
+      if (!aga) {
+         display_close();
+         return "the graphics card has no screen mode of 320 x 200 or more that works";
+      }
+   }
+   if (!aga) {
+      display_close();
+      return "the AGA chipset or a graphics card (Picasso96 or CyberGraphX) is needed";
+   }
 
    InitBitMap(&bitmap[0], 8, DISPLAY_W, DISPLAY_H);
    planes[0] = AllocMem(8 * C2P_PLANE, MEMF_CHIP | MEMF_CLEAR);
@@ -116,22 +156,11 @@ const char *display_open(bool tv, bool pal, int akiko)
       display_close();
       return "can't open a screen in 256 colours";
    }
-   window = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)screen, WA_Left, 0, WA_Top, 0,
-                           WA_Width, DISPLAY_W, WA_Height, DISPLAY_H, WA_Borderless, TRUE,
-                           WA_Backdrop, TRUE, WA_Activate, TRUE, WA_RMBTrap, TRUE, WA_NoCareRefresh, TRUE,
-                           WA_ReportMouse, TRUE,
-                           TAG_DONE);
-   /* The system's pointer shows nothing. It is as wide as the game's own (pointer.c), as all
-      sprites have to be read in the same way. */
-   no_picture = AllocBitMap(64, 1, 2, BMF_CLEAR | BMF_DISPLAYABLE, NULL);
-   if (no_picture != NULL)
-      no_pointer = NewObject(NULL, (STRPTR)POINTERCLASS, POINTERA_BitMap, (ULONG)no_picture, POINTERA_WordWidth, 4,
-                             POINTERA_XResolution, POINTERXRESN_LORES, TAG_DONE);
-   if (window == NULL || no_pointer == NULL) {
+   /* The pointer is as wide as the game's own (pointer.c), as all sprites have to be read in the same way. */
+   if (!open_window(4)) {
       display_close();
       return "can't open a window";
    }
-   SetWindowPointer(window, WA_Pointer, (ULONG)no_pointer, TAG_DONE);
    /* The new screen is all 0 too. Without the memory, everything is converted each time. */
    last[0] = AllocMem(C2P_LAST, MEMF_ANY | MEMF_CLEAR);
    if (last[0] != NULL)
@@ -153,7 +182,8 @@ void display_close(void)
       ClearPointer(window);
       CloseWindow(window);
    }
-   if (screen != NULL) {
+   rtg_close();
+   if (screen != NULL && !card) {
       for (int i = 0; i < 2; i++) {
          if (buffer[i] != NULL)
             FreeScreenBuffer(screen, buffer[i]);
@@ -180,6 +210,12 @@ void display_close(void)
    no_pointer = NULL;
    no_picture = NULL;
    TimerBase = NULL;
+   card = false;
+}
+
+bool display_card(void)
+{
+   return card;
 }
 
 struct Window *display_window(void)
@@ -212,6 +248,8 @@ void display_palette(const uint8_t *pal)
    for (int i = 0; i < 256 * 3; i++)
       table[1 + i] = pal[i] * 0x01010101UL;
    LoadRGB32(&screen->ViewPort, table);
+   if (card)
+      rtg_palette_changed();
 }
 
 /* For the search for lines that flash on a real machine. */
@@ -256,6 +294,10 @@ static void check_picture(const uint8_t *pixels, const uint8_t *chip)
 void display_check(bool on)
 {
    checking = on;
+   if (card) {
+      rtg_check(on);
+      return;
+   }
    if (on)
       checked = wrong_groups = seen_writing = 0, least_chip = least_fast = ~0UL, shown_unfinished = 0;
    else {
@@ -274,14 +316,16 @@ void display_check(bool on)
 void display_test(int what, int ms, const uint8_t *pixels, const uint8_t *pal)
 {
    uint32_t start = display_time();
-   uint8_t *unseen = what == 4 ? AllocMem(8 * C2P_PLANE, MEMF_CHIP) : NULL;
+   uint8_t *unseen = what == 4 && !card ? AllocMem(8 * C2P_PLANE, MEMF_CHIP) : NULL;
    bool was = c2p_use_akiko(what == 2);
    int turns = 0;
 
    for (; display_time() - start < ms; turns++) {
       WaitTOF();
       if (what == 1 || what == 2) {
-         if (buffer[1] == NULL || buffer[0] == NULL)
+         if (card)
+            rtg_show(pixels);
+         else if (buffer[1] == NULL || buffer[0] == NULL)
             c2p(pixels, planes[0], NULL);
          else {
             WaitTOF();
@@ -304,6 +348,10 @@ void display_test(int what, int ms, const uint8_t *pixels, const uint8_t *pal)
 
 void display_show(const uint8_t *pixels)
 {
+   if (card) {
+      rtg_show(pixels);
+      return;
+   }
    if (checking) {
       ULONG chip = AvailMem(MEMF_CHIP), fast = AvailMem(MEMF_FAST);
 
@@ -344,6 +392,10 @@ void display_read(uint8_t *pixels, uint8_t *pal)
    GetRGB32(screen->ViewPort.ColorMap, 0, 256, colors);
    for (int i = 0; i < 256 * 3; i++)
       pal[i] = colors[i] >> 24;
+   if (card) {
+      rtg_read(pixels);
+      return;
+   }
 
    WaitBlit();
    temp.Layer = NULL;

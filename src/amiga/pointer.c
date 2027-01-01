@@ -5,7 +5,9 @@
 
    On a screen with doubled lines (31 kHz) the bitplanes take the time in which the chipset
    would read all sprites but the first. The others then keep the last line they got: they are
-   vertical lines from the top to the bottom. So there the pointer is the system's own. */
+   vertical lines from the top to the bottom. So there the pointer is the system's own.
+
+   A graphics card doesn't show these sprites at all. */
 
 #include <graphics/gfxbase.h>
 #include <graphics/sprite.h>
@@ -97,6 +99,8 @@ int pointer_open(void)
    static const uint8_t nothing[POINTER_W];
 
    bank_now = -1;
+   if (display_card())
+      return 0;                           /* the game draws the pointer, in all its colours */
    single = display_sprites() < 4;
    if (single)
       return 3;
