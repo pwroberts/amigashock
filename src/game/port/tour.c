@@ -62,6 +62,7 @@ static void check_fresh(void);
 extern void select_current_target(ObjID id, bool force_mfd);
 extern void hudobj_set_id(short id, bool val);
 extern void init_newmfd(void);
+extern void musicai_clear(void);
 extern bool reload_weapon_hotkey(short keycode, ulong context, void *data);
 extern errtype trap_teleport_func(int x, int y, int z, int level);
 extern void get_phys_state(int ph, State *new_state, ObjID id);
@@ -120,6 +121,8 @@ static void end_scene(void)
 static void begin_scene(const char *name, char *title)
 {
    end_scene();
+   if (tour_safe)
+      musicai_clear();
    strcpy(scene, name);
    fails_before = script_fails();
    script_title(title, TRUE);
@@ -137,6 +140,7 @@ static void roll(void)
    if (tour_safe) {                           /* a creature may have been quicker than the title */
       player_struct.hit_points = max(player_struct.hit_points, PLAYER_MAX_HP * 5 / 6);
       player_struct.cspace_hp = PLAYER_MAX_HP;
+      musicai_clear();                        /* or the music's alarm for much damage goes on for the rest of the tour */
    }
    check_fresh();
    scene_frames = 0;

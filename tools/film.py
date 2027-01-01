@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Films the tour of all levels (tools/make_tour.py) on an emulated Amiga, with its title cards and its sound.
+"""Films the tour of all levels (tools/make_tour.py) on an emulated Amiga, with its title cards, its sound and its music.
 
   tools/film.py [--cpu 68060] [--level N ...] [--out FILE.mp4]
 
 The game writes each picture that it shows, with the Amiga's time (the script command film), and the emulator's own sound goes
 to a file instead of a loudspeaker. The two are put together by when the pictures arrive here. It runs in real time, as fast as
-the emulator is, which says nothing about a real Amiga. Needs ffmpeg and about 1.5 GB. The film shows the game's own art, so
+the emulator is, which says nothing about a real Amiga. Needs ffmpeg, about 1.5 GB, and the music's files
+(build/host/makemusic build/music). The film shows the game's own art, so
 don't add it to the repository.
 """
 import argparse
@@ -22,7 +23,7 @@ from pathlib import Path
 from amiga_run import run
 from make_tour import tour
 from paths import ROOT
-from play import data_files
+from play import MUSIC, data_files
 
 OUT = ROOT / "build/film"
 HEAD, PAL, BITS = 8, 768, 64000
@@ -78,7 +79,7 @@ def main():
     (OUT / "shock.cfg").write_text("fps 0\n")
     (OUT / "openal.conf").write_text(f"[general]\ndrivers = wave\n[wave]\nfile = {sound}\n")
     os.environ["ALSOFT_CONF"] = str(OUT / "openal.conf")
-    files = {f"data/{q.name.lower()}": q for q in data_files()}
+    files = {f"data/{q.name.lower()}": q for q in [*data_files(), *MUSIC.glob("*.mus")]}
     files.update({"script.txt": OUT / "script.txt", "shock.cfg": OUT / "shock.cfg"})
     seen, heard, stop = [], [], threading.Event()
     threads = [threading.Thread(target=watch, args=v) for v in ((film, seen, stop), (sound, heard, stop))]
