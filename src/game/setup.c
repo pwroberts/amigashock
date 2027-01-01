@@ -243,11 +243,11 @@ bool setup_sound_on=FALSE;
 
 // -------------------------------------------------------------
 // start_setup_sound()
-bool start_setup_sound(int credits)
+bool start_setup_sound(int which)
 {
    if (!music_on)
       return FALSE;
-   MacTunePlayAlone(credits ? MUSIC_CREDITS : MUSIC_MENU);
+   MacTunePlayAlone(which);
    setup_sound_on = TRUE;
    return TRUE;
 }
@@ -533,7 +533,7 @@ errtype journey_credits_func(bool draw_stuff)
    if (draw_stuff)
    {
 	   end_setup_sound();
-	   start_setup_sound(TRUE);
+	   start_setup_sound(MUSIC_CREDITS);
    }
    return(OK);
 }
@@ -543,7 +543,7 @@ void journey_credits_done()
    if ((current_cutscene != WIN_CUTSCENE)&&(current_cutscene != SECRET_EXIT_TO_DOS_CUTSCENE))
    {
       musicai_shutdown();
-	   start_setup_sound(0);
+	   start_setup_sound(MUSIC_MENU);
    }
    scrntext_free(credits_txtscrn);
    if (current_cutscene == WIN_CUTSCENE)
@@ -1099,7 +1099,7 @@ void setup_start()
          journey_credits_func(FALSE);
          break;
    }
-   start_setup_sound(setup_mode == SETUP_CREDITS);
+   start_setup_sound(setup_mode == SETUP_CREDITS ? MUSIC_ENDING : MUSIC_MENU);    // it opens with the credits after winning
 }
 
 //#define SAFETY_PUPS_NIECE

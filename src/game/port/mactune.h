@@ -10,7 +10,8 @@ extern Boolean gReadyToQueue;    /* time to choose the next piece */
 extern Boolean gReadyForLayer;   /* time to choose what goes over the second half of this one */
 
 #define MUSIC_MENU    20         /* for MacTuneLoadTheme, besides the levels' */
-#define MUSIC_CREDITS 21
+#define MUSIC_CREDITS 21         /* from the menu: the elevator's */
+#define MUSIC_ENDING  22         /* the credits after winning */
 #define MUSIC_NONE    255
 
 int  MacTuneInit(void);          /* 0 if it worked */
@@ -27,7 +28,7 @@ void MacTuneLayer(int layer);
 /* Once per frame: sets the flags above. */
 void MacTunePoll(void);
 int  MacTunePlaying(void);       /* the piece, MUSIC_NONE for silence, or -1 */
-/* Plays the menu's music or the credits' until something else is played. */
+/* Plays one of the three above until something else is played. */
 void MacTunePlayAlone(int theme);
 
 extern bool music_in_scripts;    /* scripts have no music, unless they ask for it */

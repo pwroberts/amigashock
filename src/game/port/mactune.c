@@ -12,6 +12,7 @@
 #define PLENTY     (600 * 1024L)  /* for a second theme, more has to be left */
 #define AHEAD      150            /* 120ths of a second before a piece ends, the next one is chosen */
 #define TUNE       8              /* the pieces of the elevator's theme, which are played one after the other */
+#define ENDING_PIECE 3            /* of cyberspace's theme */
 #define HEADROOM   75             /* percent: speech and effects are louder than the music */
 
 extern uchar track_table[8][4], transition_table[9], layering_table[32][10], key_table[22][2];
@@ -278,7 +279,8 @@ void MacTunePoll(void)
 
 void MacTunePlayAlone(int id)
 {
-   int file = id == MUSIC_CREDITS ? ELEVATOR_ZONE : id;
+   /* the PC's ENDLOOP.XMI is the same, note for note, as a piece of cyberspace's theme */
+   int file = id == MUSIC_CREDITS ? ELEVATOR_ZONE : id == MUSIC_ENDING ? CYBERSPACE_SCORE_BASE : id;
 
    if (!open_)
       return;
@@ -290,5 +292,5 @@ void MacTunePlayAlone(int id)
       return;
    alone = TRUE;
    credits = id == MUSIC_CREDITS;
-   start(0, MUSIC_NONE);
+   start(id == MUSIC_ENDING ? ENDING_PIECE : 0, MUSIC_NONE);
 }

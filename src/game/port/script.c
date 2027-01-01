@@ -397,7 +397,7 @@ void script_wait(long until)
 
 static void music(int what)
 {
-   extern bool start_setup_sound(int credits);
+   extern bool start_setup_sound(int which);
    extern void start_music(void), stop_music(void);
 
    if (what == 2) {
@@ -417,7 +417,7 @@ static void music(int what)
       }
       music_on = mlimbs_on = TRUE;
       if (_current_loop == SETUP_LOOP)
-         start_setup_sound(FALSE);
+         start_setup_sound(MUSIC_MENU);
       else
          start_music();
    }

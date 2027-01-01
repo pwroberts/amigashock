@@ -1,0 +1,43 @@
+# The music of both credits, in real time; needs --music: the menu's Credits play Elevator, those after winning a tune of cyberspace.
+rate 0
+run 3
+music 1
+run 10
+music 2
+press upkey
+run 2
+press upkey
+run 2
+press enter
+run 20
+say the menu's credits
+music 2
+shot credits1
+press esc
+run 10
+say the menu again
+music 2
+press downkey
+run 2
+press enter
+run 10
+press downkey
+run 2
+press enter
+run 30
+say in the game
+music 2
+cutscene 2
+run 40
+say the credits after winning
+music 2
+shot credits2
+seconds 16
+run 5
+say still
+music 2
+press esc
+run 10
+say their second time
+music 2
+quit
