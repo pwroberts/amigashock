@@ -110,7 +110,7 @@ bool toggle_music_func(short, ulong, void*)
 		if (mlimbs_status == 1)
 			message_info("Music on.");
 		else
-			message_info("No music: run MakeMusic first.");
+			message_info("No music files: see README.txt.");
 	}
 	
 	SavePrefs();

@@ -15,5 +15,5 @@ System Shock: Classic (Steam)
 
 README.txt says which files can stay out to save space.
 
-For music, copy the SOUND directory here too, as a drawer of its own, and
-then start MakeMusic: see README.txt.
+For music, copy the SOUND directory here too, as a drawer of its own. The
+game converts it when it starts: see README.txt.

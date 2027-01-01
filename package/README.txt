@@ -98,18 +98,15 @@ If you want to save space, you can leave out:
 3. For music, copy the original's SOUND directory into the same drawer, so
    that there is a drawer SystemShock/data/SOUND:
 
-   PC CD-ROM: HD\SOUND
-   Enhanced Edition: res\pc\hd\sound
-   System Shock: Classic: SSHOCK\SOUND
+   PC CD-ROM version: copy HD\SOUND directory into SystemShock/data
+   Enhanced Edition: copy res\pc\hd\sound directory into SystemShock/data
+   System Shock: Classic: copy SSHOCK\SOUND directory in SystemShock/data
 
-   The first time the game starts, it turns the original's Sound Blaster
-   music into something the Amiga's sound chip can play. That is needed
-   only once, and shows how far it is. It should take less than a minute
-   on a 68060 and a few minutes on a 50MHz 68030.
-   ESC skips it. Tracks that are finished stay, and the next start goes on
-   with the rest. To do it without the game, double-click MakeMusic.
-   You can delete data/SOUND afterwards. The game works without this step,
-   but then it has no music.
+   The first time the game starts, it will convert the original music into
+   an Amiga-compatible 4-channel format. It may take several minutes on a
+   slower CPU.
+   
+   After the music has been converted, you can delete data/SOUND.
 
 If the game stops with "Could not open string resource", the data files
 aren't in SystemShock/data.

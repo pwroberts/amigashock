@@ -132,7 +132,7 @@ Where things are:
 ### Music
 
 The game's music is in short pieces that `src/game/airupt.c` and `musicai.c` choose from by what happens, with layers of half a piece over
-them. It can't be published, so the player's own machine converts it: `src/makemusic` (MakeMusic) reads the Sound Blaster version
+them. It can't be published, so the player's own machine converts it: `src/makemusic` reads the Sound Blaster version
 (`THM*.XMI`, `THM*.BIN`, `CIT.OPL`), computes samples of its FM instruments, fits every piece into four channels, and writes
 `data/thm*.mus`. Those aren't MODs: the format is in `src/music/musfile.h`, with times of 1/120 s, so that no theme's rhythm gets bent.
 
@@ -143,7 +143,7 @@ them. It can't be published, so the player's own machine converts it: `src/makem
   the same files.
 
 - The game does that itself when it starts and there are files that aren't converted yet (`src/game/port/makemus.c`), with a progress bar
-  and ESC to skip. `makemusic` is the same as a program of its own. `makeall.c` is what both share, `-convert` lets a script see it.
+  and ESC to skip. `makemusic` is the same as a program of its own, for development: it isn't in the archive. `makeall.c` is what both share, `-convert` lets a script see it.
 - Most of the time goes into imitating the FM chip and into the filter behind it. `loops.s` has those two loops, and `loops.c` the same in C:
   the results have to be the same to the last bit, on all machines, which is also why `mathfn.h` has functions of its own (those of the
   C library need `mathieeedoubtrans.library` besides). Notes that several samples need are kept, up to 1.5 MB, also for the next tune.

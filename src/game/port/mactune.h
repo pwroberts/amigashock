@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
    Based on the Mac source, Copyright (C) 2015-2018 Night Dive Studios, LLC. */
-/* The background music: files made by MakeMusic (src/makemusic) from the player's own copy of the game. The names are
+/* The background music: files made by makemus.c (with src/makemusic) from the player's own copy of the game. The names are
    those of the Mac's player, which the game's code calls. Without the files there is no music. */
 #ifndef MACTUNE_H
 #define MACTUNE_H
