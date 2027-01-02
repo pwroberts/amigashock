@@ -7,7 +7,7 @@
 #include "startup.h"
 
 /* For the Version command. */
-const char startup_version[] __attribute__((used)) = "$VER: SystemShock 0.24 (31.12.2026)";
+const char startup_version[] __attribute__((used)) = "$VER: SystemShock 0.25 (1.1.2027)";
 
 /* The C library moves to a stack of this size if the one it got is smaller. */
 unsigned long __stack = 100000;
