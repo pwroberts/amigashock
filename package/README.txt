@@ -20,8 +20,8 @@ Important things to know:
   tested it - the fastest real Amiga I have is a 50MHz 68030, where it's
   barely playable (~2-7 fps) with reduced graphics detail. It will launch
   on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow.
-  You need AGA, or a graphics card with Picasso96 or CyberGraphX. RTG
-  support is new, and has only been tried in an emulator so far.
+  AGA or RTG is required, although RTG has only been tested in an
+  emulator. OCS and ECS are not supported.
 - This isn't an "enhanced edition" with modern controls, etc. - the intent
   is more like "what if 68K Amigas had hung on a bit longer and Looking
   Glass had released an Amiga port of Shock in 1995?" If you want creature
@@ -44,7 +44,7 @@ SYSTEM REQUIREMENTS
 
 Bare minimum:
 
-- 50MHz 68030, AGA or RTG, Kickstart 3.0, 4 MB Fast RAM
+- 50MHz 68030, AGA or RTG, Kickstart 3.0+, 4 MB Fast RAM
   - The game will launch on an A1200 with 4MB Fast RAM, but it will be
     unplayably slow. (Bear in mind that the PC version specifies a 486
     minimum and really needs a Pentium to play well!)
@@ -58,7 +58,7 @@ Playable-ish:
 
 Recommended:
 
-- 50MHz 68060, 16MB Fast RAM
+- 50MHz 68060, 16MB Fast RAM (or PiStorm)
 - ~100 MB hard drive space for the English cutscenes and audiologs
   (or about 315 MB if you just copy everything)
 
@@ -177,16 +177,21 @@ On a CD32, System Shock uses the Akiko chip for chunky-to-planar
 conversion if it benchmarks faster than software C2P. You can put
 "use_akiko 0" in shock.cfg to disable it.
 
-GRAPHICS CARDS (RTG)
+GRAPHICS CARDS (RTG) - EXPERIMENTAL
 
-If Workbench is on a graphics card's screen, the game opens there too,
-otherwise it uses AGA. On an Amiga without AGA, it uses the graphics card
-wherever Workbench is. It prefers 320x200 in 256 colors, or a larger mode
-that it can fill with whole-number scaling, such as 640x400.
+Note: RTG support has only been tested in an emulator so far.
 
-"use_rtg 0" in shock.cfg turns this off, and "use_rtg 2" uses the graphics
-card whenever there is one. "rtg_width 640" allows only modes that are 640
-pixels wide, in case your monitor doesn't like the one the game chose.
+If Workbench is on an RTG screen, the game will open a screen there too
+- otherwise it opens an AGA screen. It prefers 320x200 in 256 colors, or
+a larger mode that it can fill with whole-number scaling, such as 640x400.
+
+Possible values for "use_rtg" option in shock.cfg:
+* 0: Disable RTG
+* 1: Use RTG if Workbench is on an RTG screen (default)
+* 2: Always use RTG if available
+
+"rtg_width 640" allows only modes that are 640 pixels wide, in case your
+monitor doesn't like the mode the game chose.
 
 LICENSE
 

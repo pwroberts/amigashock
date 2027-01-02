@@ -5,11 +5,11 @@ A native port of [System Shock](https://en.wikipedia.org/wiki/System_Shock) (Loo
 Important things to know:
 
 - **You need your own copy of the original game to play** - the game data is not included in the Mac source release. Either the 1994 PC CD-ROM version or the 2015 Enhanced Edition from Steam (not the 2023 full remake) will work. 
-- **You need a 68060 (or an emulator) to run the game _reasonably well_**. It's probably quite playable on a 68040, but I don't have one, so I haven't tested it - the fastest real Amiga I have is a 50MHz 68030, where it's _barely_ playable (~2-7 fps) with reduced graphics detail. It will *run* on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow. You need AGA, or a graphics card with Picasso96 or CyberGraphX. RTG support is new, and has only been tried in an emulator so far.
+- **You need a 68060 (or an emulator) to run the game _reasonably well_**. It's probably quite playable on a 68040, but I don't have one, so I haven't tested it - the fastest real Amiga I have is a 50MHz 68030, where it's _barely_ playable (~2-7 fps) with reduced graphics detail. It will *run* on an unaccelerated A1200 with 4MB Fast RAM, but it will be a slideshow. AGA or RTG is required, although RTG has only been tested in an emulator. OCS and ECS are not supported.
 - This isn't an "enhanced edition" with modern controls, etc. - the intent is more like "what if 68K Amigas had hung on a bit longer and Looking Glass had released an Amiga port of Shock in 1995?" If you want creature comforts like modern mouselook, play the Enhanced Edition on Steam 😅 Where controls or game balance diverged between PC and Mac versions, we tried to follow the PC version, because that will always be the canonical version for me :-)
 - This is an unofficial project, not made or supported by Night Dive Studios.
 
-## Screenshots (emulated)
+## Screenshots (from FS-UAE emulator)
 
 | ![Research](docs/screenshots/science.png) | ![A maintenance robot, Research](docs/screenshots/repair-bot.png) | ![Cyborg warriors, Storage](docs/screenshots/cyborgs.png) |
 |:---:|:---:|:---:|
@@ -19,12 +19,12 @@ Important things to know:
 | ![Cyberspace](docs/screenshots/cyberspace.png) | ![Cyberdogs](docs/screenshots/cyberspace-fight.png) | ![The full-screen map](docs/screenshots/map.png) |
 | Cyberspace | Cyberdogs | The full-screen map |
 
-## Videos
+## Videos (emulated and real)
 
 A tour of all levels and groves, plus cyberspace:
 
-<a href="https://youtu.be/6ecX4AouiGw"><img src="https://i.ytimg.com/vi/6ecX4AouiGw/hqdefault.jpg" width="49%" alt="Watch the emulator tour on YouTube"></a><br>
-[FS-UAE emulator, max speed/full frame rate](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.24/SystemShock-Amiga-tour-0.24.mp4))
+<a href="https://youtu.be/PzIRe_GAgCA"><img src="https://i.ytimg.com/vi/PzIRe_GAgCA/hqdefault.jpg" width="49%" alt="Watch the emulator tour on YouTube"></a><br>
+[FS-UAE emulator, max speed/full frame rate](https://youtu.be/PzIRe_GAgCA) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.25/SystemShock-Amiga-tour-0.25.mp4))
 
 <a href="https://youtu.be/Rm6ikyH1yxs"><img src="https://i.ytimg.com/vi/Rm6ikyH1yxs/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a><br>
 [Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/Rm6ikyH1yxs) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.25/SystemShock-CD32-tour-0.24.1.mp4)) - the frame rate sucks, but I wanted to show the game running on a real Amiga, and this is the highest spec I have :-)
@@ -37,7 +37,7 @@ Consider this a beta version. The whole game is there, with all levels, cyberspa
 
 Bare minimum:
 
-- 50MHz 68030, AGA or RTG (Picasso96 or CyberGraphX), Kickstart 3.0, 4 MB Fast RAM
+- 50MHz 68030, AGA or RTG (P96 or CGX), Kickstart 3.0+, 4 MB Fast RAM
   - The game will launch on an unaccelerated A1200 with 4MB Fast RAM, but it will be
     unplayably slow. (Bear in mind that the PC version specifies a 486
     minimum and really needs a Pentium to play well!)
@@ -51,7 +51,7 @@ Playable-ish:
 
 Recommended:
 
-- 50MHz 68060, 16MB Fast RAM
+- 50MHz 68060, 16MB Fast RAM (or PiStorm)
 - ~100 MB hard drive space for the English cutscenes and audiologs
   (or about 315 MB if you just copy everything)
 
@@ -83,7 +83,6 @@ On a Mac with Apple Silicon, with Xcode's command line tools:
 ## Future work
 
 - OCS/ECS support for A500, A2000 etc. with 68030+ accelerators
-- Maybe RTG support for PiStorm
 - Playtest start-to-finish on real hardware (I need to buy a 68060 card first!)
 
 Out of scope: Higher resolution modes, modern creature comforts. Play one of the many other versions of the game :-)
