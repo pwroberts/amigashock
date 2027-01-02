@@ -26,8 +26,8 @@ A tour of all levels and groves, plus cyberspace:
 <a href="https://youtu.be/6ecX4AouiGw"><img src="https://i.ytimg.com/vi/6ecX4AouiGw/hqdefault.jpg" width="49%" alt="Watch the emulator tour on YouTube"></a><br>
 [FS-UAE emulator, max speed/full frame rate](https://youtu.be/6ecX4AouiGw) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.24/SystemShock-Amiga-tour-0.24.mp4))
 
-<a href="https://youtu.be/bDexEx9x3iU"><img src="https://i.ytimg.com/vi/bDexEx9x3iU/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a><br>
-[Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/bDexEx9x3iU) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.24/SystemShock-CD32-tour-0.24.mp4)) - the frame rate sucks, but I wanted to show the game running on a real Amiga, and this is the highest spec I have :-)
+<a href="https://youtu.be/Rm6ikyH1yxs"><img src="https://i.ytimg.com/vi/Rm6ikyH1yxs/hqdefault.jpg" width="49%" alt="Watch the CD32 tour on YouTube"></a><br>
+[Analog capture from real CD32 with TF330 (50MHz 68030)](https://youtu.be/Rm6ikyH1yxs) ([download](https://github.com/pwroberts/amigashock/releases/download/v0.25/SystemShock-CD32-tour-0.24.1.mp4)) - the frame rate sucks, but I wanted to show the game running on a real Amiga, and this is the highest spec I have :-)
 
 ## State
 
